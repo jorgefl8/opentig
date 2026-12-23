@@ -11,7 +11,7 @@ import { FolderIcon } from '@/components/FolderIcon';
 import { MobileRowSheetButton } from '@/components/MobileChrome';
 import { MobileSheet } from '@/components/MobileSheet';
 import { Button } from '@/components/ui/button';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { FILE_PATH_TOOLTIP_DELAY_MS, Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { shouldOpenChangePreview } from './change-preview';
 import { ChangeStatusBadge } from './ChangeStatusBadge';
 import { buildChangeTree, collectChangePaths, flattenChangeTree, type ChangeTreeEntry, type ChangeVirtualRow } from './change-tree';
@@ -201,7 +201,7 @@ function ConflictRow({ change, current, onSelect, onOpenFile, onMenu }: { change
       if (shouldActivateChangeRow(event.target)) onSelect(change.path);
     }}>
       <Tooltip disabled={!truncated}>
-        <TooltipTrigger render={<button className="file-label" data-list-primary="" data-long-press-target="" onClick={() => onSelect(change.path)} aria-label={`Resolve conflict in ${change.path}`} />}>
+        <TooltipTrigger delay={FILE_PATH_TOOLTIP_DELAY_MS} render={<button className="file-label" data-list-primary="" data-long-press-target="" onClick={() => onSelect(change.path)} aria-label={`Resolve conflict in ${change.path}`} />}>
           <img className="vscode-tree-icon" src={getVsCodeFileIconUrl(normalized)} alt="" aria-hidden="true" draggable={false} />
           <span ref={textRef} className="change-file-text"><span>{name}</span>{directory && <small>{directory}</small>}</span>
         </TooltipTrigger>
@@ -367,7 +367,7 @@ function ChangeFileRow({ change, current, disabled, discardDisabled, action, dep
     }}>
       {!showDirectory && <span className="tree-spacer" />}
       <Tooltip disabled={!truncated}>
-        <TooltipTrigger render={<button className="file-label" data-list-primary="" data-long-press-target="" onClick={() => previewable ? onOpenFile(change.path) : onSelect(change.path)} aria-label={`${previewable ? 'Preview' : 'View changes for'} ${change.path}`} />}>
+        <TooltipTrigger delay={FILE_PATH_TOOLTIP_DELAY_MS} render={<button className="file-label" data-list-primary="" data-long-press-target="" onClick={() => previewable ? onOpenFile(change.path) : onSelect(change.path)} aria-label={`${previewable ? 'Preview' : 'View changes for'} ${change.path}`} />}>
           {directorySummary ? <FolderIcon path={normalizedPath} /> : <img className="vscode-tree-icon" src={getVsCodeFileIconUrl(normalizedPath)} alt="" aria-hidden="true" draggable={false} />}
           <span ref={textRef} className="change-file-text"><span>{name}</span>{showDirectory && directory && <small>{directory}</small>}</span>
         </TooltipTrigger>

@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import type { Locator, Page } from '@playwright/test';
@@ -110,6 +110,38 @@ test('a commit shows what happened to each file with a status letter, in the lis
   await expect(header(/^gone\.txt$/)).toContainText('−1');
   await expect(header(/^gone\.txt$/)).not.toContainText('+0');
   await expect(header(/^fresh\.txt$/)).not.toContainText('−0');
+});
+
+test('a long file name stays in its row, with what changed in view and the whole path in a tooltip beside it', async ({ pairedPage: page, repository }) => {
+  const folder = 'src/orchestration/connection-presentation-projection/integration';
+  const long = `${folder}/EnvironmentConnectionPresentationProjectionLayer.integration.test.ts`;
+  await repository.commit('notes.txt', 'short\n', 'Start notes');
+  await mkdir(path.join(repository.path, folder), { recursive: true });
+  await writeFile(path.join(repository.path, long), 'one\ntwo\n');
+  await repository.commit('notes.txt', 'short\nlonger\n', 'Add a file with a long name');
+  await repository.git('add', '-A');
+  await repository.git('commit', '-q', '--amend', '--no-edit');
+  const list = await openHistory(page, repository);
+  const row = commitRow(list, 'Add a file with a long name');
+  await row.hover();
+  await row.getByRole('button', { name: 'Expand commit' }).click();
+  await expect(row).toContainText('2 files');
+
+  const right = async (locator: Locator) => { const box = (await locator.boundingBox())!; return box.x + box.width; };
+  const panelRight = await right(list);
+  // One long name used to widen every row, so the short one lost its counts and status too.
+  for (const status of ['Added', 'Modified']) expect(await right(row.getByRole('img', { name: status, exact: true }))).toBeLessThanOrEqual(panelRight);
+
+  await row.getByRole('button', { name: `Open the diff of ${long}` }).hover();
+  const tooltip = page.locator('[data-slot="tooltip-content"]').filter({ hasText: long });
+  await expect(tooltip).toBeVisible();
+  // Beside the sidebar, once it has slid into place, and with its text inside.
+  await expect.poll(async () => (await tooltip.boundingBox())!.x - panelRight).toBeLessThan(24);
+  expect(await tooltip.evaluate((element) => {
+    const text = document.createRange();
+    text.selectNodeContents(element.firstChild!);
+    return text.getBoundingClientRect().right <= element.getBoundingClientRect().right;
+  })).toBe(true);
 });
 
 test('a single file picked from an expanded commit opens alone, including a rename', async ({ pairedPage: page, repository }) => {

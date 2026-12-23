@@ -12,7 +12,7 @@ import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMe
 import { LinkedText } from '@/components/LinkedText';
 import { RepositoryLink } from '@/components/RepositoryLink';
 import { ShimmeringText } from '@/components/ui/shimmering-text';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { FILE_PATH_TOOLTIP_DELAY_MS, Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { ChangeStatusBadge } from '@/features/changes/ChangeStatusBadge';
 import { buildCommitGraph, type CommitGraphRow } from './commit-graph';
 import { canUndoCommit, commitPublication, commitReference, historyRows, matchesHistory, showsBranchLine } from './history-presentation';
@@ -403,7 +403,7 @@ function CommitFileRow({ file, onSelect }: { file: CommitFile; onSelect(): void 
   return (
     <div ref={rowRef} className="commit-file-row">
       <Tooltip>
-        <TooltipTrigger render={<button className="commit-file-label" onClick={onSelect} aria-label={`Open the diff of ${file.path}`} />}>
+        <TooltipTrigger delay={FILE_PATH_TOOLTIP_DELAY_MS} render={<button className="commit-file-label" onClick={onSelect} aria-label={`Open the diff of ${file.path}`} />}>
           <VsCodeTreeIcon path={file.path} type="file" />
           <span className="commit-file-text">
             <span>{name}</span>
