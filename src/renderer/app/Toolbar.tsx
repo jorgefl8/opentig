@@ -22,7 +22,8 @@ import { RepositoryFaviconImage } from '@/features/repositories/RepositoryFavico
 import { useRepositoryFavicons } from '@/features/repositories/useRepositoryFavicons';
 import { buildRepositoryPickerModel, formatRepositoryCheckout, getRepositoryPickerDisplayOrder, shortenRepositoryPath, type RepositoryOption } from '@/features/repositories/repository-select-model';
 import { countsAfterFailedFetch, needsBranchPublication, syncCountsOf, visibleRepositorySyncActions, type ProjectSyncAction, type RepositorySyncCounts } from '@/features/repositories/project-sync';
-import { createBackgroundSyncPool, type BackgroundSyncPool } from '@/features/repositories/background-sync-pool';
+import { createBackgroundSyncPool, type BackgroundSyncPool, type BackgroundSyncProgress } from '@/features/repositories/background-sync-pool';
+import { RepositoryCheckProgress } from '@/features/repositories/RepositoryCheckProgress';
 import { joinsPullAll, pullAllRowNote, type PullAllRun } from '@/features/repositories/pull-all';
 import { PullAllControl, PullAllRowChip } from '@/features/repositories/PullAllControls';
 import { useServerFeatures } from '@/lib/server-features';
@@ -214,8 +215,9 @@ export const Toolbar = memo(function Toolbar(props: ToolbarProps) {
     }
   }, []);
   const syncPool = useRef<BackgroundSyncPool | null>(null);
+  const [checkProgress, setCheckProgress] = useState<BackgroundSyncProgress | null>(null);
   const refreshRepositorySyncCounts = useCallback((repositories: RepositoryOption[]) => {
-    syncPool.current ??= createBackgroundSyncPool(PICKER_SYNC_CONCURRENCY, syncRepositoryCounts);
+    syncPool.current ??= createBackgroundSyncPool(PICKER_SYNC_CONCURRENCY, syncRepositoryCounts, setCheckProgress);
     syncPool.current.request(repositories.filter((item) => !unavailableRepositoryIds.current.has(item.recent.id)).map((item) => item.recent.id));
   }, [syncRepositoryCounts]);
   // After a pull or push the repository's own status is enough: the operation has just talked to the
@@ -361,6 +363,9 @@ export const Toolbar = memo(function Toolbar(props: ToolbarProps) {
       };
     }
     const runState = pullAllRun?.rows.get(group.recent.id);
+    // A row that is pulling or pushing, or waiting its turn to, already says so.
+    const checking = checkProgress?.running.has(group.recent.id) && !props.repositorySyncOperations.has(group.recent.id)
+      && runState?.phase !== 'queued' && runState?.phase !== 'running';
     return {
       value: group.key,
       label: group.name,
@@ -370,6 +375,7 @@ export const Toolbar = memo(function Toolbar(props: ToolbarProps) {
       tooltip: group.recent.path,
       icon: <RepositoryFaviconImage src={favicons.get(group.key)} />,
       trailing: <>
+      {checking && <Spinner label="Checking for changes" className="repository-check repository-check-row" />}
       {runState?.phase !== 'running' && <PullAllRowChip state={runState} />}
       {runState?.phase !== 'queued' && <span className="repository-sync-actions">
         {visibleRepositorySyncActions(counts, props.repositorySyncOperations.get(group.recent.id)).map((action) => {
@@ -437,10 +443,13 @@ export const Toolbar = memo(function Toolbar(props: ToolbarProps) {
   const repositoryControl = (
       <SearchablePicker
         groups={repositoryGroups}
-        searchAction={features.fastForwardPull ? (
-          <PullAllControl run={pullAllRun} count={pullAllEntries.length} searching={repositorySearch.trim() !== ''} leftOut={pullAllLeftOut}
-            onPull={() => props.onPullAll(pullAllEntries, recountRepository)} onStop={props.onStopPullAll} />
-        ) : undefined}
+        searchAction={<>
+          {checkProgress && (!pullAllRun || pullAllRun.finished) && <RepositoryCheckProgress progress={checkProgress} compact={pullAllEntries.length > 0} />}
+          {features.fastForwardPull && (
+            <PullAllControl run={pullAllRun} count={pullAllEntries.length} searching={repositorySearch.trim() !== ''} leftOut={pullAllLeftOut}
+              onPull={() => props.onPullAll(pullAllEntries, recountRepository)} onStop={props.onStopPullAll} />
+          )}
+        </>}
         open={repositorySelectOpen}
         onOpenChange={(open) => { setRepositorySelectOpen(open); if (!open) clearRepositoryNumberShortcut(); }}
         onSearchChange={(query) => { setRepositorySearch(query); clearRepositoryNumberShortcut(); }}

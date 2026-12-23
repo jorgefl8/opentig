@@ -2166,6 +2166,10 @@ section[data-sileo-viewport] .sync-toast-offer { --_c: var(--sileo-state-info); 
 .searchable-picker [data-slot="combobox-input"] .pull-all-button svg { width: 13px; height: 13px; }
 .pull-all-progress { display: inline-flex; align-items: center; gap: 6px; color: var(--muted-foreground); font-size: var(--text-meta); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pull-all-progress [data-slot="spinner"] { width: 13px; height: 13px; }
+/* Checks that answer at once leave no trace: their spinner only shows after a moment. */
+.repository-check { animation: repository-check-in .12s ease-out .15s backwards; }
+@keyframes repository-check-in { from { opacity: 0; } }
+.searchable-picker-trailing .repository-check-row { width: 13px; height: 13px; flex: none; color: var(--muted-foreground); }
 .searchable-picker [data-slot="combobox-input"] .pull-all-stop { height: 24px; padding-inline: 8px; border-radius: 6px; color: var(--muted-foreground); font-size: var(--text-ui); font-weight: var(--weight-medium); }
 .searchable-picker [data-slot="combobox-input"] .pull-all-stop:hover { background: var(--row-hover); color: var(--foreground); }
 .pull-all-chip { display: inline-flex; height: 20px; flex: none; align-items: center; gap: 4px; padding: 0 7px; border-radius: 999px; font-size: var(--text-meta); font-weight: var(--weight-medium); white-space: nowrap; }

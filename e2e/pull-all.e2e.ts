@@ -216,3 +216,44 @@ test('Stop leaves the repositories still waiting as they were and lets those pul
     await rm(root, { recursive: true, force: true, maxRetries: 3 });
   }
 });
+
+test('opening the list says which repositories are being checked and keeps what was known of them', async ({ pairedPage: page, repository }) => {
+  test.slow();
+  const root = await mkdtemp(path.join(os.tmpdir(), 'opentig-e2e-pull-all-'));
+  const remotes = await gatedRemotes(root);
+  try {
+    const repositories = await Promise.all(['one', 'two', 'three'].map((name) => clonedRepository(root, name)));
+    for (const item of repositories) await git(item.path, 'remote', 'set-url', 'origin', remotes.url(item.name));
+    await repositories[0]!.pushFromTeammate('incoming.txt', 'from the remote\n');
+    await openRepository(page, repository);
+    for (const item of repositories) await addRepository(page, item);
+    const progress = page.getByRole('status').filter({ hasText: 'Checking repositories for changes' });
+    const checking = (name: string) => row(page, name).getByRole('img', { name: 'Checking for changes' });
+
+    await repositoryPicker(page).click();
+    await expect(page.getByRole('button', { name: 'Pull one' })).toHaveText('1', { timeout: 30_000 });
+    await expect(progress).toBeHidden();
+    await page.keyboard.press('Escape');
+
+    await repositories[0]!.pushFromTeammate('incoming.txt', 'from the remote again\n');
+    await repositories[1]!.pushFromTeammate('incoming.txt', 'from the remote\n');
+    remotes.hold();
+    await repositoryPicker(page).click();
+    // The repository without a remote has nothing to wait for; the other three do.
+    await expect(progress).toContainText('2 of 4');
+    for (const item of repositories) await expect(checking(item.name)).toBeVisible();
+    await expect(checking(repository.name)).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Pull one' })).toHaveText('1');
+    await expect(pullAllButton(page)).toHaveText('Pull all 1');
+
+    remotes.release();
+    await expect(page.getByRole('button', { name: 'Pull one' })).toHaveText('2');
+    await expect(pullAllButton(page)).toHaveText('Pull all 2');
+    await expect(progress).toBeHidden();
+    await expect(list(page).getByRole('img', { name: 'Checking for changes' })).toHaveCount(0);
+  } finally {
+    remotes.release();
+    remotes.server.close();
+    await rm(root, { recursive: true, force: true, maxRetries: 3 });
+  }
+});
