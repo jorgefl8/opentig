@@ -19,6 +19,9 @@ overrides:
   # the other breaks the Astro checker (`setLastError is not a function`).
   '@emnapi/core': 1.11.3
   '@emnapi/runtime': 1.11.3
+  # Astro's SVG optimizer pins the previous major of domutils, which has no patched release.
+  # Remove this once css-select asks for a fixed one itself.
+  css-select>domutils: ^4.1.2
 
 allowBuilds:
   electron-winstaller: true
