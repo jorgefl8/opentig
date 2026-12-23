@@ -187,6 +187,7 @@ async function startCliServer(config: OpenTigCliConfig, io: CliIo, profile: Appl
       });
     }
 
+    updates.recordProblemsIn(server.runtime.services.problems);
     updates.start();
     return await waitForShutdown(server, async () => {
       await updates.stop();

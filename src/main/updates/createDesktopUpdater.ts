@@ -5,9 +5,11 @@ import { promisify } from 'node:util';
 import { app } from 'electron';
 import { DesktopUpdater } from './DesktopUpdater';
 import { installedUpdateRepository } from './update-eligibility';
+import { UpdateProblems } from './update-problems';
+import type { ProblemLogRecorder } from '../persistence/ProblemsLogStore';
 import type { ApplicationProfile } from '../../shared/application-profile';
 
-export async function createDesktopUpdater(profile: ApplicationProfile, requestClose: () => void): Promise<DesktopUpdater> {
+export async function createDesktopUpdater(profile: ApplicationProfile, requestClose: () => void, problems: ProblemLogRecorder): Promise<DesktopUpdater> {
   const unavailable = (reason?: string) => new DesktopUpdater(null, app.getVersion(), null, requestClose, reason);
   if (profile !== 'production') return unavailable('Dev builds are updated by downloading a new Dev ZIP.');
   if (!app.isPackaged || process.platform !== 'win32') return unavailable();
@@ -22,6 +24,6 @@ export async function createDesktopUpdater(profile: ApplicationProfile, requestC
     if (!repository) return unavailable();
     // Loading this module is deliberately deferred until after the Dev/portable/installation guards.
     const { default: electronUpdater } = await import('electron-updater');
-    return new DesktopUpdater(electronUpdater.autoUpdater, app.getVersion(), repository, requestClose);
+    return new DesktopUpdater(electronUpdater.autoUpdater, app.getVersion(), repository, requestClose, undefined, new UpdateProblems(problems));
   } catch { return unavailable('Automatic updates are unavailable for this installation. Download the latest installer from the official release page.'); }
 }

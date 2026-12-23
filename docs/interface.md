@@ -93,7 +93,7 @@ Periodic checks pause while the window is hidden and after six minutes without a
 
 Use the toolbar **Refresh** button or `Ctrl+R` to fetch remote Git changes and then refresh the local workspace, even with automatic checks off. It also reads again from GitHub what the GitHub section shows: the list of its open tab while that section is shown, and the pull request, workflow run, or release open in the viewer from any section. The rest of the app is usable again as soon as Git is read; only the icon keeps turning on itself until GitHub has answered too, and it stays still with reduced motion. Pressing Refresh again meanwhile reads Git again and lets GitHub's reads finish, then reads what is on screen by then that they didn't cover, such as a pull request opened meanwhile; what a refresh got an answer for in the last five seconds isn't read again, while a read that failed is. A GitHub read that fails keeps what was shown and says so the way that list or viewer always does.
 
-Refresh also checks for app updates immediately instead of waiting for the five-minute update interval.
+Refresh also checks for app updates immediately instead of waiting for the ten-minute update interval.
 
 The workspace also refreshes automatically when files or Git state change. While another tool keeps writing to the repository, OpenTig shows the newest state it could read and refreshes again after the next change. An automatic refresh that fails retries once after a second and reports an error only if the retry also fails.
 

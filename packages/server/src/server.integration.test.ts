@@ -181,7 +181,8 @@ describe('authoritative HTTP server', () => {
     const status = { phase: 'ready' as const, currentVersion: '0.1.2', availableVersion: '0.1.3', progress: 100,
       checkedAt: null, message: null, releaseUrl: null, releaseNotes: null };
     const install = vi.fn(async () => ({ ...status, phase: 'error' as const }));
-    const fixture = await startFixture({ updates: { getStatus: async () => status, check: async () => status, download: async () => status, install } });
+    const check = async () => { throw new Error('Could not check for updates. Try again later.'); };
+    const fixture = await startFixture({ updates: { getStatus: async () => status, check, download: async () => status, install } });
     const url = `${fixture.server.origin}/api/updates/install`;
     expect((await fetch(`${fixture.server.origin}/api/updates`)).status).toBe(401);
     expect((await postJson(url, {}, fixture.server.origin)).status).toBe(401);
@@ -192,6 +193,8 @@ describe('authoritative HTTP server', () => {
     expect((await postJson(url, {}, fixture.server.origin, cookie)).status).toBe(200);
     expect((await postJson(url, {}, fixture.server.origin, cookie)).status).toBe(200);
     expect(install).toHaveBeenCalledTimes(2);
+    const failedCheck = await fetch(`${fixture.server.origin}/api/updates/check`, { method: 'POST', headers: { Cookie: cookie, Origin: fixture.server.origin } });
+    expect(await failedCheck.json()).toEqual({ error: 'Could not check for updates. Try again later.' });
   });
 
   it('isolates Dev cookies, pairing, settings and revocation alongside production on the same host', async () => {

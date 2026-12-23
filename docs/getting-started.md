@@ -57,16 +57,19 @@ Downloading an update does not install it when you close the app normally. **Res
 <details>
 <summary>Automatic checks, update icons, and release notes</summary>
 
-Installed stable Windows releases check at startup, every five minutes, and when the window regains focus if the last attempt was at least five minutes ago.
+Installed stable Windows releases check at startup, every ten minutes, and when the window regains focus if the last attempt was at least ten minutes ago.
 
 The update icon shows:
 
 - A notification dot when a download is available.
 - A progress ring while downloading.
 - A check badge when the update is ready to install.
-- A spinner while installing, or a warning icon after a failure; select the warning to retry.
+- A spinner while installing.
+- A warning icon when a download or installation failed. Its hover card names the version and the reason; select the icon to try again.
 
 Hover or focus the icon to see the version, status, and up to eight release-note entries, with a link to the rest on GitHub. **Settings → Updates** links to the release notes for both the installed stable version and any offered update. Update availability appears in the icon and Settings, without toast notifications.
+
+An automatic check that fails, for example without a connection, shows nothing and runs again at the next interval. **Check for updates** in Settings does say why it could not finish. The cause of any failed check, download, or installation is kept in Settings → Diagnostics → **Problem history**.
 
 </details>
 
@@ -344,7 +347,7 @@ Managed CLI services on Linux, macOS, and Windows can be updated from a paired b
 <details>
 <summary>Update checks, verification, and recovery</summary>
 
-The server checks every five minutes and offers a stable GitHub release once the matching CLI version is available on npm. Checks and downloads always use the GitHub API and the public npm registry (`registry.npmjs.org`), not a custom npm registry or mirror.
+The server checks every ten minutes and offers a stable GitHub release once the matching CLI version is available on npm. Checks and downloads always use the GitHub API and the public npm registry (`registry.npmjs.org`), not a custom npm registry or mirror. A failed automatic check shows nothing and runs again at the next interval; its cause is kept in Settings → Diagnostics → **Problem history**.
 
 Downloading verifies the npm package's SHA-512 integrity and prepares dependencies. **Restart and install** switches the managed runtime through a separate supervisor job, preserving the address and private home. If the new version fails its readiness check, the previous version is restored. Keep the previous runtime for recovery.
 

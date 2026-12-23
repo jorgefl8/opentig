@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { latestCliRelease, ServiceUpdater, verifyTarball, type CliRelease } from './service-updater';
 import { runUpdateTransaction } from './service-update-worker';
 import { newerVersion, packageDirectory } from './service-installation';
+import type { ProblemLogRecordInput } from '../../../src/shared/problems-log';
 
 const release: CliRelease = { version: '0.1.3', url: 'https://github.com/jorgefl8/opentig/releases/tag/v0.1.3', notes: 'Fixes by @someone', tarball: 'https://registry.npmjs.org/@opentig/cli/-/cli-0.1.3.tgz', integrity: `sha512-${'A'.repeat(86)}==` };
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
@@ -33,28 +34,50 @@ describe('managed service updates', () => {
     expect(() => packageDirectory('/tmp/test', { schema: 1, version: '../../escape', layout: 'npm', host: '127.0.0.1', port: 6767, node: '/usr/bin/node' })).toThrow();
   });
   it('reports preparation and worker launch failures without claiming installation', async () => {
-    const updater = new ServiceUpdater('0.1.2', { release: async () => release, stage: async () => { throw new Error('network'); }, install: vi.fn() });
-    await updater.check(); await updater.download(); await updater.stop();
-    expect((await updater.getStatus()).phase).toBe('error');
-    const worker = new ServiceUpdater('0.1.2', { release: async () => release, stage: async () => undefined, install: async () => { throw new Error('systemd'); } });
-    await worker.check(); await worker.download(); await Promise.resolve();
-    await worker.install(); await Promise.resolve();
-    expect((await worker.getStatus()).phase).toBe('error');
-    await worker.stop();
+    const recorded: ProblemLogRecordInput[] = [];
+    const stage = vi.fn(async () => undefined).mockRejectedValueOnce(new Error('CLI download failed: HTTP 503.'));
+    const updater = new ServiceUpdater('0.1.2', { release: async () => release, stage, install: async () => { throw new Error('systemd'); } });
+    updater.recordProblemsIn({ record: (entry) => { recorded.push(entry); } });
+    await updater.check(); await updater.download(); await vi.waitFor(async () => expect((await updater.getStatus()).phase).toBe('error'));
+    expect(await updater.getStatus()).toMatchObject({ failedStep: 'download', availableVersion: '0.1.3' });
+    expect((await updater.getStatus()).message).toContain('The update server is having problems.');
+    // The version stays on offer, so trying again goes straight to the download.
+    await updater.download(); await vi.waitFor(async () => expect((await updater.getStatus()).phase).toBe('ready'));
+    await updater.install(); await vi.waitFor(async () => expect((await updater.getStatus()).phase).toBe('error'));
+    expect(await updater.getStatus()).toMatchObject({ failedStep: 'install' });
+    expect(recorded.map((entry) => [entry.operation, entry.message])).toEqual([
+      ['update-download', 'CLI download failed: HTTP 503.'], ['update-install', 'systemd'],
+    ]);
+    await updater.stop();
   });
-  it('checks at startup and every five minutes independently of browser tabs', async () => {
+  it('keeps a failed automatic check off the screen and tells whoever asked for one', async () => {
+    vi.useFakeTimers();
+    const recorded: ProblemLogRecordInput[] = [];
+    const check = vi.fn(async (): Promise<CliRelease | null> => { throw new TypeError('fetch failed', { cause: Object.assign(new Error('getaddrinfo ENOTFOUND api.github.com'), { code: 'ENOTFOUND' }) }); });
+    const updater = new ServiceUpdater('0.1.2', { release: check, stage: vi.fn(), install: vi.fn() });
+    updater.recordProblemsIn({ record: (entry) => { recorded.push(entry); } });
+    const before = await updater.getStatus();
+    updater.start(); await vi.advanceTimersByTimeAsync(10_000);
+    expect(check).toHaveBeenCalledTimes(1); expect(await updater.getStatus()).toEqual(before);
+    await expect(updater.check()).rejects.toThrow('could not reach the update server');
+    expect(await updater.getStatus()).toEqual(before);
+    expect(recorded).toEqual([expect.objectContaining({ operation: 'update-check', code: 'ENOTFOUND', message: 'fetch failed ← getaddrinfo ENOTFOUND api.github.com' })]);
+    check.mockResolvedValue(release); await vi.advanceTimersByTimeAsync(600_000);
+    expect((await updater.getStatus()).phase).toBe('available'); await updater.stop();
+  });
+  it('checks at startup and every ten minutes independently of browser tabs', async () => {
     vi.useFakeTimers();
     const check = vi.fn(async () => null);
     const updater = new ServiceUpdater('0.1.2', { release: check, stage: vi.fn(), install: vi.fn() });
     updater.start(); await vi.advanceTimersByTimeAsync(10_000); expect(check).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(300_000); expect(check).toHaveBeenCalledTimes(2);
-    await updater.stop(); await vi.advanceTimersByTimeAsync(300_000); expect(check).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(600_000); expect(check).toHaveBeenCalledTimes(2);
+    await updater.stop(); await vi.advanceTimersByTimeAsync(600_000); expect(check).toHaveBeenCalledTimes(2);
   });
   it('keeps rollback errors visible until explicitly retried', async () => {
     vi.useFakeTimers();
     const check = vi.fn(async () => release);
     const updater = new ServiceUpdater('0.1.2', { release: check, stage: vi.fn(), install: vi.fn() }, true);
-    updater.start(); await vi.advanceTimersByTimeAsync(300_000);
+    updater.start(); await vi.advanceTimersByTimeAsync(600_000);
     expect(check).not.toHaveBeenCalled(); expect((await updater.getStatus()).message).toContain('restored');
     expect((await updater.check()).phase).toBe('available'); await updater.stop();
   });

@@ -97,7 +97,11 @@ async function handleRequest(context: OpenTigHttpContext, request: IncomingMessa
     }
     if (method === 'POST') {
       const action = rawPath.slice('/api/updates/'.length);
-      if (action === 'check' || action === 'download') return sendJson(response, 200, await context.updates[action]());
+      if (action === 'check') {
+        try { return sendJson(response, 200, await context.updates.check()); }
+        catch (error) { return sendJson(response, 503, { error: error instanceof Error ? error.message : 'Could not check for updates.' }); }
+      }
+      if (action === 'download') return sendJson(response, 200, await context.updates.download());
       if (action === 'install') {
         if ((await context.updates.getStatus()).phase !== 'ready') return sendJson(response, 409, { error: 'No prepared update is ready.' });
         if (!context.beginUpdate?.()) return sendJson(response, 409, { error: 'Wait for running operations to finish, then retry the update.' });

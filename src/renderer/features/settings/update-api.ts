@@ -11,9 +11,10 @@ async function request(action?: 'check' | 'download' | 'install'): Promise<Deskt
     if (!canRestartForUpdate()) throw new Error('Save your edited files and finish running operations before restarting.');
     if (needsReload) { window.location.reload(); throw new Error('Reloading the updated app…'); }
   }
+  // The server itself waits up to 30 seconds for GitHub and npm before it says why a check failed.
   const response = await fetch(action ? `/api/updates/${action}` : '/api/updates', {
-    method: action ? 'POST' : 'GET', credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(20_000),
-  });
+    method: action ? 'POST' : 'GET', credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(action === 'check' ? 35_000 : 20_000),
+  }).catch(() => { throw new Error('Could not reach the OpenTig server. Try again.'); });
   const value = await response.json();
   if (!response.ok) throw new Error(typeof value.error === 'string' ? value.error : 'Could not reach the update service.');
   const status = value as DesktopUpdateStatus;

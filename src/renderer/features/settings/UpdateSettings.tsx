@@ -11,50 +11,63 @@ import { SettingRow } from './SettingRows';
 import { updatesApi } from './update-api';
 import { Spinner } from '@/components/ui/spinner';
 
+type UpdateAction = 'check' | 'download' | 'install';
+
 function useUpdateStatus(interval: number) {
   const [status, setStatus] = useState<DesktopUpdateStatus | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [readError, setReadError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{ message: string; phase: DesktopUpdateStatus['phase']; checkedAt: string | null } | null>(null);
+  const [pending, setPending] = useState(false);
+  const running = useRef(false);
   useEffect(() => {
     const api = updatesApi();
     if (!api) return;
     let active = true;
     const refresh = () => { void api.getStatus().then((next) => {
-      if (active) { setStatus(next); setError(null); }
-    }).catch(() => { if (active) setError('Could not read update status. Try reopening settings.'); }); };
+      if (active) { setStatus(next); setReadError(null); }
+    }).catch(() => { if (active) setReadError('Could not read update status. Try reopening settings.'); }); };
     refresh();
     const timer = window.setInterval(refresh, interval);
     return () => { active = false; window.clearInterval(timer); };
   }, [interval]);
-  return { status, setStatus, error, setError };
+  const run = async (action: UpdateAction) => {
+    const api = updatesApi();
+    if (!api || !status || running.current) return;
+    running.current = true;
+    setPending(true); setFailure(null);
+    try { setStatus(await api[action]()); }
+    catch (error) {
+      const next = await api.getStatus().catch(() => status);
+      setStatus(next);
+      setFailure({ message: error instanceof Error ? error.message : 'The update action could not be completed. Try again.', phase: next.phase, checkedAt: next.checkedAt });
+    }
+    finally { running.current = false; setPending(false); }
+  };
+  // What failed stays readable until the updates move on, for example because a later check worked.
+  const current = failure && failure.phase === status?.phase && failure.checkedAt === status.checkedAt ? failure.message : null;
+  return { status, error: readError ?? current, pending, run };
 }
 
 export function UpdateSettings() {
-  const { status, setStatus, error, setError } = useUpdateStatus(1_000);
-  const [pending, setPending] = useState(false);
-  const api = updatesApi();
+  const { status, error, pending, run } = useUpdateStatus(1_000);
   if (!status) return error ? <p role="status">{error}</p> : <p className="web-access-loading" role="status"><Spinner /><ShimmeringText text="Checking update settings…" /></p>;
-  const action = async (kind: 'check' | 'download' | 'install') => {
-    setPending(true); setError(null);
-    try { setStatus(await api[kind]()); }
-    catch (error) { setError(error instanceof Error ? error.message : 'The update action could not be completed. Try again.'); }
-    finally { setPending(false); }
-  };
   const busy = pending || ['checking', 'downloading', 'installing'].includes(status.phase);
   const installedReleaseUrl = !isDevProfile && /^\d+\.\d+\.\d+$/.test(status.currentVersion)
     ? `https://github.com/jorgefl8/opentig/releases/tag/v${status.currentVersion}` : null;
   const devUpdateCopy = window.opentigDesktop
     ? 'When developing from source, rebuild and relaunch OpenTig Dev. For a downloaded build, replace it with a new Dev ZIP.'
     : 'Rebuild and restart the Dev server to apply source changes.';
-  const liveCopy = error ?? (isDevProfile ? devUpdateCopy : status.message ?? updateCopy(status));
+  const liveCopy = error ?? (isDevProfile ? devUpdateCopy : status.phase === 'error' ? updateCopy(status) : status.message ?? updateCopy(status));
   const label = `${appDisplayName}${isDevProfile ? ' · Base version ' : ' '}${status.currentVersion}`;
   const description = isDevProfile ? 'Development build. Automatic updates to stable releases are disabled.' : status.phase === 'unavailable' ? 'This build does not check for automatic updates.' : window.opentigDesktop
-    ? 'Stable releases are checked at startup, every 5 minutes, and when returning to the app if a check is due. Download and restart when you are ready.'
-    : 'The server checks for stable releases at startup and every 5 minutes. Download and restart when you are ready.';
+    ? 'Stable releases are checked at startup, every 10 minutes, and when returning to the app if a check is due. Download and restart when you are ready.'
+    : 'The server checks for stable releases at startup and every 10 minutes. Download and restart when you are ready.';
   return <div className="settings-update">
     <SettingRow label={label} description={description}>
-      {['idle', 'error', 'checking'].includes(status.phase) && <Button variant="ghost" size="sm" disabled={busy} onClick={() => void action('check')}>{status.phase === 'checking' ? <ShimmeringText text="Checking…" /> : 'Check for updates'}</Button>}
-      {status.phase === 'available' && <Button size="sm" disabled={busy} onClick={() => void action('download')}>Download {status.availableVersion}</Button>}
-      {status.phase === 'ready' && <Button size="sm" disabled={busy} onClick={() => void action('install')}>{status.reloadRequired ? 'Reload app' : 'Restart and install'}</Button>}
+      {['idle', 'error', 'checking'].includes(status.phase) && <Button variant="ghost" size="sm" disabled={busy} onClick={() => void run('check')}>{status.phase === 'checking' ? <ShimmeringText text="Checking…" /> : 'Check for updates'}</Button>}
+      {status.phase === 'available' && <Button size="sm" disabled={busy} onClick={() => void run('download')}>Download {status.availableVersion}</Button>}
+      {status.phase === 'error' && status.availableVersion && <Button size="sm" disabled={busy} onClick={() => void run('download')}>Try again</Button>}
+      {status.phase === 'ready' && <Button size="sm" disabled={busy} onClick={() => void run('install')}>{status.reloadRequired ? 'Reload app' : 'Restart and install'}</Button>}
     </SettingRow>
     <p className="settings-update-status" role="status" aria-live="polite">{!error && busy ? <ShimmeringText text={liveCopy} /> : liveCopy}</p>
     {status.phase === 'downloading' && <progress className="w-full" aria-label="Update download" max={100} value={status.progress ?? 0} />}
@@ -69,10 +82,8 @@ export function UpdateSettings() {
 
 /** Update status and actions live in the toolbar, without floating notices. */
 export function DesktopUpdateIndicator() {
-  const { status, setStatus, error, setError } = useUpdateStatus(1_000);
+  const { status, error, pending, run } = useUpdateStatus(1_000);
   const [open, setOpen] = useState(false);
-  const [pending, setPending] = useState(false);
-  const actionPending = useRef(false);
   const suppressFocus = useRef(false);
   const triggerId = useId();
   const releaseLink = useRef<HTMLAnchorElement>(null);
@@ -83,19 +94,12 @@ export function DesktopUpdateIndicator() {
     ? `Update ${status.availableVersion} is available. Click to download.`
     : status.phase === 'ready'
       ? `Update ${status.availableVersion} downloaded. Click to restart and install.`
-      : status.phase === 'error' ? 'Update failed. Click to retry.' : updateCopy(status);
+      : status.phase === 'error' ? `${failureCopy(status)} Click to retry.` : updateCopy(status);
   const progress = Math.max(0, Math.min(100, status.progress ?? 0));
-  const act = async () => {
-    const api = updatesApi();
-    if (!api || unavailable || actionPending.current) return;
-    actionPending.current = true;
-    setPending(true);
-    setError(null);
-    // The icon is the action; the hover card is only release information.
-    const action = status.phase === 'available' ? 'download' : status.phase === 'ready' ? 'install' : 'check';
-    try { setStatus(await api[action]()); }
-    catch (error) { setError(error instanceof Error ? error.message : 'The update action could not be completed. Click the icon to retry.'); }
-    finally { actionPending.current = false; setPending(false); }
+  // The icon is the action; the hover card is only release information.
+  const act = () => {
+    if (unavailable) return;
+    void run(status.phase === 'ready' ? 'install' : status.availableVersion ? 'download' : 'check');
   };
   return <Popover.Root open={open} triggerId={triggerId} onOpenChange={(next, details) => {
     if (details.reason === 'trigger-press') { details.cancel(); return; }
@@ -104,7 +108,7 @@ export function DesktopUpdateIndicator() {
   }}>
     <Popover.Trigger id={triggerId} openOnHover delay={300} closeDelay={150}
       render={<Button variant="ghost" size="icon-sm" className="desktop-update-indicator relative" aria-label={label} aria-disabled={unavailable || undefined}
-        onClick={() => void act()}
+        onClick={act}
         onFocus={(event) => {
           if (suppressFocus.current) { suppressFocus.current = false; return; }
           if (event.currentTarget.matches(':focus-visible')) setOpen(true);
@@ -129,12 +133,12 @@ export function DesktopUpdateIndicator() {
         <Popover.Popup initialFocus={false} className="desktop-update-card flex w-[min(25rem,calc(100vw-2rem))] max-h-[var(--available-height)] flex-col gap-4 overflow-y-auto rounded-lg border bg-popover p-4 text-popover-foreground shadow-xl" aria-label="Update details">
           <p className="text-sm font-medium" aria-live="polite">{label}</p>
           {(error || status.message) && <p className="text-xs text-muted-foreground" role="status">{error ?? status.message}</p>}
-          <section className="min-h-0 text-xs">
+          {status.availableVersion && !status.reloadRequired && <section className="min-h-0 text-xs">
             <h3 className="mb-2 font-medium">What's changed</h3>
             {notes.items.length > 0 ? <ul className="list-disc space-y-2 pl-4 leading-relaxed text-muted-foreground">
               {notes.items.map((item, index) => <li key={index} className="break-words">{item}</li>)}
             </ul> : <p className="text-muted-foreground">No release notes were provided for this update.</p>}
-          </section>
+          </section>}
           {status.releaseUrl && <a ref={releaseLink} className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground underline decoration-dotted underline-offset-4 hover:text-foreground" href={status.releaseUrl} target="_blank" rel="noreferrer">
             {notes.omitted ? `${notes.omitted} more ${notes.omitted === 1 ? 'change' : 'changes'} on GitHub` : 'View release on GitHub'}<IconExternalLink className="size-3" />
           </a>}
@@ -152,6 +156,11 @@ function updateCopy(status: DesktopUpdateStatus): string {
     case 'checking': return 'Checking for a new stable release…';
     case 'installing': return window.opentigDesktop ? 'Closing OpenTig to install the update…' : 'Restarting the server. Reconnecting…';
     case 'idle': return status.checkedAt ? 'You are using the latest stable version.' : 'No update check has completed yet.';
+    case 'error': return [failureCopy(status), status.message].filter(Boolean).join(' ');
     default: return status.message ?? 'Updates are unavailable.';
   }
+}
+
+function failureCopy(status: DesktopUpdateStatus): string {
+  return `Could not ${status.failedStep ?? 'install'} ${status.availableVersion ? `OpenTig ${status.availableVersion}` : 'the update'}.`;
 }

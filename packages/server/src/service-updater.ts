@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import type { ProblemLogRecorder } from '../../../src/main/persistence/ProblemsLogStore';
+import { UpdateProblems } from '../../../src/main/updates/update-problems';
 import { DESKTOP_UPDATE_CHECK_INTERVAL_MS, type DesktopUpdateStatus, type DesktopUpdatesApi } from '../../../src/shared/desktop-updates';
 import { atomicWrite, execute, newerVersion, packageDirectory, readInstallation, stableVersion, type ServiceInstallation } from './service-installation';
 
@@ -23,36 +25,56 @@ export class ServiceUpdater implements DesktopUpdatesApi {
   private timer?: ReturnType<typeof setTimeout>;
   private stopped = false;
   private work: Promise<void> | null = null;
+  private checking: Promise<void> | null = null;
+  private problems = new UpdateProblems();
   constructor(version: string, private readonly backend: ServiceUpdateBackend | null, failedUpdate = false) {
-    this.status = { phase: backend ? (failedUpdate ? 'error' : 'idle') : 'unavailable', currentVersion: version, availableVersion: null,
+    this.status = { phase: backend ? (failedUpdate ? 'error' : 'idle') : 'unavailable', ...(failedUpdate ? { failedStep: 'install' as const } : {}), currentVersion: version, availableVersion: null,
       progress: null, checkedAt: null, releaseUrl: null, releaseNotes: null,
       message: backend ? (failedUpdate ? 'The new server could not start. The previous version was restored. Check for updates to retry.' : null) : 'Browser updates require a managed OpenTig CLI service. Install with opentig service install; temporary CLI and Dev instances are updated from the terminal.' };
   }
   getStatus = async () => ({ ...this.status });
+  /** The server creates its log after this updater, and before starting it. */
+  recordProblemsIn(log: ProblemLogRecorder) { this.problems = new UpdateProblems(log); }
   start() { if (this.backend && this.status.phase !== 'error') this.schedule(10_000); }
   async stop() { this.stopped = true; clearTimeout(this.timer); await this.work; }
   private schedule(delay = DESKTOP_UPDATE_CHECK_INTERVAL_MS) {
     clearTimeout(this.timer);
-    if (!this.stopped) { this.timer = setTimeout(() => void this.check(), delay); this.timer.unref(); }
+    if (!this.stopped) { this.timer = setTimeout(() => this.checkQuietly(), delay); this.timer.unref(); }
   }
+  /** A check someone asked for: they are told when it fails. */
   check = async (): Promise<DesktopUpdateStatus> => {
-    if (!this.backend || this.stopped || !['idle', 'error'].includes(this.status.phase)) return this.getStatus();
-    this.status = { ...this.status, phase: 'checking', message: null, progress: null };
+    if (this.backend && !this.stopped && ['idle', 'checking', 'error'].includes(this.status.phase)) await this.runCheck(this.backend);
+    return this.getStatus();
+  };
+  /** Nobody asked for this one and another follows by itself, so a failure changes nothing on screen. */
+  private checkQuietly() {
+    if (this.backend && !this.stopped && this.status.phase === 'idle') void this.runCheck(this.backend).catch(() => undefined);
+  }
+  private runCheck(backend: ServiceUpdateBackend): Promise<void> {
+    this.checking ??= this.readLatestRelease(backend).finally(() => { this.checking = null; });
+    return this.checking;
+  }
+  private async readLatestRelease(backend: ServiceUpdateBackend): Promise<void> {
+    const previous = this.status;
+    this.status = { ...previous, phase: 'checking', failedStep: undefined, message: null, progress: null };
     try {
-      const release = await this.backend.release();
+      const release = await backend.release();
+      this.problems.checked();
       this.offered = release && newerVersion(release.version, this.status.currentVersion) ? release : null;
       this.status = { ...this.status, phase: this.offered ? 'available' : 'idle', availableVersion: this.offered?.version ?? null,
         releaseUrl: this.offered?.url ?? null, releaseNotes: this.offered?.notes ?? null, checkedAt: new Date().toISOString() };
-    } catch { this.fail('Could not check for updates. Check your connection and try again.'); }
-    finally { this.schedule(); }
-    return this.getStatus();
-  };
+    } catch (error) {
+      this.status = previous;
+      throw new Error(`Could not check for updates. ${this.problems.failed('check', error)}`, { cause: error });
+    } finally { this.schedule(); }
+  }
+  /** A failed update keeps its version on offer, so this also retries it. */
   download = async (): Promise<DesktopUpdateStatus> => {
-    if (!this.backend || !this.offered || this.stopped || this.status.phase !== 'available') return this.getStatus();
-    this.status = { ...this.status, phase: 'downloading', progress: 0, message: null };
+    if (!this.backend || !this.offered || this.stopped || !['available', 'error'].includes(this.status.phase)) return this.getStatus();
+    this.status = { ...this.status, phase: 'downloading', failedStep: undefined, progress: 0, message: null };
     this.work = this.backend.stage(this.offered, (progress) => { this.status.progress = progress; })
       .then(() => { this.status = { ...this.status, phase: 'ready', progress: 100 }; })
-      .catch(() => this.fail('Could not prepare the update. The running service has not been replaced.'));
+      .catch((error) => this.fail('download', error));
     // Downloads include dependency preparation; do not hold an HTTP request open.
     return this.getStatus();
   };
@@ -61,18 +83,19 @@ export class ServiceUpdater implements DesktopUpdatesApi {
     this.status = { ...this.status, phase: 'installing', message: 'Restarting the server. This browser will reconnect shortly.' };
     // The external worker restarts this process. Never keep its shutdown waiting
     // for the worker to finish starting the replacement server.
-    void this.backend.install(this.offered).catch(() => {
-      this.fail('Could not apply the update. Check the service status and try again.');
-    });
+    void this.backend.install(this.offered).catch((error) => this.fail('install', error));
     return this.getStatus();
   };
-  private fail(message: string) { this.status = { ...this.status, phase: 'error', progress: null, message }; }
+  private fail(step: 'download' | 'install', error: unknown) {
+    this.status = { ...this.status, phase: 'error', failedStep: step, progress: null,
+      message: `${this.problems.failed(step, error)} The running server has not been replaced.` };
+  }
 }
 
 async function json(url: string): Promise<Record<string, unknown> | null> {
   const response = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(15_000) });
   if (response.status === 404) return null;
-  if (!response.ok) throw new Error('Release metadata request failed.');
+  if (!response.ok) throw new Error(`Release metadata request failed: HTTP ${response.status}.`);
   const text = await response.text();
   if (text.length > 1_000_000) throw new Error('Release metadata is too large.');
   return JSON.parse(text);
@@ -106,7 +129,7 @@ export async function stageCliRelease(home: string, release: CliRelease, progres
   const temporary = await mkdtemp(path.join(home, 'service/.download-'));
   try {
     const response = await fetch(release.tarball, { signal: AbortSignal.timeout(120_000), redirect: 'error' });
-    if (!response.ok || !response.body) throw new Error('CLI download failed.');
+    if (!response.ok || !response.body) throw new Error(`CLI download failed: HTTP ${response.status}.`);
     const total = Number(response.headers.get('content-length'));
     if (total > MAX_PACKAGE_BYTES) throw new Error('CLI package too large.');
     let size = 0;

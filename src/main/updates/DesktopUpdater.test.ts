@@ -1,7 +1,9 @@
 import { EventEmitter } from 'node:events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppUpdater } from 'electron-updater';
+import type { ProblemLogRecordInput } from '../../shared/problems-log';
 import { DesktopUpdater } from './DesktopUpdater';
+import { UpdateProblems } from './update-problems';
 import { installedUpdateRepository, type UpdateInstallation } from './update-eligibility';
 
 type TestUpdateInfo = { version: string; releaseNotes?: string | { version: string; note: string }[] };
@@ -13,8 +15,12 @@ function fixture() {
     quitAndInstall: vi.fn(), autoDownload: true, autoInstallOnAppQuit: true, allowPrerelease: true, allowDowngrade: true,
   });
   const close = vi.fn();
-  const service = new DesktopUpdater(engine as unknown as AppUpdater, '0.1.0', 'jorgefl8/opentig', close);
-  return { engine, service, close };
+  const recorded: ProblemLogRecordInput[] = [];
+  const problems = new UpdateProblems({ record: (entry) => { recorded.push(entry); } });
+  const service = new DesktopUpdater(engine as unknown as AppUpdater, '0.1.0', 'jorgefl8/opentig', close, undefined, problems);
+  /** electron-updater announces a failure as an event and also rejects the call. */
+  const failWith = (message: string) => async () => { const error = new Error(message); engine.emit('error', error); throw error; };
+  return { engine, service, close, recorded, failWith };
 }
 afterEach(() => vi.useRealTimers());
 
@@ -56,18 +62,65 @@ describe('desktop update lifecycle', () => {
     expect(engine.checkForUpdates).toHaveBeenCalledOnce();
   });
 
-  it('handles missing releases/network/signature failures without ever installing and can retry', async () => {
+  it('keeps a failed automatic check off the screen, records its cause once, and recovers by itself', async () => {
+    vi.useFakeTimers();
+    const { engine, service, recorded, failWith } = fixture();
+    engine.checkForUpdates.mockImplementation(failWith('net::ERR_INTERNET_DISCONNECTED\n    at SimpleURLLoaderWrapper.<anonymous> (C:\\app.js:2:1)'));
+    const before = service.getStatus();
+    service.start();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(engine.checkForUpdates).toHaveBeenCalledOnce();
+    expect(service.getStatus()).toEqual(before);
+    await vi.advanceTimersByTimeAsync(10 * 60 * 1_000);
+    expect(engine.checkForUpdates).toHaveBeenCalledTimes(2);
+    expect(service.getStatus()).toEqual(before);
+    expect(recorded).toEqual([expect.objectContaining({ level: 'warn', operation: 'update-check', message: 'net::ERR_INTERNET_DISCONNECTED' })]);
+    engine.checkForUpdates.mockResolvedValue({ isUpdateAvailable: true, updateInfo: { version: '0.2.0' } });
+    await vi.advanceTimersByTimeAsync(10 * 60 * 1_000);
+    expect(service.getStatus()).toMatchObject({ phase: 'available', availableVersion: '0.2.0' });
+    service.stop();
+  });
+
+  it('tells whoever asked for a check why it failed, even when it joined an automatic one', async () => {
+    vi.useFakeTimers();
     const { engine, service } = fixture();
-    engine.checkForUpdates.mockRejectedValueOnce(new Error('offline'));
-    expect((await service.check()).phase).toBe('error');
+    let fail!: (error: Error) => void;
+    engine.checkForUpdates.mockImplementationOnce(() => new Promise((_resolve, reject) => { fail = reject; }));
+    service.start();
+    await vi.advanceTimersByTimeAsync(10_000);
+    const asked = expect(service.check()).rejects.toThrow('Could not check for updates. OpenTig could not reach the update server.');
+    fail(new Error('net::ERR_NAME_NOT_RESOLVED'));
+    await asked;
+    expect(engine.checkForUpdates).toHaveBeenCalledOnce();
+    expect(service.getStatus().phase).toBe('idle');
+    service.stop();
+  });
+
+  it('reports a failed download with its reason, never installs it, and retries the same version', async () => {
+    const { engine, service, recorded, failWith } = fixture();
     await service.check();
-    engine.downloadUpdate.mockImplementationOnce(async () => { engine.emit('error', new Error('invalid signature')); throw new Error('invalid signature'); });
-    expect((await service.download()).phase).toBe('error');
+    engine.downloadUpdate.mockImplementationOnce(failWith('sha512 checksum mismatch'));
+    const failed = await service.download();
+    expect(failed).toMatchObject({ phase: 'error', failedStep: 'download', availableVersion: '0.2.0' });
+    expect(failed.message).toContain('did not pass its safety check');
+    expect(recorded).toEqual([expect.objectContaining({ level: 'error', operation: 'update-download', message: 'sha512 checksum mismatch' })]);
     await service.install();
     expect(engine.quitAndInstall).not.toHaveBeenCalled();
-    await service.check();
-    await service.download();
-    expect(service.getStatus().phase).toBe('ready');
+    // A check that cannot finish leaves the failed download as it was.
+    engine.checkForUpdates.mockImplementationOnce(failWith('net::ERR_FAILED'));
+    await expect(service.check()).rejects.toThrow('Could not check');
+    expect(service.getStatus()).toEqual(failed);
+    expect(await service.download()).toMatchObject({ phase: 'ready', failedStep: undefined });
+    expect(engine.checkForUpdates).toHaveBeenCalledTimes(2);
+  });
+
+  it('reports an installer that could not start', async () => {
+    const { engine, service, recorded } = fixture();
+    await service.check(); await service.download(); await service.install();
+    engine.quitAndInstall.mockImplementationOnce(() => { engine.emit('error', new Error('No update filepath provided')); });
+    expect(service.finishInstall()).toBe(false);
+    expect(service.getStatus()).toMatchObject({ phase: 'error', failedStep: 'install' });
+    expect(recorded).toEqual([expect.objectContaining({ operation: 'update-install' })]);
   });
 
   it('keeps the offered release notes through download and clears them on a new check', async () => {
@@ -77,9 +130,8 @@ describe('desktop update lifecycle', () => {
     } as TestUpdateInfo });
     const available = await service.check();
     expect(available.releaseNotes).toContain('by @author in #42');
-    await service.download();
-    expect(service.getStatus().releaseNotes).toBe(available.releaseNotes);
-    engine.emit('error', new Error('retry'));
+    engine.downloadUpdate.mockRejectedValueOnce(new Error('retry'));
+    expect((await service.download()).releaseNotes).toBe(available.releaseNotes);
     engine.checkForUpdates.mockResolvedValueOnce({ isUpdateAvailable: false, updateInfo: { version: '0.2.0' } as TestUpdateInfo });
     expect((await service.check()).releaseNotes).toBeNull();
   });
@@ -92,7 +144,7 @@ describe('desktop update lifecycle', () => {
     expect((await service.check()).releaseNotes).toBe('x'.repeat(64_000));
   });
 
-  it('checks on focus after 5 minutes, throttles repeated focus, and reschedules polling', async () => {
+  it('checks on focus after 10 minutes, throttles repeated focus, and reschedules polling', async () => {
     vi.useFakeTimers();
     const { engine, service } = fixture();
     engine.checkForUpdates.mockResolvedValue({ isUpdateAvailable: false, updateInfo: { version: '0.1.0' } });
@@ -103,17 +155,17 @@ describe('desktop update lifecycle', () => {
     service.checkIfDue();
     expect(engine.checkForUpdates).toHaveBeenCalledOnce();
     // Simulate a suspended machine: wall time advances before overdue timers run.
-    vi.setSystemTime(Date.now() + 6 * 60 * 1_000);
+    vi.setSystemTime(Date.now() + 11 * 60 * 1_000);
     service.checkIfDue();
     service.checkIfDue();
     await vi.advanceTimersByTimeAsync(0);
     expect(engine.checkForUpdates).toHaveBeenCalledTimes(2);
-    await vi.advanceTimersByTimeAsync(4 * 60 * 1_000);
+    await vi.advanceTimersByTimeAsync(9 * 60 * 1_000);
     expect(engine.checkForUpdates).toHaveBeenCalledTimes(2);
     await vi.advanceTimersByTimeAsync(60 * 1_000);
     expect(engine.checkForUpdates).toHaveBeenCalledTimes(3);
     service.stop();
-    vi.setSystemTime(Date.now() + 6 * 60 * 1_000);
+    vi.setSystemTime(Date.now() + 11 * 60 * 1_000);
     service.checkIfDue();
     expect(engine.checkForUpdates).toHaveBeenCalledTimes(3);
   });
@@ -125,10 +177,10 @@ describe('desktop update lifecycle', () => {
     service.start(); service.start();
     await vi.advanceTimersByTimeAsync(10_000);
     expect(engine.checkForUpdates).toHaveBeenCalledOnce();
-    await vi.advanceTimersByTimeAsync(5 * 60 * 1_000);
+    await vi.advanceTimersByTimeAsync(10 * 60 * 1_000);
     expect(engine.checkForUpdates).toHaveBeenCalledTimes(2);
     service.stop();
-    await vi.advanceTimersByTimeAsync(5 * 60 * 1_000);
+    await vi.advanceTimersByTimeAsync(10 * 60 * 1_000);
     expect(engine.checkForUpdates).toHaveBeenCalledTimes(2);
     const disabled = new DesktopUpdater(null, '0.1.0', null, vi.fn());
     disabled.start();

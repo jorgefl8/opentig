@@ -38,6 +38,7 @@ import { applicationName, preferredServerPort, sessionCookieName } from './share
 import { configureDesktopProfile } from './main/profile/DesktopProfile';
 import { createDesktopUpdater } from './main/updates/createDesktopUpdater';
 import type { DesktopUpdater } from './main/updates/DesktopUpdater';
+import { ProblemsLogStore, problemsLogPathFromSettings } from './main/persistence/ProblemsLogStore';
 
 const applicationProfile = (() => {
   try { return configureDesktopProfile(app, __OPENTIG_BUILD_PROFILE__, process.platform); }
@@ -54,6 +55,8 @@ if (!hasLock) app.exit(0);
 
 let mainWindow: BrowserWindow | null = null;
 let desktopUpdater: DesktopUpdater | null = null;
+/** Updates run in this process, so their failures are added here to the history the server shows. */
+let updateProblems: ProblemsLogStore | null = null;
 let serverManager: ServerProcessManager | null = null;
 let desktopServerSettings: DesktopServerSettings | null = null;
 let windowState: DesktopWindowState | null = null;
@@ -439,10 +442,11 @@ app.whenReady().then(async () => {
   serverManager = createServerManager();
   // The window awaits the same start and reports its failure; this only begins it sooner.
   void serverManager.start().catch(() => undefined);
+  updateProblems = new ProblemsLogStore(problemsLogPathFromSettings(path.join(userData, 'settings.json')));
   desktopUpdater = await createDesktopUpdater(applicationProfile, () => {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.close();
     else app.quit();
-  });
+  }, updateProblems);
   try {
     performanceSampler = await createPerformanceSampler(app);
     performanceSampler?.start();
@@ -489,10 +493,11 @@ app.on('before-quit', (event) => {
     for (const result of results) {
       if (result.status === 'rejected') console.error('Could not finish an OpenTig shutdown task.', result.reason);
     }
-  }).finally(() => {
+  }).finally(async () => {
     shutdownReady = true;
     if (desktopUpdater?.installRequested) {
       if (desktopUpdater.finishInstall()) return;
+      await updateProblems?.flush();
       dialog.showErrorBox('OpenTig update could not start', 'Your current installation has been preserved. Reopen OpenTig to try the update again.');
     }
     app.quit();
