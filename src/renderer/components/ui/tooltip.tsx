@@ -30,6 +30,24 @@ function TooltipTrigger({ ...props }: TooltipPrimitive.Trigger.Props) {
   return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />
 }
 
+// Drawn pointing up. Its last pixel row lies on the popup's border: the fill hides
+// that stretch and the line takes over from it, so one border runs around both.
+// The popup is the arrow's frame of reference, inside its border, while Base UI
+// centers the arrow from the outside: hence the one pixel margins. Both sizes are
+// even, so turning it for a side keeps it on whole pixels.
+const ARROW_LINE = "M0 7.5H1C1.9 7.5 2.6 7.2 3.2 6.6L6 3.9C6.55 3.35 7.45 3.35 8 3.9L10.8 6.6C11.4 7.2 12.1 7.5 13 7.5H14"
+
+function TooltipArrowShape() {
+  return (
+    <svg className="block" width="14" height="8" viewBox="0 0 14 8" fill="none" aria-hidden="true">
+      {/* The border color can be see-through, so the line lies on the popup's color, as the popup's own border does. */}
+      <path d={ARROW_LINE} className="fill-popover stroke-popover" />
+      <path d="M0 7H14V8H0Z" className="fill-popover" />
+      <path d={ARROW_LINE} className="stroke-border" />
+    </svg>
+  )
+}
+
 function TooltipContent({
   className,
   side = "top",
@@ -57,13 +75,15 @@ function TooltipContent({
         <TooltipPrimitive.Popup
           data-slot="tooltip-content"
           className={cn(
-            "z-50 inline-flex w-fit max-w-xs origin-(--transform-origin) items-center gap-1.5 wrap-anywhere **:data-[slot=kbd]:shrink-0 **:data-[slot=kbd]:wrap-normal rounded-xl border border-border bg-popover px-3 py-1.5 text-xs text-popover-foreground shadow-md has-data-[slot=kbd]:pr-1.5 data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 **:data-[slot=kbd]:relative **:data-[slot=kbd]:isolate **:data-[slot=kbd]:z-50 **:data-[slot=kbd]:rounded-lg data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0 data-[state=delayed-open]:zoom-in-95 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+            "relative z-50 inline-flex w-fit max-w-xs origin-(--transform-origin) items-center gap-1.5 wrap-anywhere **:data-[slot=kbd]:shrink-0 **:data-[slot=kbd]:wrap-normal rounded-xl border border-border bg-popover px-3 py-1.5 text-xs text-popover-foreground shadow-md has-data-[slot=kbd]:pr-1.5 data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 **:data-[slot=kbd]:relative **:data-[slot=kbd]:isolate **:data-[slot=kbd]:z-50 **:data-[slot=kbd]:rounded-lg data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0 data-[state=delayed-open]:zoom-in-95 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
             className
           )}
           {...props}
         >
           {children}
-          <TooltipPrimitive.Arrow className="z-50 size-2.5 translate-y-[calc(-50%-2px)] rotate-45 rounded-[2px] bg-popover fill-popover data-[side=bottom]:top-1 data-[side=inline-end]:top-1/2! data-[side=inline-end]:-left-1 data-[side=inline-end]:translate-x-[1.5px] data-[side=inline-end]:-translate-y-1/2 data-[side=inline-start]:top-1/2! data-[side=inline-start]:-right-1 data-[side=inline-start]:translate-x-[-1.5px] data-[side=inline-start]:-translate-y-1/2 data-[side=left]:top-1/2! data-[side=left]:-right-1 data-[side=left]:translate-x-[-1.5px] data-[side=left]:-translate-y-1/2 data-[side=right]:top-1/2! data-[side=right]:-left-1 data-[side=right]:translate-x-[1.5px] data-[side=right]:-translate-y-1/2 data-[side=top]:-bottom-2.5" />
+          <TooltipPrimitive.Arrow className="z-50 h-2 w-3.5 data-[side=bottom]:-ml-px data-[side=top]:-ml-px data-[side=inline-end]:-mt-px data-[side=inline-start]:-mt-px data-[side=left]:-mt-px data-[side=right]:-mt-px data-[side=bottom]:-top-2 data-[side=inline-end]:-left-[11px] data-[side=inline-end]:-rotate-90 data-[side=inline-start]:-right-[11px] data-[side=inline-start]:rotate-90 data-[side=left]:-right-[11px] data-[side=left]:rotate-90 data-[side=right]:-left-[11px] data-[side=right]:-rotate-90 data-[side=top]:-bottom-2 data-[side=top]:rotate-180">
+            <TooltipArrowShape />
+          </TooltipPrimitive.Arrow>
         </TooltipPrimitive.Popup>
       </TooltipPrimitive.Positioner>
     </TooltipPrimitive.Portal>
