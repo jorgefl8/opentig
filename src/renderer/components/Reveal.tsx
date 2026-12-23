@@ -52,7 +52,8 @@ function RevealBody({ instant, follow, className, style, children }: {
   return (
     <motion.div
       initial={instant ? false : { height: 0, opacity: 0 }}
-      animate={{ height, opacity: 1 }}
+      // Content can turn out too large to animate after it opened, as a list that has just loaded.
+      animate={{ height: instant ? 'auto' : height, opacity: 1 }}
       exit={instant ? { height: 0, opacity: 0, transition: { duration: 0 } } : { height: 0, opacity: 0 }}
       transition={instant ? { duration: 0 } : REVEAL_TRANSITION}
       onAnimationStart={() => { if (!instant) setMoving(true); }}

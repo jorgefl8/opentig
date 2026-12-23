@@ -400,9 +400,9 @@ The base comes from the upstream remote's symbolic default when available, then 
 <details>
 <summary>History layout, caching, and message links</summary>
 
-**Compact** in the filter menu switches between 46 px and 56 px rows without changing the sidebar width or diff viewer. Selecting a commit or its expanded files keeps the row highlighted. Expanded rows show a three-line description preview with an ellipsis when needed; click the row for the full message. Row spacing is preserved when search or merge grouping changes.
+**Compact** in the filter menu switches between 46 px and 56 px rows without changing the sidebar width or diff viewer. Selecting a commit or its expanded files keeps the row highlighted. Expanded rows show a three-line description preview with an ellipsis when needed; click the row for the full message. A long file name is cut to the sidebar's width, with its counts and status letter in view; its whole path shows in a tooltip beside the sidebar. Row spacing is preserved when search or merge grouping changes.
 
-Refreshes retain loaded pages without duplicating commits. Expanded file lists use a memory-bounded cache. Very large lists remain fully available in the open row, but are fetched again after leaving and revisiting it once the row unmounts. Switching repositories clears the cache.
+Refreshes retain loaded pages without duplicating commits. Expanded file lists use a memory-bounded cache. Commits with hundreds of files draw only the rows in view, so they open and scroll without a pause; past 100 files they open at once, without the opening animation. Very large lists remain fully available in the open row, but are fetched again after leaving and revisiting it once the row unmounts. Switching repositories clears the cache.
 
 Web links in commit subjects, messages, expanded descriptions, and the PR commit timeline show their destination and **Open in new tab** (**Open in browser** on desktop) on hover or keyboard focus. They open a browser tab, or the system browser on desktop; email links open the mail client. Other commit-message text keeps its plain-text formatting.
 

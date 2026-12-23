@@ -144,6 +144,38 @@ test('a long file name stays in its row, with what changed in view and the whole
   })).toBe(true);
 });
 
+test('a commit with hundreds of files draws the ones in view and reaches the last one and the commits after it', async ({ pairedPage: page, repository }) => {
+  const files = 600;
+  const name = (index: number) => `file-${String(index).padStart(3, '0')}.txt`;
+  await mkdir(path.join(repository.path, 'many'));
+  await Promise.all(Array.from({ length: files }, (_, index) => writeFile(path.join(repository.path, 'many', name(index)), `line ${index}\n`)));
+  await repository.git('add', '-A');
+  await repository.git('commit', '-q', '-m', 'Squash a large branch');
+  const list = await openHistory(page, repository);
+  const row = commitRow(list, 'Squash a large branch');
+  const open = (index: number) => row.getByRole('button', { name: `Open the diff of many/${name(index)}` });
+  await row.hover();
+  await row.getByRole('button', { name: 'Expand commit' }).click();
+  await expect(row).toContainText(`${files} files`);
+  await expect(open(0)).toBeVisible();
+  expect(await row.getByRole('button', { name: /^Open the diff of/ }).count()).toBeLessThan(100);
+
+  // Scrolled by hand to the end: the last file is there, then the commit that comes after this one.
+  await list.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+  await expect(open(files - 1)).toBeInViewport();
+  await expect(open(0)).toHaveCount(0);
+  const next = commitRow(list, 'Initial commit');
+  await expect(next).toBeInViewport();
+  const bottom = (box: { y: number; height: number } | null) => box!.y + box!.height;
+  expect((await next.boundingBox())!.y).toBeGreaterThanOrEqual(bottom(await open(files - 1).boundingBox()));
+
+  await open(files - 1).click();
+  await expect(page.getByRole('main').getByRole('code').filter({ hasText: `line ${files - 1}` })).toBeVisible();
+  await row.getByRole('button', { name: 'Collapse commit' }).click();
+  await expect(open(files - 1)).toHaveCount(0);
+  await expect(next).toBeInViewport();
+});
+
 test('a single file picked from an expanded commit opens alone, including a rename', async ({ pairedPage: page, repository }) => {
   await repository.git('mv', 'README.md', 'README.txt');
   await repository.commit('docs/guide.md', '# Guide\n', 'Rename the readme and add a guide');

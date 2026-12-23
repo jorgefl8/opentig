@@ -1949,7 +1949,8 @@ section[data-sileo-viewport] .sync-toast-offer { --_c: var(--sileo-state-info); 
   .commit-files-summary { padding-bottom: 3px; color: var(--muted-foreground); font-size: var(--text-meta); }
   .commit-files-message { display: flex; align-items: center; gap: 7px; padding-block: 2px; color: var(--muted-foreground); font-size: var(--text-meta); }
   .commit-files-message.error { color: var(--destructive); }
-  .commit-file-row { display: flex; align-items: center; gap: 6px; margin-left: -4px; border-radius: var(--radius-md); padding: 1px 4px; transition: background-color .12s ease; }
+  /* Match this height and gap to COMMIT_FILE_ROW_HEIGHT in HistoryView. */
+  .commit-file-row { display: flex; height: 24px; align-items: center; gap: 6px; margin: 0 0 1px -4px; border-radius: var(--radius-md); padding: 1px 4px; transition: background-color .12s ease; }
   .commit-file-label { display: flex; min-width: 0; flex: 1; align-items: center; gap: 6px; padding: 2px 0; font-size: var(--text-ui); text-align: left; }
   .commit-file-text { display: flex; min-width: 0; flex: 1; align-items: baseline; gap: 6px; overflow: hidden; }
   .commit-file-text > span { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

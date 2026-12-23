@@ -1,7 +1,7 @@
 import { formatDate, formatDateTime } from '@shared/date-format';
 import { useIntentPrefetch } from '@/lib/use-intent-prefetch';
 import { commitFiles, prefetchCommitFiles } from '@/features/viewer/viewer-prefetch';
-import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { IconArrowDown, IconArrowLeft, IconChevronRight, IconFilter, IconRestore, IconSearch, IconX } from '@tabler/icons-react';
 import type { CommitFile, CommitInfo, FileHistoryEntry } from '../../../shared/git-types';
@@ -19,6 +19,7 @@ import { canUndoCommit, commitPublication, commitReference, historyRows, matches
 import { readCommitFilesCache } from './commit-files-cache';
 import { Reveal } from '@/components/Reveal';
 import { copyCommitHash } from './copy-commit-hash';
+import { useNearbyRows } from './use-nearby-rows';
 import { getVsCodeFileIconUrl } from '@/lib/vscode-icons';
 import { useMobileLayout } from '@/lib/use-mobile-layout';
 import { Spinner } from '@/components/ui/spinner';
@@ -48,6 +49,10 @@ interface HistoryViewProps {
 // Match .history-more in index.css and mobile.css.
 const LOAD_MORE_HEIGHT = 36;
 const MOBILE_LOAD_MORE_HEIGHT = 48;
+// Match .commit-file-row in index.css: its height and the gap under it.
+const COMMIT_FILE_ROW_HEIGHT = 25;
+/** Past this many files a commit opens at once: they go by too fast to follow, and cover the rows below. */
+const ANIMATED_FILES_MAX = 100;
 
 export const HistoryView = memo(function HistoryView({ repositoryId, upstream, readOnly, operation, commits, nextCursor, loading, undoing, baseRef, activeOid, fileFilter = null, onSelectCommit, onSelectFile, onUndo, onMore }: HistoryViewProps) {
   const mobile = useMobileLayout();
@@ -140,7 +145,7 @@ export const HistoryView = memo(function HistoryView({ repositoryId, upstream, r
               return (
                 <div key={virtualRow.key} ref={commitVirtualizer.measureElement} data-index={virtualRow.index} className="virtual-row" style={{ transform: `translateY(${virtualRow.start}px)` }}
                   onPointerEnter={(event) => readAhead.rest(commit.oid, event)} onPointerLeave={readAhead.leave}>
-                  <CommitRow phone={mobile} repositoryId={repositoryId} upstream={upstream} baseRef={baseRef} commit={commit}
+                  <CommitRow scrollRef={scrollRef} phone={mobile} repositoryId={repositoryId} upstream={upstream} baseRef={baseRef} commit={commit}
                     graphRow={graph.rows[virtualRow.index]!} showGraph={showGraph} branchRefs={graph.hasBranch} rowHeight={rowHeight}
                     active={activeOid === commit.oid || groupedCommits.some((item) => item.oid === activeOid)} match={matchesHistory(commit, search)} currentMatch={matches[currentMatch] === virtualRow.index}
                     groupedCount={groupedCommits.length} onRevealGroup={() => setGrouped(false)}
@@ -162,7 +167,8 @@ export const HistoryView = memo(function HistoryView({ repositoryId, upstream, r
   );
 });
 
-function CommitRow({ phone, repositoryId, upstream, baseRef, commit, graphRow, showGraph, branchRefs, rowHeight, active, match, currentMatch, groupedCount, onRevealGroup, fileEntry, filterPath, expanded, onExpandedChange, canUndo, onSelectCommit, onSelectFile, onUndo }: {
+function CommitRow({ scrollRef, phone, repositoryId, upstream, baseRef, commit, graphRow, showGraph, branchRefs, rowHeight, active, match, currentMatch, groupedCount, onRevealGroup, fileEntry, filterPath, expanded, onExpandedChange, canUndo, onSelectCommit, onSelectFile, onUndo }: {
+  scrollRef: RefObject<HTMLDivElement | null>;
   /** The whole row is the target there: what's on the row elsewhere is in the commit viewer. */
   phone: boolean;
   repositoryId: string; upstream: string | null; baseRef?: string | null | undefined; commit: CommitInfo; expanded: boolean; canUndo: boolean;
@@ -280,7 +286,7 @@ function CommitRow({ phone, repositoryId, upstream, baseRef, commit, graphRow, s
       </div>
       {/* Sized by the item's height, so the lanes follow the files as they open and close. */}
       {showGraph && graphRow.continuations.length > 0 && <CommitGraphContinuation graph={graphRow} width={graphWidth} />}
-      <Reveal open={open} follow className="commit-files" style={{ paddingLeft: graphWidth + COMMIT_TEXT_INSET }}>
+      <Reveal open={open} follow animate={(files?.length ?? 0) <= ANIMATED_FILES_MAX} className="commit-files" style={{ paddingLeft: graphWidth + COMMIT_TEXT_INSET }}>
         {commit.body && <p className="commit-description"><LinkedText text={commit.body} /></p>}
         {filesError && <div className="commit-files-message error">{filesError}</div>}
         {!files && !filesError && <div className="commit-files-message"><Spinner className="view-spinner" /> <ShimmeringText text="Loading files…" /></div>}
@@ -291,9 +297,7 @@ function CommitRow({ phone, repositoryId, upstream, baseRef, commit, graphRow, s
               {files.length} {files.length === 1 ? 'file' : 'files'}
               {(additions > 0 || deletions > 0) && ` · +${additions} −${deletions}`}
             </div>
-            {files.map((file) => (
-              <CommitFileRow key={file.path} file={file} onSelect={() => onSelectFile(commit.oid, file)} />
-            ))}
+            <CommitFileList files={files} scrollRef={scrollRef} onSelect={(file) => onSelectFile(commit.oid, file)} />
           </>
         )}
       </Reveal>
@@ -392,6 +396,16 @@ function CommitGraphContinuation({ graph, width }: { graph: CommitGraphRow; widt
         <line key={lane} x1={graphX(lane)} y1="0" x2={graphX(lane)} y2="100" data-branch={graph.branchLanes.includes(lane) || undefined} />
       ))}
     </svg>
+  );
+}
+
+/** The files of an expanded commit. Only the rows near the screen exist: a squashed branch can have thousands. */
+function CommitFileList({ files, scrollRef, onSelect }: { files: CommitFile[]; scrollRef: RefObject<HTMLDivElement | null>; onSelect(file: CommitFile): void }) {
+  const { listRef, start, end } = useNearbyRows(scrollRef, files.length, COMMIT_FILE_ROW_HEIGHT);
+  return (
+    <div ref={listRef} style={{ height: files.length * COMMIT_FILE_ROW_HEIGHT, paddingTop: start * COMMIT_FILE_ROW_HEIGHT }}>
+      {files.slice(start, end).map((file) => <CommitFileRow key={file.path} file={file} onSelect={() => onSelect(file)} />)}
+    </div>
   );
 }
 
