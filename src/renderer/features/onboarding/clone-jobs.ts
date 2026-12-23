@@ -1,6 +1,7 @@
 import { sileo } from 'sileo';
 import type { RepositoryInfo } from '@shared/contracts';
 import type { CloneJob } from '@shared/onboarding';
+import { aboutRepository } from '@/features/repositories/project-sync';
 import { opentig } from '@/lib/opentig-api';
 
 const ACTIVE_JOB_KEY = 'opentig.cloneJob';
@@ -36,8 +37,8 @@ export function trackCloneInBackground(job: Pick<CloneJob, 'id' | 'name'>, onOpe
     throw new Error(result.error ?? 'Could not clone the repository.');
   }), {
     loading: { title: `Cloning ${job.name}…` },
-    success: repository => ({ title: `${job.name} cloned`, duration: null, button: { title: 'Open', onClick: () => onOpen(repository) } }),
-    error: reason => ({ title: `Could not clone ${job.name}`, description: reason instanceof Error ? reason.message : undefined, duration: 10_000 }),
+    success: repository => ({ title: 'Repository cloned', ...aboutRepository(job.name), duration: null, button: { title: 'Open', onClick: () => onOpen(repository) } }),
+    error: reason => ({ title: 'Could not clone repository', ...aboutRepository(job.name, reason instanceof Error ? reason.message : undefined), duration: 10_000 }),
   }).catch(() => undefined);
 }
 

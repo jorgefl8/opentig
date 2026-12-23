@@ -10,7 +10,7 @@ export interface SyncToastAction {
  * folded under "Details". Sileo draws a notice as one button, so its controls
  * are links, like the action Sileo renders itself.
  */
-export function SyncToastBody({ lead, description, details, actions, offer }: { lead: string | undefined; description: string | undefined; details: string | undefined; actions: SyncToastAction[]; offer: boolean | undefined }) {
+export function SyncToastBody({ repository, lead, description, details, actions, offer }: { repository: string | undefined; lead: string | undefined; description: string | undefined; details: string | undefined; actions: SyncToastAction[]; offer: boolean | undefined }) {
   const [expanded, setExpanded] = useState(false);
   const run = (action: () => void) => (event: MouseEvent) => {
     event.preventDefault();
@@ -19,6 +19,7 @@ export function SyncToastBody({ lead, description, details, actions, offer }: { 
   };
   return (
     <>
+      {repository && <span className="sync-toast-repository">{repository}</span>}
       {lead && <strong className="sync-toast-lead">{lead} </strong>}
       {description}
       {actions.length > 0 && (

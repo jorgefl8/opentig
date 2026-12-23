@@ -97,12 +97,17 @@ export interface ProjectSyncToastCopy {
   duration?: number | null;
 }
 
+/**
+ * What a notice says under its title, with the repository on a line of its own.
+ * A notice has a fixed width, so a name of any length never goes in the title.
+ */
+export function aboutRepository(repository: string, text?: string): { description: string } {
+  return { description: text ? `${repository}\n${text}` : repository };
+}
+
 export function projectPullSuccessCopy(repository: string, result: Extract<PullResult, { status: 'success' | 'up-to-date' }>): ProjectSyncToastCopy {
-  if (result.status === 'up-to-date') return { title: `${repository} is already up to date` };
-  return {
-    title: `${repository}: ${result.commits} ${result.commits === 1 ? 'commit pulled' : 'commits pulled'}`,
-    ...pullSuccessDetails(result),
-  };
+  const copy = pullSuccessCopy(result);
+  return { ...copy, ...aboutRepository(repository, copy.description) };
 }
 
 export function pullSuccessCopy(result: Extract<PullResult, { status: 'success' | 'up-to-date' }>): ProjectSyncToastCopy {
@@ -125,37 +130,39 @@ function pullSuccessDetails(result: Extract<PullResult, { status: 'success' }>):
 }
 
 export function projectPullBlockedCopy(repository: string, result: Exclude<PullResult, { status: 'success' | 'up-to-date' }>): ProjectSyncToastCopy {
-  if (result.status === 'blocked-conflicts') return { title: `Could not pull ${repository}`, description: `${result.files.length} pending ${result.files.length === 1 ? 'conflict' : 'conflicts'} must be resolved.`, duration: 10_000 };
-  if (result.status === 'blocked-operation') return { title: `Could not pull ${repository}`, description: `Finish or cancel ${result.operation} first.`, duration: 10_000 };
-  if (result.status === 'no-upstream') return { title: `Could not pull ${repository}`, description: 'Current branch has no upstream configured.', duration: 10_000 };
-  if (result.status === 'diverged') return { title: `Could not pull ${repository}`, description: `Branch is ${result.ahead} ahead and ${result.behind} behind.`, duration: 10_000 };
-  if (result.status === 'rebase-conflict') return { title: `Could not pull ${repository}`, description: result.files.length > 0 ? `Your local commits overlap the remote changes in ${result.files.length === 1 ? result.files[0] : `${result.files.length} files`}. The branch was left unchanged.` : 'Your local commits overlap the remote changes. The branch was left unchanged.', duration: 10_000 };
-  if (result.status === 'blocked-local-changes') return { title: `${repository}: local changes in the way`, description: 'Nothing changed.', duration: 10_000 };
-  if (result.status === 'stash-conflict') return { title: result.updated ? `${repository} updated with local conflicts` : `Could not restore ${repository}`, description: 'Safety stash was preserved. Resolve conflicts before continuing.', duration: 12_000 };
+  const blocked = (text: string) => ({ title: 'Could not pull changes', ...aboutRepository(repository, text), duration: 10_000 });
+  if (result.status === 'blocked-conflicts') return blocked(`${result.files.length} pending ${result.files.length === 1 ? 'conflict' : 'conflicts'} must be resolved.`);
+  if (result.status === 'blocked-operation') return blocked(`Finish or cancel ${result.operation} first.`);
+  if (result.status === 'no-upstream') return blocked('Current branch has no upstream configured.');
+  if (result.status === 'diverged') return blocked(`Branch is ${result.ahead} ahead and ${result.behind} behind.`);
+  if (result.status === 'rebase-conflict') return blocked(result.files.length > 0 ? `Your local commits overlap the remote changes in ${result.files.length === 1 ? result.files[0] : `${result.files.length} files`}. The branch was left unchanged.` : 'Your local commits overlap the remote changes. The branch was left unchanged.');
+  if (result.status === 'blocked-local-changes') return { title: 'Local changes are in the way', ...aboutRepository(repository, 'Nothing changed.'), duration: 10_000 };
+  if (result.status === 'stash-conflict') return { title: result.updated ? 'Updated with local conflicts' : 'Could not restore local changes', ...aboutRepository(repository, 'Safety stash was preserved. Resolve conflicts before continuing.'), duration: 12_000 };
   return {
-    title: `Could not restore ${repository}`,
-    description: result.recoveredChanges ? 'Some local changes were recovered; safety stash was preserved.' : 'Worktree remains clean; safety stash was preserved.',
+    title: 'Could not restore local changes',
+    ...aboutRepository(repository, result.recoveredChanges ? 'Some local changes were recovered; safety stash was preserved.' : 'Worktree remains clean; safety stash was preserved.'),
     duration: 12_000,
   };
 }
 
-/** A branch that tracked an upstream with another name, published under its own name. */
-export function newBranchPublishedCopy(result: Extract<PushResult, { status: 'published' }>): ProjectSyncToastCopy {
-  return { title: 'Branch published', description: `${result.branch} now tracks ${result.remote}/${result.branch}.` };
-}
-
 export function projectPushSuccessCopy(repository: string, result: Extract<PushResult, { status: 'success' | 'up-to-date' | 'published' }>): ProjectSyncToastCopy {
-  if (result.status === 'published' && result.previousUpstream) return { ...newBranchPublishedCopy(result), title: `${repository}: branch published` };
-  if (result.status === 'published') return { title: `${repository}: branch published`, description: `${result.remote}/${result.branch}` };
-  return result.status === 'success'
-    ? { title: `${repository}: ${result.commits} ${result.commits === 1 ? 'commit pushed' : 'commits pushed'}` }
-    : { title: `${repository}: no commits pending push` };
+  if (result.status === 'published') {
+    // A branch that tracked an upstream with another name says what it tracks from now on.
+    const published = `${result.remote}/${result.branch}`;
+    return { title: 'Branch published', ...aboutRepository(repository, result.previousUpstream ? `${result.branch} now tracks ${published}.` : published) };
+  }
+  return {
+    title: result.status === 'success' ? `${result.commits} ${result.commits === 1 ? 'commit pushed' : 'commits pushed'}` : 'No commits pending push',
+    ...aboutRepository(repository),
+  };
 }
 
 type BlockedPush = Exclude<PushResult, { status: 'success' | 'up-to-date' | 'published' }>;
 
 /** What a notice about a push that did not happen says and offers. */
 export interface PushBlockedCopy extends ProjectSyncToastCopy {
+  /** The repository, on a line of its own above the rest. */
+  repository?: string;
   /** The sentence that says what happened, shown stronger than the description. */
   lead?: string;
   /** Git's own words and the branch's position; only shown on request. */
@@ -189,12 +196,13 @@ const PUSH_REJECTION: Record<Extract<BlockedPush, { status: 'rejected' }>['reaso
  * repository of a project alike. Git's own output never goes in the body.
  */
 export function pushBlockedCopy(repository: string, result: BlockedPush, options: { project?: boolean; upstream?: string | null } = {}): PushBlockedCopy {
-  const title = options.project ? `Could not push ${repository}` : `${repository}: could not push commits`;
-  const offerTitle = options.project ? `${repository} needs the latest commits first` : 'Push needs the latest commits first';
-  if (result.status === 'remote-required') return options.project ? { title: `Choose a remote for ${repository}`, description: 'Select where to publish the branch.' } : { title: 'Choose a remote to publish the branch' };
-  if (result.status === 'blocked-conflicts') return { title, description: `Resolve ${result.files.length === 1 ? 'the pending conflict' : `${result.files.length} pending conflicts`} before pushing.`, action: 'conflicts', duration: 10_000 };
-  if (result.status === 'blocked-operation') return { title, description: `Finish or cancel ${result.operation} first.`, duration: 10_000 };
-  if (result.status === 'no-upstream') return { title, description: 'Current branch has no upstream configured.', duration: 10_000 };
+  const named = options.project ? { repository } : {};
+  const failure = { title: 'Could not push commits', repository };
+  const offerTitle = 'Push needs the latest commits first';
+  if (result.status === 'remote-required') return { title: 'Choose a remote to publish the branch', ...named };
+  if (result.status === 'blocked-conflicts') return { ...failure, description: `Resolve ${result.files.length === 1 ? 'the pending conflict' : `${result.files.length} pending conflicts`} before pushing.`, action: 'conflicts', duration: 10_000 };
+  if (result.status === 'blocked-operation') return { ...failure, description: `Finish or cancel ${result.operation} first.`, duration: 10_000 };
+  if (result.status === 'no-upstream') return { ...failure, description: 'Current branch has no upstream configured.', duration: 10_000 };
   if (result.status === 'diverged') {
     const upstream = result.upstream ?? options.upstream ?? 'The remote';
     const them = result.behind === 1 ? 'it' : 'them';
@@ -206,7 +214,7 @@ export function pushBlockedCopy(repository: string, result: BlockedPush, options
       ...(result.behind > incoming.length && incoming.length > 0 ? [`and ${result.behind - incoming.length} more`] : []),
     ].filter(Boolean).join('\n');
     return {
-      title: offerTitle,
+      title: offerTitle, ...named,
       lead: `${upstream} has ${commitCount(result.behind)} you don't have.`,
       description: result.ahead === 0 ? `Pull ${them} first. There is nothing to push yet.`
         : result.ahead === 1 ? `Your commit has to go on top of ${them} before it can be pushed.`
@@ -216,10 +224,10 @@ export function pushBlockedCopy(repository: string, result: BlockedPush, options
   }
   const details = result.details ? { details: result.details } : {};
   if (result.reason === 'remote-changed') {
-    return { title: offerTitle, lead: `${options.upstream ?? 'The remote'} has commits you don't have.`, description: PUSH_REJECTION[result.reason], ...details, action: 'sync', offer: true, duration: 15_000 };
+    return { title: offerTitle, ...named, lead: `${options.upstream ?? 'The remote'} has commits you don't have.`, description: PUSH_REJECTION[result.reason], ...details, action: 'sync', offer: true, duration: 15_000 };
   }
   const access = result.reason === 'authentication' || result.reason === 'inaccessible' || result.reason === 'permission';
-  return { title, description: result.message || PUSH_REJECTION[result.reason], ...details, ...(access ? { action: 'access' as const } : {}), duration: 10_000 };
+  return { ...failure, description: result.message || PUSH_REJECTION[result.reason], ...details, ...(access ? { action: 'access' as const } : {}), duration: 10_000 };
 }
 
 /** One notice for a pull followed by a push. */
@@ -237,10 +245,8 @@ export function pullAndPushSuccessCopy(
       : pushed.status === 'success' ? ` and pushed ${pushed.commits}`
       : pushed.status === 'published' ? ' and published the branch'
       : '; nothing left to push'}`;
-  return {
-    title: repository ? `${repository}: ${summary.charAt(0).toLowerCase()}${summary.slice(1)}` : summary,
-    ...(pulled.status === 'success' && pulled.restoredLocalChanges ? { description: 'Local and staged changes were restored.' } : {}),
-  };
+  const description = pulled.status === 'success' && pulled.restoredLocalChanges ? 'Local and staged changes were restored.' : undefined;
+  return { title: summary, ...(repository ? aboutRepository(repository, description) : description ? { description } : {}) };
 }
 
 /** A pull that stopped before the push it was meant to prepare. */
@@ -254,15 +260,15 @@ export function nothingPushedCopy<Copy extends object>(copy: Copy): Copy & { des
  * one action keeps Sileo's own layout; anything more goes in the notice body.
  */
 export function syncToast(copy: PushBlockedCopy, actions: SyncToastAction[] = []): SileoOptions {
-  const { title, lead, description, details, offer, duration } = copy;
+  const { title, repository, lead, description, details, offer, duration } = copy;
   const plain = !lead && !details && actions.length < 2;
   return {
     title,
     ...(duration === undefined ? {} : { duration }),
     ...(plain
-      ? { ...(description ? { description } : {}), ...(actions[0] ? { button: actions[0] } : {}) }
+      ? { ...(repository ? aboutRepository(repository, description) : description ? { description } : {}), ...(actions[0] ? { button: actions[0] } : {}) }
       // The actions stay on screen for as long as the notice does.
-      : { description: createElement(SyncToastBody, { lead, description, details, actions, offer }), ...(duration ? { autopilot: { collapse: duration } } : {}) }),
+      : { description: createElement(SyncToastBody, { repository, lead, description, details, actions, offer }), ...(duration ? { autopilot: { collapse: duration } } : {}) }),
     ...(offer ? { icon: createElement(IconArrowUp, { size: 16, stroke: 2, 'aria-hidden': true }), styles: { title: 'sync-toast-offer', badge: 'sync-toast-offer' } } : {}),
   };
 }

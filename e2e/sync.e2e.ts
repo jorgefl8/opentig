@@ -1,8 +1,8 @@
 import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { Page } from '@playwright/test';
-import { addRepository, openRepository, otherRepository, repositoryPicker } from './support/app';
+import type { Locator, Page } from '@playwright/test';
+import { addRepository, notice, openRepository, otherRepository, repositoryPicker } from './support/app';
 import { expect, test, type GitRepository } from './support/fixtures';
 
 // Safe pull and push against a local bare `origin` (docs/features.md, "Safe pull and push").
@@ -38,12 +38,50 @@ test('publishing a branch without an upstream creates it on origin and tracks it
 
   await toolbar(page).getByRole('button', { name: 'Publish branch' }).click();
 
-  await expect(page.getByText('sample-project: branch published')).toBeVisible();
+  await expect(notice(page, 'Branch published')).toBeVisible();
   await expect(toolbar(page).getByRole('button', { name: 'Publish branch' })).toBeHidden();
   await expect.poll(() => repository.git('rev-parse', '--abbrev-ref', 'feature@{upstream}')).toBe('origin/feature');
   expect(await remoteTip(repository, bare, 'feature')).toBe(await repository.git('rev-parse', 'HEAD'));
   // Publishing leaves uncommitted files untouched.
   expect(await repository.git('status', '--porcelain')).toBe('?? draft.txt');
+});
+
+test('a notification fits its title and names a repository of any length in full', async ({ pairedPage: page, repository }) => {
+  const { bare } = await repository.addRemote();
+  const branch = 'refactor/untangle-the-connection-presentation-layer-from-its-server-lifetime';
+  const name = 'refactor-untangle-61f3fb08ea6e0fce-connection-presentation-layer';
+  const worktree = path.join(path.dirname(repository.path), name);
+  const lines = Array.from({ length: 30 }, (_, index) => `Line ${index + 1}`);
+  await repository.commit('README.md', `${lines.join('\n')}\n`, 'Expand README');
+  await repository.git('switch', '-q', '-c', branch);
+  await repository.commit('README.md', `${['# Title', ...lines].join('\n')}\n`, 'Add a title');
+  await repository.git('switch', '-q', 'main');
+  await repository.git('worktree', 'add', '-q', '-b', 'side', worktree);
+  // A local change that has to move along, far from what the branch changed.
+  await writeFile(path.join(worktree, 'README.md'), `${[...lines, 'edited'].join('\n')}\n`);
+  await openRepository(page, { ...repository, path: worktree });
+  const fits = async (notification: Locator) => {
+    // Sileo grows the notification as it appears, so its place is read until it settles.
+    await expect.poll(async () => {
+      const [shape, title] = [await notification.boundingBox(), await notification.locator('[data-layer="current"] [data-sileo-title]').boundingBox()];
+      return Boolean(shape && title && title.x >= shape.x && title.x + title.width <= shape.x + shape.width);
+    }).toBe(true);
+  };
+
+  // A title can still carry a name, such as the branch switched to: it is cut inside the shape.
+  await toolbar(page).getByRole('combobox', { name: 'Select branch' }).click();
+  await page.getByRole('option', { name: branch }).click();
+  await page.getByRole('button', { name: `Move changes to ${branch}` }).click();
+  const switched = notice(page, `Switched to ${branch}`);
+  await expect(switched).toBeVisible();
+  await fits(switched);
+
+  await toolbar(page).getByRole('button', { name: 'Publish branch' }).click();
+  const published = notice(page, 'Branch published');
+  await expect(published).toContainText(name);
+  await expect(published).toContainText(`origin/${branch}`);
+  await fits(published);
+  expect(await remoteTip(repository, bare, branch)).toBe(await repository.git('rev-parse', branch));
 });
 
 test('pushing sends local commits to the remote and clears the push indicator', async ({ pairedPage: page, repository }) => {
@@ -54,7 +92,7 @@ test('pushing sends local commits to the remote and clears the push indicator', 
 
   await pushButton(page, 2).click();
 
-  await expect(page.getByText('sample-project: 2 commits pushed')).toBeVisible();
+  await expect(notice(page, '2 commits pushed')).toBeVisible();
   await expect(syncButtons(page)).toHaveCount(0);
   expect(await remoteTip(repository, bare, 'main')).toBe(await repository.git('rev-parse', 'HEAD'));
   expect(await repository.git('rev-list', '--count', 'origin/main..main')).toBe('0');
@@ -96,7 +134,7 @@ test('pulling a diverged branch rebases local commits on top of the remote witho
 
   await pushButton(page, 1).click();
 
-  await expect(page.getByText('sample-project: 1 commit pushed')).toBeVisible();
+  await expect(notice(page, '1 commit pushed')).toBeVisible();
   expect(await remoteTip(repository, bare, 'main')).toBe(await repository.git('rev-parse', 'HEAD'));
 });
 
@@ -243,7 +281,7 @@ test('a push the remote\'s hook declines says so, without offering repository ac
 
   await pushButton(page, 1).click();
 
-  await expect(page.getByText('sample-project: could not push commits')).toBeVisible();
+  await expect(notice(page, 'Could not push commits')).toBeVisible();
   await expect(page.getByText('The remote declined this push. A branch rule or a check on the server is blocking it.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Repository access' })).toHaveCount(0);
   await expect(page.getByText('Commits need a ticket number')).toHaveCount(0);
@@ -335,7 +373,7 @@ test('pulling another repository from the list goes from its spinner to nothing 
 
     await list.getByRole('button', { name: 'Pull sample-project' }).click();
 
-    await expect(page.getByText('sample-project: 1 commit pulled')).toBeVisible();
+    await expect(notice(page, '1 commit pulled')).toBeVisible();
     await expect.poll(states).toContain('gone');
     expect(afterClick(await states())).toEqual(['running', 'gone']);
     expect(await repository.git('rev-parse', 'HEAD')).toBe(remoteHead);
@@ -356,7 +394,7 @@ test('pulling the open repository from the list goes from its spinner to nothing
 
   await list.getByRole('button', { name: 'Pull sample-project' }).click();
 
-  await expect(page.getByText('sample-project: 1 commit pulled')).toBeVisible();
+  await expect(notice(page, '1 commit pulled')).toBeVisible();
   await expect.poll(states).toContain('gone');
   expect(afterClick(await states())).toEqual(['running', 'gone']);
   await expect(pullButton(page, 1)).toBeHidden();
@@ -378,7 +416,7 @@ test('pushing another repository from the list clears its Push at once, and a re
 
     await push.click();
 
-    await expect(page.getByText('sample-project: 1 commit pushed')).toBeVisible();
+    await expect(notice(page, '1 commit pushed')).toBeVisible();
     await expect.poll(states).toContain('gone');
     expect(afterClick(await states())).toEqual(['running', 'gone']);
     expect(await remoteTip(repository, bare, 'main')).toBe(await repository.git('rev-parse', 'HEAD'));
@@ -394,7 +432,7 @@ test('pushing another repository from the list clears its Push at once, and a re
 
     await push.click();
 
-    await expect(page.getByText('sample-project needs the latest commits first')).toBeVisible();
+    await expect(notice(page, 'Push needs the latest commits first')).toBeVisible();
     await expect.poll(async () => (await states()).at(-1)).toBe('idle');
     expect(afterClick(await states())).toEqual(['running', 'idle']);
     await expect(list.getByRole('button', { name: 'Pull sample-project' })).toContainText('1');

@@ -1441,6 +1441,13 @@ section[data-sileo-viewport] { z-index: 1100; }
 /* Sileo capitalizes every word in titles by default; keep the app's toast
    copy in sentence case instead. */
 section[data-sileo-viewport] [data-sileo-title] { text-transform: none; }
+/* Sileo draws a notice at a fixed width and places its title from the right edge, so
+   a wider title runs out of the shape on the left. What the title can take is that
+   width less the badge, its gap, the header's padding and Sileo's own margin. */
+section[data-sileo-viewport] [data-sileo-title] { max-width: calc(var(--sileo-width) - 58px); overflow: hidden; text-overflow: ellipsis; }
+/* The repository goes on a line of its own above what happened to it. */
+section[data-sileo-viewport] [data-sileo-description] { overflow-wrap: anywhere; white-space: pre-line; }
+.sync-toast-repository { display: block; }
 /* A notice with its own actions (SyncToast): Sileo's pill buttons side by side,
    a calmer tone for an offer, and Git's own words folded under "Details". */
 section[data-sileo-viewport] .sync-toast-offer { --_c: var(--sileo-state-info); }

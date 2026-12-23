@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countsAfterFailedFetch, mobileSyncPill, nothingPushedCopy, projectPullBlockedCopy, projectPullSuccessCopy, projectPushSuccessCopy, pullAndPushSuccessCopy, pushBlockedCopy, repositorySyncLoadingToast, settleRepositorySync, visibleRepositorySyncActions, type ProjectSyncAction, type RepositorySyncCounts } from './project-sync';
+import { countsAfterFailedFetch, mobileSyncPill, nothingPushedCopy, projectPullBlockedCopy, projectPullSuccessCopy, projectPushSuccessCopy, pullAndPushSuccessCopy, pushBlockedCopy, repositorySyncLoadingToast, settleRepositorySync, syncToast, visibleRepositorySyncActions, type ProjectSyncAction, type RepositorySyncCounts } from './project-sync';
 
 describe('the sync pill in a phone top bar', () => {
   const status = { branch: 'feature', upstream: 'origin/feature', ahead: 0, behind: 0 };
@@ -43,7 +43,7 @@ describe('project sync toast copy', () => {
     expect(visibleRepositorySyncActions({ ...status, detached: true, branch: null })).toEqual([]);
     expect(visibleRepositorySyncActions({ ...status, upstream: 'origin/feature' })).toEqual([]);
     expect(projectPushSuccessCopy('repo', { status: 'published', remote: 'origin', branch: 'feature' }))
-      .toEqual({ title: 'repo: branch published', description: 'origin/feature' });
+      .toEqual({ title: 'Branch published', description: 'repo\norigin/feature' });
   });
 
   it('keeps an in-flight operation visible while counts refresh', () => {
@@ -64,30 +64,46 @@ describe('project sync toast copy', () => {
 
   it('identifies each repository in successful pull and push results', () => {
     expect(projectPullSuccessCopy('Web · frontend', { status: 'success', commits: 2, restoredLocalChanges: true, rebased: false, localCommits: 0 })).toEqual({
-      title: 'Web · frontend: 2 commits pulled',
-      description: 'Local and staged changes were restored.',
+      title: '2 commits pulled',
+      description: 'Web · frontend\nLocal and staged changes were restored.',
     });
     expect(projectPullSuccessCopy('repotest', { status: 'success', commits: 73, restoredLocalChanges: false, rebased: true, localCommits: 1 })).toEqual({
-      title: 'repotest: 73 commits pulled',
-      description: 'Your local commit was kept on top and is ready to push.',
+      title: '73 commits pulled',
+      description: 'repotest\nYour local commit was kept on top and is ready to push.',
     });
-    expect(projectPushSuccessCopy('API · backend', { status: 'up-to-date' })).toEqual({ title: 'API · backend: no commits pending push' });
+    expect(projectPushSuccessCopy('API · backend', { status: 'up-to-date' })).toEqual({ title: 'No commits pending push', description: 'API · backend' });
+  });
+
+  it('never puts a repository name, which can be of any length, in the title', () => {
+    const name = 'refactor-untangle-61f3fb08ea6e0fce';
+    const copies = [
+      projectPullSuccessCopy(name, { status: 'up-to-date' }),
+      projectPushSuccessCopy(name, { status: 'published', remote: 'origin', branch: 'fix/login', previousUpstream: 'origin/dev' }),
+      projectPullBlockedCopy(name, { status: 'blocked-local-changes', files: [] }),
+      projectPullBlockedCopy(name, { status: 'restore-failed', updated: false, recoveredChanges: false, stashOid: 'abc123' }),
+      pullAndPushSuccessCopy(name, { status: 'up-to-date' }, null),
+      syncToast(pushBlockedCopy(name, { status: 'no-upstream' }, { project: true })),
+    ];
+    for (const copy of copies) {
+      expect(copy.title).not.toContain(name);
+      expect(copy.description).toMatch(new RegExp(`^${name}(\\n|$)`));
+    }
   });
 
   it('keeps blocked operations attributable and actionable', () => {
     expect(projectPullBlockedCopy('Web · frontend', { status: 'rebase-conflict', files: ['netpol.yaml'] })).toEqual({
-      title: 'Could not pull Web · frontend',
-      description: 'Your local commits overlap the remote changes in netpol.yaml. The branch was left unchanged.',
+      title: 'Could not pull changes',
+      description: 'Web · frontend\nYour local commits overlap the remote changes in netpol.yaml. The branch was left unchanged.',
       duration: 10_000,
     });
     expect(pushBlockedCopy('API · backend', { status: 'no-upstream' }, { project: true })).toEqual({
-      title: 'Could not push API · backend',
+      title: 'Could not push commits', repository: 'API · backend',
       description: 'Current branch has no upstream configured.',
       duration: 10_000,
     });
     expect(projectPullBlockedCopy('Web · frontend', { status: 'stash-conflict', updated: true, files: ['App.tsx'], stashOid: 'abc123' })).toEqual({
-      title: 'Web · frontend updated with local conflicts',
-      description: 'Safety stash was preserved. Resolve conflicts before continuing.',
+      title: 'Updated with local conflicts',
+      description: 'Web · frontend\nSafety stash was preserved. Resolve conflicts before continuing.',
       duration: 12_000,
     });
   });
@@ -113,7 +129,7 @@ describe('the notice for a push that did not happen', () => {
 
   it('names the repository of a project row, and falls back to the upstream the client knows', () => {
     expect(pushBlockedCopy('Web · frontend', { status: 'diverged', ahead: 2, behind: 1, upstream: 'origin/dev' }, { project: true })).toMatchObject({
-      title: 'Web · frontend needs the latest commits first', lead: "origin/dev has 1 commit you don't have.", action: 'sync',
+      title: 'Push needs the latest commits first', repository: 'Web · frontend', lead: "origin/dev has 1 commit you don't have.", action: 'sync',
     });
     expect(pushBlockedCopy('deployments', { status: 'rejected', reason: 'remote-changed', message: '', details: gitOutput }, { upstream: 'origin/main' })).toMatchObject({
       title: 'Push needs the latest commits first', lead: "origin/main has commits you don't have.", details: gitOutput, action: 'sync', offer: true,
@@ -131,7 +147,7 @@ describe('the notice for a push that did not happen', () => {
     const copies = reasons.map((reason) => pushBlockedCopy('deployments', { status: 'rejected', reason, message: '', details: gitOutput }));
     expect(copies.map((copy) => copy.action)).toEqual(['access', 'access', 'access', undefined, undefined, undefined, undefined, undefined]);
     for (const copy of copies) {
-      expect(copy.title).toBe('deployments: could not push commits');
+      expect(copy).toMatchObject({ title: 'Could not push commits', repository: 'deployments' });
       expect(copy.description).toMatch(/^[A-Z][^\n]+\.$/);
       expect(`${copy.lead ?? ''}${copy.description}`).not.toMatch(/rejected|failed to push|github\.com/);
       expect(copy.details).toBe(gitOutput);
@@ -155,8 +171,8 @@ describe('pulling and then pushing as one notice', () => {
   it('reports both halves once, with their own counts', () => {
     expect(pullAndPushSuccessCopy(null, pulled, { status: 'success', commits: 1 })).toEqual({ title: 'Pulled 1 commit and pushed 1' });
     expect(pullAndPushSuccessCopy('Web · frontend', { ...pulled, commits: 4, restoredLocalChanges: true }, { status: 'success', commits: 2 })).toEqual({
-      title: 'Web · frontend: pulled 4 commits and pushed 2',
-      description: 'Local and staged changes were restored.',
+      title: 'Pulled 4 commits and pushed 2',
+      description: 'Web · frontend\nLocal and staged changes were restored.',
     });
   });
 
@@ -168,7 +184,7 @@ describe('pulling and then pushing as one notice', () => {
 
   it('says nothing was pushed when the pull stops it', () => {
     const stopped = projectPullBlockedCopy('Web · frontend', { status: 'rebase-conflict', files: ['values.yaml'] });
-    expect(nothingPushedCopy(stopped).description).toBe('Your local commits overlap the remote changes in values.yaml. The branch was left unchanged. Nothing was pushed.');
+    expect(nothingPushedCopy(stopped).description).toBe('Web · frontend\nYour local commits overlap the remote changes in values.yaml. The branch was left unchanged. Nothing was pushed.');
     const untitled = { title: 'Branch has no upstream configured' };
     expect(nothingPushedCopy(untitled)).toEqual({ title: 'Branch has no upstream configured', description: 'Nothing was pushed.' });
   });

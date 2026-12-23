@@ -113,7 +113,7 @@ import { startupSplashDetail } from '@/lib/startup-splash';
 import { ServerAuthenticationError, ServerDisconnectedError, UNCONFIRMED_RESULT_MESSAGE, inBackground, isConnectionLoss, isUnconfirmedResult, withSignal } from '@/lib/websocket-transport';
 import { conflictNotificationAction, conflictToastId } from '@/features/changes/conflict-notification';
 import { fileCutTransferId, writeClipboardText, writeFileTransfer } from '@/lib/browser-capabilities';
-import { needsBranchPublication, newBranchPublishedCopy, nothingPushedCopy, projectPullBlockedCopy, projectPullSuccessCopy, projectPushSuccessCopy, pullAndPushSuccessCopy, pullSuccessCopy, pushBlockedCopy, repositorySyncLoadingToast, settleRepositorySync, syncToast, type ProjectSyncAction } from '@/features/repositories/project-sync';
+import { aboutRepository, needsBranchPublication, nothingPushedCopy, projectPullBlockedCopy, projectPullSuccessCopy, projectPushSuccessCopy, pullAndPushSuccessCopy, pullSuccessCopy, pushBlockedCopy, repositorySyncLoadingToast, settleRepositorySync, syncToast, type ProjectSyncAction } from '@/features/repositories/project-sync';
 import { aiModelLabel, harnessLabel } from '@/features/ai/harness-copy';
 import { DesktopUpdateIndicator } from '@/features/settings/UpdateSettings';
 import { updatesApi } from '@/features/settings/update-api';
@@ -486,8 +486,8 @@ export default function App({ initialView, initialSelection, pullRequestCreation
     const current = repositoryRef.current;
     if (!detected || !current || !ids?.includes(current.id)) return;
     sileo.success({
-      title: `Using @${detected.login} for ${current.repositoryName}`,
-      description: detected.previousLogin ? `The default account @${detected.previousLogin} can’t access this repository.` : 'No default account could access this repository.',
+      title: `Now using @${detected.login}`,
+      ...aboutRepository(current.repositoryName, detected.previousLogin ? `The default account @${detected.previousLogin} can’t access this repository.` : 'No default account could access this repository.'),
       button: { title: 'Change', onClick: () => { setSettingsSection('github'); setSettingsOpen(true); } },
     });
   }), [appQueryClient]);
@@ -1539,7 +1539,7 @@ export default function App({ initialView, initialSelection, pullRequestCreation
     const unsaved = dirtyTabs(fileSessionsRef.current.get(previousId) ?? emptyFileSession).length;
     const lost = unsaved === 0 ? '' : ` Unsaved changes in ${unsaved === 1 ? 'one file' : `${unsaved} files`} were lost with it.`;
     const instead = openInstead ? `, so ${openInstead.name} is open instead` : '';
-    const notice = { title: `${name} was removed`, description: `It was removed from another window or device${instead}.${lost}`, duration: 10_000 };
+    const notice = { title: 'Worktree removed', description: `${name} was removed from another window or device${instead}.${lost}`, duration: 10_000 };
     if (unsaved > 0) sileo.warning(notice);
     else if (openInstead) sileo.info(notice);
     discardRepositoryState(new Set([previousId]));
@@ -2916,8 +2916,8 @@ export default function App({ initialView, initialSelection, pullRequestCreation
       } else if (result.status === 'moved-with-conflicts') {
         const toast = {
           id: conflictToastId(repository.id),
-          title: `Switched to ${pending.label} with conflicts`,
-          description: `${result.files.length} ${result.files.length === 1 ? 'file needs' : 'files need'} resolution. The safety stash was kept.`,
+          title: 'Branch switched with conflicts',
+          description: `${pending.label}\n${result.files.length} ${result.files.length === 1 ? 'file needs' : 'files need'} resolution. The safety stash was kept.`,
           duration: 12_000,
           button: { title: 'View conflicts', onClick: () => showConflicts(result.files) },
         };
@@ -3191,15 +3191,10 @@ export default function App({ initialView, initialSelection, pullRequestCreation
         throw new PushBlocked(result);
       }, {
         loading,
-        success: (result) => !result ? { title: `${repository.name}: publication canceled` }
-          : result.status === 'published' && result.previousUpstream ? newBranchPublishedCopy(result)
-          : result.status === 'published' ? { title: `${repository.name}: branch published`, description: `${result.remote}/${result.branch}` }
-          : result.status === 'success'
-          ? { title: `${repository.name}: ${result.commits} ${result.commits === 1 ? 'commit pushed' : 'commits pushed'}` }
-          : { title: `${repository.name}: no commits pending push` },
+        success: (result) => result ? projectPushSuccessCopy(repository.name, result) : { title: 'Publication canceled', ...aboutRepository(repository.name) },
         error: (err) => {
           if (err instanceof PushBlocked) return pushBlockedToast(loading.id, err.result, { repositoryId, label: repository.name });
-          return unconfirmedResultToast(err) ?? { title: `${repository.name}: could not push commits`, description: messageOf(err), duration: 10_000 };
+          return unconfirmedResultToast(err) ?? { title: 'Could not push commits', ...aboutRepository(repository.name, messageOf(err)), duration: 10_000 };
         },
       });
     } catch {
@@ -3232,7 +3227,7 @@ export default function App({ initialView, initialSelection, pullRequestCreation
   const pushBlockedToast = (toastId: string, result: PushBlocked['result'], target: SyncTarget) => {
     const { row } = target;
     const sentByGit = result.status === 'rejected' && (result.reason === 'remote-changed' || result.reason === 'destination-exists' || result.reason === 'hook');
-    if (!row && result.status === 'rejected' && result.access && !sentByGit) return remoteAccessToast(`${target.label}: could not push commits`, result.access, true);
+    if (!row && result.status === 'rejected' && result.access && !sentByGit) return remoteAccessToast('Could not push commits', result.access, true);
     const copy = pushBlockedCopy(target.label, result, { project: Boolean(row), upstream: row ? null : status?.upstream ?? null });
     // The notice has done its job once an action is taken; the action reports on its own.
     const closing = (action: () => void) => () => { sileo.dismiss(toastId); action(); };
@@ -3257,7 +3252,7 @@ export default function App({ initialView, initialSelection, pullRequestCreation
       setRepositorySyncOperations(new Map(repositorySyncOperationsRef.current));
     };
     const refreshIfOpen = async () => { if (repositoryRef.current?.id === repositoryId) await refresh({ background: true }); };
-    const progress = (verb: string, commits: number | undefined) => `${row ? `${label}: ${verb.toLowerCase()}` : verb} ${commits ? `${commits} ${commits === 1 ? 'commit' : 'commits'}` : 'commits'}…`;
+    const progress = (verb: string, commits: number | undefined) => `${verb} ${commits ? `${commits} ${commits === 1 ? 'commit' : 'commits'}` : 'commits'}${row ? ` · ${label}` : '…'}`;
     const loading = repositorySyncLoadingToast(repositoryId, 'pull', progress('Pulling', pending.behind));
     let pulling = true;
     stage('pull');
@@ -3279,11 +3274,11 @@ export default function App({ initialView, initialSelection, pullRequestCreation
         error: (err) => {
           if (!pulling) {
             return err instanceof PushBlocked ? pushBlockedToast(loading.id, err.result, target)
-              : unconfirmedResultToast(err) ?? { title: row ? `Could not push ${label}` : `${label}: could not push commits`, description: messageOf(err), duration: 10_000 };
+              : unconfirmedResultToast(err) ?? { title: 'Could not push commits', ...aboutRepository(label, messageOf(err)), duration: 10_000 };
           }
           if (!row) return nothingPushedCopy(pullFailureToast(err));
           return nothingPushedCopy(err instanceof PullBlocked ? projectPullBlockedCopy(label, err.result)
-            : unconfirmedResultToast(err) ?? { title: `Could not pull ${label}`, description: messageOf(err), duration: 10_000 });
+            : unconfirmedResultToast(err) ?? { title: 'Could not pull changes', ...aboutRepository(label, messageOf(err)), duration: 10_000 });
         },
       });
     } catch {
@@ -3312,7 +3307,7 @@ export default function App({ initialView, initialSelection, pullRequestCreation
           success: (result) => projectPullSuccessCopy(label, result),
           error: (reason) => reason instanceof PullBlocked
             ? projectPullBlockedCopy(label, reason.result)
-            : unconfirmedResultToast(reason) ?? { title: `Could not pull ${label}`, description: messageOf(reason), duration: 10_000 },
+            : unconfirmedResultToast(reason) ?? { title: 'Could not pull changes', ...aboutRepository(label, messageOf(reason)), duration: 10_000 },
         });
       } else {
         const loading = repositorySyncLoadingToast(repositoryId, action, `Pushing ${label}…`);
@@ -3323,10 +3318,10 @@ export default function App({ initialView, initialSelection, pullRequestCreation
           throw new PushBlocked(result);
         }, {
           loading,
-          success: (result) => result ? projectPushSuccessCopy(label, result) : { title: `${label}: publication canceled` },
+          success: (result) => result ? projectPushSuccessCopy(label, result) : { title: 'Publication canceled', ...aboutRepository(label) },
           error: (reason) => reason instanceof PushBlocked
             ? pushBlockedToast(loading.id, reason.result, { repositoryId, label, row: { item, projectName, settled } })
-            : unconfirmedResultToast(reason) ?? { title: `Could not push ${label}`, description: messageOf(reason), duration: 10_000 },
+            : unconfirmedResultToast(reason) ?? { title: 'Could not push commits', ...aboutRepository(label, messageOf(reason)), duration: 10_000 },
         });
       }
     } catch {

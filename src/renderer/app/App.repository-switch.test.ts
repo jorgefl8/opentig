@@ -509,7 +509,7 @@ it('announces an account chosen automatically for the open repository only', asy
   expect(calls.success).not.toHaveBeenCalled();
   await act(async () => calls.accountsChanged!(['repo'], true, { login: 'bob', previousLogin: 'alice' }));
   expect(calls.success).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
-    title: 'Using @bob for repo', description: 'The default account @alice can’t access this repository.',
+    title: 'Now using @bob', description: 'repo\nThe default account @alice can’t access this repository.',
     button: expect.objectContaining({ title: 'Change' }),
   }));
 });

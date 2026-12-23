@@ -224,6 +224,8 @@ The notification gives a short reason: the account or credentials were refused, 
 
 Operation notifications use Sileo toasts rather than a persistent top banner. Conflict notices are deduplicated per repository across refreshes and dismissed when conflicts are resolved, without closing an in-progress pull. Read-only Git operations still use an in-app banner.
 
+Titles say what happened in a few words; the repository or worktree a notification is about is named on its own line underneath, in full whatever its length. A title that still doesn't fit ends in an ellipsis.
+
 App-authored notification text uses sentence case, preserving product names, acronyms, and user-provided text.
 
 </details>

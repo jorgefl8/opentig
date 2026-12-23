@@ -26,6 +26,9 @@ export async function openRepository(page: Page, repository: GitRepository): Pro
 /** The repository selector in the top bar, which names the repository on screen. */
 export const repositoryPicker = (page: Page): Locator => page.getByRole('combobox', { name: 'Select project or repository' });
 
+/** The notifications on screen with this title. The repository one is about is on a line under it. */
+export const notice = (page: Page, title: string): Locator => page.locator('[data-sileo-toast]').filter({ has: page.locator('[data-sileo-title]', { hasText: title }) });
+
 /** Another repository with one commit, in its own folder. */
 export async function otherRepository(name: string): Promise<{ path: string; name: string; dispose(): Promise<void> }> {
   const root = await mkdtemp(path.join(os.tmpdir(), 'opentig-e2e-other-'));

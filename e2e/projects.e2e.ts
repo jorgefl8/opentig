@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import type { Locator, Page } from '@playwright/test';
-import { openRepository } from './support/app';
+import { notice, openRepository } from './support/app';
 import { expect, test } from './support/fixtures';
 
 const execFileAsync = promisify(execFile);
@@ -146,11 +146,11 @@ test('a repository row in the selector offers Pull and push when its remote is a
   await expect(page.getByRole('button', { name: 'Pull sample-project' })).toBeVisible();
   await page.getByRole('button', { name: 'Push sample-project' }).click();
 
-  await expect(page.getByText('sample-project needs the latest commits first')).toBeVisible();
+  await expect(notice(page, 'Push needs the latest commits first')).toBeVisible();
   await expect(page.getByText('origin/main has 1 commit you don\'t have.')).toBeVisible();
   await page.getByRole('button', { name: 'Pull and push', exact: true }).click();
 
-  await expect(page.getByText('sample-project: pulled 1 commit and pushed 1')).toBeVisible();
+  await expect(notice(page, 'Pulled 1 commit and pushed 1')).toBeVisible();
   const history = 'Add local file\nAdd remote file\nInitial commit';
   expect(await repository.git('log', '--format=%s', 'main')).toBe(history);
   expect(await repository.git('--git-dir', bare, 'log', '--format=%s', 'main')).toBe(history);
