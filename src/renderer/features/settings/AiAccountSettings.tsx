@@ -7,7 +7,7 @@ import { ShimmeringText } from '@/components/ui/shimmering-text';
 import { harnessLabel } from '@/features/ai/harness-copy';
 import { opentig } from '@/lib/opentig-api';
 import { queryKeys } from '@/lib/query-client';
-import { AiSignInDialog } from './AiSignInDialog';
+import { AiSignInDialog } from '@/features/ai/AiSignInDialog';
 import { SettingGroup } from './SettingRows';
 
 const STATES: Record<AiAccount['state'], { tone: StatusTone; label: string }> = {

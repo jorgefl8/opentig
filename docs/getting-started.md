@@ -10,11 +10,13 @@ Choose where OpenTig will run. Your repositories stay on that machine, whether y
 
 ## First launch
 
-The start screen is the onboarding. Choose **Open a folder**, **Clone from URL**, or **Find on this computer** (**Find on the server** in a browser) to bring in a repository. Below them, one line shows Git, GitHub CLI, and the AI assistant used for commit messages; choose a different assistant there. Optional tools never block; **Set up** opens their settings.
+The start screen is the onboarding. Choose **Open a folder**, **Clone from URL**, or **Find on this computer** (**Find on the server** in a browser) to bring in a repository.
+
+**Draft commit messages with AI**, below them, is optional. It shows Claude Code, Codex, OpenCode, and Grok Build with what each one needs: **Use** chooses one that is ready, **Sign in** opens its [sign-in](ai-assistance.md#detection-and-models), **Install** opens its guide, and **Set up** opens its settings. When the assistant set isn't on the computer or has no session, OpenTig starts with one that is ready. The start screen leaves this out once you have repositories.
 
 If Git is missing, OpenTig shows the install command for the detected system instead of the actions. Install it, then choose **Check again**; no restart is needed.
 
-After the first repository opens, a **Ready to commit** checklist in the sidebar sets your Git name and email (for all repositories, or only this one) and connects GitHub CLI for pull requests. Skip or dismiss it at any time. Existing installations are not shown the checklist after an update. **Settings → General → Onboarding → Show again** shows the start screen and checklist again without changing repositories or preferences.
+**The rest is asked for when you need it.** Your first commit asks for the name and email that sign it when Git has none, for all repositories or only that one, and the **GitHub** section offers **Connect GitHub** when GitHub CLI has no account. Nothing appears when both are already set up. **Settings → General → Onboarding → Show again** shows the start screen again without changing repositories or preferences.
 
 ## Requirements
 
@@ -376,7 +378,7 @@ Install and authenticate each tool **on the machine running OpenTig**. You only 
 
 For OpenCode, follow the [v2 installation instructions](https://opencode.ai/v2/docs/cli). If your compatible installation uses the `opencode2` executable, run `opencode2 auth login` instead.
 
-For Grok, install the [official Grok Build CLI](https://docs.x.ai/build/cli), version **1.0.46 or later in the 1.x series**, and select **Grok Build** in **Settings → AI assistance**. OpenTig discovers its built-in models and uses an isolated profile without custom CLI configuration.
+For Grok, install the [official Grok Build CLI](https://docs.x.ai/build), version **1.0.46 or later in the 1.x series**, and select **Grok Build** in **Settings → AI assistance**. OpenTig discovers its built-in models and uses an isolated profile without custom CLI configuration.
 
 Read [GitHub: pull requests, Actions, and releases](github.md) or [AI assistance](ai-assistance.md) for the available features and their settings.
 

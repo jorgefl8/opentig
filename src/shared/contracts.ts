@@ -491,10 +491,9 @@ export interface AiAccount {
 
 export interface AiExecutable { path: string; source: NonNullable<AiHarnessStatus['executableSource']>; version?: string }
 
-export interface AiSignIn {
+/** A CLI's own sign-in, run by the server. */
+export interface CliSignIn {
   id: string;
-  harness: AiAccountHarnessId;
-  home: string;
   /** `waiting` for the user on the provider's page; `checking` the code they pasted. */
   state: 'starting' | 'waiting' | 'checking' | 'succeeded' | 'failed' | 'cancelled' | 'expired';
   /** The provider's page, while it waits. */
@@ -1103,7 +1102,6 @@ export interface BootstrapRequest {
 }
 
 export interface BootstrapData {
-  onboardingVersion?: number;
   recentRepositories: RecentRepository[];
   repositoryProjects: RepositoryProject[];
   filesTreeStates: FilesTreeState[];
@@ -1171,7 +1169,6 @@ export interface OpenTigApi {
     gitStatus(): Promise<GitToolStatus>;
     /** Sets user.name/email globally; refuses to replace an existing global identity. */
     setGlobalGitIdentity(input: GitIdentityInput): Promise<void>;
-    completeOnboarding(): Promise<number>;
     capabilities(): Promise<OpenTigCapabilities>;
     setPreferences(preferences: Partial<Preferences>): Promise<Preferences>;
     setFilesTreeExpandedPaths(repositoryId: string, expandedPaths: string[]): Promise<void>;
@@ -1326,9 +1323,9 @@ export interface OpenTigApi {
     accounts(harness: AiAccountHarnessId): Promise<AiAccount[]>;
     executables(harness: AiHarnessId): Promise<AiExecutable[]>;
     /** Runs the CLI's own sign-in; `signInStatus` says how it goes. */
-    startSignIn(harness: AiAccountHarnessId, home: string): Promise<AiSignIn>;
-    signInStatus(id: string): Promise<AiSignIn>;
-    submitSignInCode(id: string, code: string): Promise<AiSignIn>;
+    startSignIn(harness: AiAccountHarnessId, home: string): Promise<CliSignIn>;
+    signInStatus(id: string): Promise<CliSignIn>;
+    submitSignInCode(id: string, code: string): Promise<CliSignIn>;
     cancelSignIn(id: string): Promise<void>;
     generateCommitMessage(input: GenerateCommitMessageInput): Promise<GeneratedCommitMessage>;
     /** Local diagnostic history of AI runs. Metadata only; never prompts. */
@@ -1338,6 +1335,10 @@ export interface OpenTigApi {
   };
   github: {
     accountsStatus(forceRefresh?: boolean): Promise<GitHubAccountsStatus>;
+    /** GitHub CLI's own sign-in, only on a server with `githubSignIn`. */
+    startSignIn(): Promise<CliSignIn>;
+    signInStatus(id: string): Promise<CliSignIn>;
+    cancelSignIn(id: string): Promise<void>;
     setDefaultAccount(login: string): Promise<GitHubAccountsStatus>;
     /** The account for every repository of an organization or user that has none of its own; null removes it. */
     setOrganizationAccount(owner: string, login: string | null): Promise<GitHubAccountsStatus>;
@@ -1435,7 +1436,7 @@ export interface OpenTigApi {
 export type IpcResult<T> = { ok: true; value: T } | { ok: false; error: SerializedOperationError };
 
 export const IPC = {
-  gitStatus: 'app:git-status', gitSetGlobalIdentity: 'app:git-set-global-identity', completeOnboarding: 'app:complete-onboarding',
+  gitStatus: 'app:git-status', gitSetGlobalIdentity: 'app:git-set-global-identity',
   repositoryClone: 'repository:clone', repositoryCloneStatus: 'repository:clone-status', repositoryCancelClone: 'repository:cancel-clone',
   bootstrap: 'app:bootstrap', capabilities: 'app:capabilities', preferences: 'app:preferences', filesTreeStateUpdate: 'app:files-tree-state', openFilesStateUpdate: 'app:open-files-state', projectCreate: 'projects:create', projectRename: 'projects:rename', projectRemove: 'projects:remove', projectAssign: 'projects:assign', projectMove: 'projects:move', projectMoveRepository: 'projects:move-repository',
   repositoryPreparePath: 'repository:prepare-path', repositoryCompleteSetup: 'repository:complete-setup', repositoryOpenPath: 'repository:open-path', repositoryBrowseDirectories: 'repository:browse-directories', repositoryOpenRecent: 'repository:open-recent', repositoryRelocateRecent: 'repository:relocate-recent', repositoryUnavailableRecent: 'repository:unavailable-recent', repositoryFindRelocations: 'repository:find-relocations', repositoryRelocateRecents: 'repository:relocate-recents', repositoryForget: 'repository:forget', repositoryStatus: 'repository:status', repositoryFiles: 'repository:files', repositoryDirectoryEntries: 'repository:directory-entries',
@@ -1454,7 +1455,7 @@ export const IPC = {
   aiRepositoryInstructions: 'ai:repository-instructions', aiSetRepositoryInstructions: 'ai:set-repository-instructions',
   aiStatuses: 'ai:statuses', aiAccounts: 'ai:accounts', aiExecutables: 'ai:executables', aiSignInStart: 'ai:sign-in-start', aiSignInStatus: 'ai:sign-in-status', aiSignInCode: 'ai:sign-in-code', aiSignInCancel: 'ai:sign-in-cancel', aiGenerateCommitMessage: 'ai:generate-commit-message', aiCancelGeneration: 'ai:cancel-generation', aiLog: 'ai:log', aiClearLog: 'ai:clear-log',
   diagnosticsList: 'diagnostics:list', diagnosticsClear: 'diagnostics:clear', diagnosticsRecord: 'diagnostics:record',
-  githubAccountsStatus: 'github:accounts-status', githubSetDefaultAccount: 'github:set-default-account', githubSetOrganizationAccount: 'github:set-organization-account', githubRepositoryAccount: 'github:repository-account', githubSetRepositoryAccount: 'github:set-repository-account',
+  githubAccountsStatus: 'github:accounts-status', githubSignInStart: 'github:sign-in-start', githubSignInStatus: 'github:sign-in-status', githubSignInCancel: 'github:sign-in-cancel', githubSetDefaultAccount: 'github:set-default-account', githubSetOrganizationAccount: 'github:set-organization-account', githubRepositoryAccount: 'github:repository-account', githubSetRepositoryAccount: 'github:set-repository-account',
   githubStatus: 'github:status', githubRepositoryInfo: 'github:repository-info', githubPrForBranch: 'github:pr-for-branch', githubPrList: 'github:pr-list', githubPrView: 'github:pr-view', githubPrLiveState: 'github:pr-live-state', githubPrConversation: 'github:pr-conversation', githubPrAction: 'github:pr-action', githubPrUpdate: 'github:pr-update', githubPrComment: 'github:pr-comment', githubPrReview: 'github:pr-review', githubPrEntryEdit: 'github:pr-entry-edit', githubPrEntryDelete: 'github:pr-entry-delete',
   githubPrStack: 'github:pr-stack', githubPrListStacks: 'github:pr-list-stacks', githubPrListLineCounts: 'github:pr-list-line-counts', githubPrDiff: 'github:pr-diff', githubPrCommitDiff: 'github:pr-commit-diff', githubPrFiles: 'github:pr-files', githubPrFileDiff: 'github:pr-file-diff', githubPrFileVersions: 'github:pr-file-versions', githubPrCommits: 'github:pr-commits', githubCommitAuthorAvatar: 'github:commit-author-avatar', githubPrCreate: 'github:pr-create', githubReleaseList: 'github:release-list', githubReleaseView: 'github:release-view', githubReleaseTag: 'github:release-tag', githubReleaseCreate: 'github:release-create', githubReleaseUpdate: 'github:release-update', githubReleaseDelete: 'github:release-delete', githubReleasePublish: 'github:release-publish', githubWorkflowList: 'github:workflow-list', githubWorkflowRunnable: 'github:workflow-runnable', githubWorkflowTriggers: 'github:workflow-triggers', githubWorkflowRun: 'github:workflow-run', githubActionRunList: 'github:action-run-list', githubActionRunView: 'github:action-run-view', githubActionJobLog: 'github:action-job-log', githubPrDraft: 'github:pr-draft', githubPrDraftCancel: 'github:pr-draft-cancel',
 } as const;

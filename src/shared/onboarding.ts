@@ -1,8 +1,6 @@
 import { z } from 'zod';
 import type { RepositoryInfo } from './contracts';
 
-export const ONBOARDING_VERSION = 1;
-
 export interface GitToolStatus {
   state: 'ready' | 'missing' | 'error';
   version?: string;

@@ -3,8 +3,9 @@
 // reads OpenTig makes from what `OPENTIG_E2E_GITHUB` names: a JSON file with the
 // account, the repository and its pull requests (see `GitHubWorld` in
 // fixtures.ts). Anything else fails as GitHub would refuse it.
-import { appendFileSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import path from 'node:path';
 import process from 'node:process';
 
 const worldPath = process.env.OPENTIG_E2E_GITHUB;
@@ -93,6 +94,15 @@ function conversation(item) {
 }
 
 const [command, subcommand] = args;
+if (command === 'auth' && world.signedOut) {
+  if (subcommand === 'status') done({ hosts: {} });
+  if (subcommand !== 'login') refuse('no oauth token found for github.com');
+  // As the real one without a terminal, it waits for the page to be finished: here, for the file `approve-sign-in`.
+  process.stderr.write('! First copy your one-time code: AB12-CD34\nOpen this URL to continue in your web browser: https://github.com/login/device\n');
+  while (!existsSync(path.join(path.dirname(worldPath), 'approve-sign-in'))) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+  writeFileSync(worldPath, JSON.stringify({ ...world, signedOut: false }));
+  done('');
+}
 if (command === 'auth' && subcommand === 'status') {
   done({ hosts: { 'github.com': accounts.map((who) => ({ state: 'success', error: '', active: who === world.login, host: 'github.com', login: who, tokenSource: 'keyring', scopes: 'repo, workflow', gitProtocol: 'https' })) } });
 }

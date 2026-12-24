@@ -445,7 +445,10 @@ export class GitHubAccountsService {
     } catch (error) {
       const message = error instanceof GhOperationError ? error.message : 'Could not inspect GitHub authentication. Check Settings → GitHub again.';
       if (revision === this.revisionFor(repository)) this.contexts.set(repository.id, { remote, value: { selection, inherited, nameWithOwner, login, source,
-        state: 'error', checkedAt: new Date().toISOString(), message, revision } });
+        state: 'error', checkedAt: new Date().toISOString(), message, revision,
+        // With another account connected, it's choosing one that helps; a token of the environment wins over any sign-in.
+        ...(!resolved.login && source !== 'environment' && error instanceof GhOperationError && ['GH_AUTH_REQUIRED', 'GH_ACCOUNT_MISSING'].includes(error.detail.code)
+          && !this.inventory?.accounts.some((account) => account.state === 'authenticated') ? { signInNeeded: true as const } : {}) } });
       if (error instanceof GhOperationError) throw error;
       throw new GhOperationError({ code: 'GH_PROCESS_FAILED', operation, message, retryable: true });
     }

@@ -30,9 +30,11 @@ export interface ServerFeatures {
   fileImports: boolean;
   /** `ai.accounts` and signing in to them. */
   aiAccounts: boolean;
+  /** `github.startSignIn`: connecting an account without a terminal. */
+  githubSignIn: boolean;
 }
 
-export const NO_SERVER_FEATURES: ServerFeatures = { actionJobLogs: false, fileHistory: false, pullRequestFiles: false, repositoryPerClient: false, worktreeRepair: false, commitAuthorAvatars: false, fileVersions: false, fastForwardPull: false, fileImports: false, aiAccounts: false };
+export const NO_SERVER_FEATURES: ServerFeatures = { actionJobLogs: false, fileHistory: false, pullRequestFiles: false, repositoryPerClient: false, worktreeRepair: false, commitAuthorAvatars: false, fileVersions: false, fastForwardPull: false, fileImports: false, aiAccounts: false, githubSignIn: false };
 
 export function serverFeatures(identity: OpenTigServerIdentity | undefined): ServerFeatures {
   return {
@@ -46,6 +48,7 @@ export function serverFeatures(identity: OpenTigServerIdentity | undefined): Ser
     fastForwardPull: identity?.fastForwardPull === true,
     fileImports: identity?.fileImports === true,
     aiAccounts: identity?.aiAccounts === true,
+    githubSignIn: identity?.githubSignIn === true,
   };
 }
 
