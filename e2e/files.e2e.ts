@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { cloneOfGitHub, colorPreview, colorSwatches, hoverCenter, openRepository } from './support/app';
 import { expect, test, type GitRepository } from './support/fixtures';
 
@@ -66,6 +66,29 @@ test('the Files tree shows what Git reports as changed, and follows it as files 
   await rm(path.join(repository.path, 'src/lib/old.ts'));
   await expect(item('old.ts')).toHaveCount(0);
   await expect(item('lib').getByRole('img', { name: 'Contains changes' })).toBeVisible();
+});
+
+test('the name of a changed file in Files has the color of its status letter in Changes', async ({ pairedPage: page, repository }) => {
+  await repository.commit('before.txt', 'one\ntwo\nthree\n', 'Add a file to rename');
+  await repository.git('mv', 'before.txt', 'after.txt');
+  await writeFile(path.join(repository.path, 'added.txt'), 'added\n');
+  await repository.git('add', 'added.txt');
+  await writeFile(path.join(repository.path, 'README.md'), '# Changed\n');
+  await writeFile(path.join(repository.path, 'fresh.txt'), 'fresh\n');
+  await openFiles(page, repository);
+
+  const color = (element: Locator) => element.evaluate((node) => getComputedStyle(node).color);
+  const files = { 'README.md': 'Modified', 'added.txt': 'Added', 'after.txt': 'Renamed', 'fresh.txt': 'Untracked' };
+  const names: Record<string, string> = {};
+  for (const [file, status] of Object.entries(files)) {
+    await expect(fileTree(page).getByRole('treeitem', { name: file }).getByRole('img', { name: status })).toBeVisible();
+    names[file] = await color(fileTree(page).getByText(file, { exact: true }));
+  }
+
+  await page.getByRole('navigation', { name: 'Repository views' }).getByRole('button', { name: /^Changes/ }).click();
+  for (const [file, status] of Object.entries(files)) {
+    expect(await color(page.getByRole('treeitem', { name: file }).getByRole('img', { name: status })), file).toBe(names[file]);
+  }
 });
 
 test('previewing another file replaces the preview tab', async ({ pairedPage: page, repository }) => {

@@ -154,7 +154,7 @@
     --git-push: oklch(0.58 0.13 78);
     /* Text on the push and publish buttons' tint, darker than --git-push to stay legible. */
     --git-push-ink: oklch(0.5 0.12 75);
-    /* Names of changed files in Files: the status colors, darker so a whole name stays legible. */
+    /* What happened to a file: its letter in every list and its name in Files, dark enough for a whole name to stay legible. */
     --file-modified: oklch(0.5 0.12 75);
     --file-new: oklch(0.47 0.13 152);
     --file-conflict: oklch(0.52 0.2 26);
@@ -528,11 +528,11 @@ html[data-mono-font="departure"] :where(code, kbd, pre, textarea, .status-code, 
   .change-action-button { color: var(--muted-foreground); }
   .change-action-button svg { width: 14px; min-width: 14px; height: 14px; min-height: 14px; }
   .change-action-button:hover { background: var(--row-hover); color: var(--foreground); }
-  /* Status letters are where a change's meaning is colour-coded; anything else stays muted. */
-  .status-code { width: 12px; flex: none; color: var(--muted-foreground); font-family: var(--font-mono); font-size: var(--text-meta); font-weight: var(--weight-strong); text-align: center; }
-  .status-code[data-kind="modified"] { color: var(--warning); }
-  .status-code[data-kind="added"], .status-code[data-kind="copied"] { color: var(--success); }
-  .status-code[data-kind="deleted"], .status-code[data-kind="conflicted"] { color: var(--destructive); }
+  /* The same letter has the same color wherever changed files are listed. */
+  .status-code { width: 12px; flex: none; font-family: var(--font-mono); font-size: var(--text-meta); font-weight: var(--weight-strong); text-align: center; }
+  .status-code:is([data-kind="modified"], [data-kind="type-changed"]) { color: var(--file-modified); }
+  .status-code:is([data-kind="added"], [data-kind="copied"], [data-kind="renamed"], [data-kind="untracked"]) { color: var(--file-new); }
+  .status-code:is([data-kind="deleted"], [data-kind="conflicted"]) { color: var(--file-conflict); }
   .conflict-section .change-group-label { color: var(--destructive); }
   .conflict-section .plain-count { color: inherit; }
   .virtual-scroll { height: 100%; min-height: 0; overflow: auto; }
@@ -570,11 +570,11 @@ html[data-mono-font="departure"] :where(code, kbd, pre, textarea, .status-code, 
   .file-tree-row.ignored-file:hover { opacity: .82; }
   .vscode-tree-icon { width: 16px; height: 16px; flex: none; object-fit: contain; }
   .file-tree-name { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  /* A changed file and the folders above it take the color of their status, as does its letter or dot. */
+  /* In Files, a changed file's name takes the color of its letter, and the folders above it that of the most pressing one. */
   :is(.file-tree-row, .mobile-file-row)[data-tone="new"] { --file-tone: var(--file-new); }
   :is(.file-tree-row, .mobile-file-row)[data-tone="modified"] { --file-tone: var(--file-modified); }
   :is(.file-tree-row, .mobile-file-row)[data-tone="conflict"] { --file-tone: var(--file-conflict); }
-  :is(.file-tree-row, .mobile-file-row)[data-tone] :is(.file-tree-name, .mobile-file-name, .status-code, .folder-status) { color: var(--file-tone); }
+  :is(.file-tree-row, .mobile-file-row)[data-tone] :is(.file-tree-name, .mobile-file-name, .folder-status) { color: var(--file-tone); }
   .folder-status { display: grid; width: 12px; flex: none; place-items: center; }
   .folder-status::before { width: 6px; height: 6px; border-radius: 50%; background: currentColor; content: ""; }
   .tree-spacer { width: 16px; flex: none; }

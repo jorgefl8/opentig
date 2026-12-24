@@ -150,7 +150,7 @@ A diff is first colored from its changed lines and the few lines around them, wh
 
 File headers show the folder path and filename on one line, then the lines added and removed and the file's status letter. A side with no lines is left out, so a deleted file shows only what was removed, and a binary file shows **bin** instead of counts. A renamed file also shows the path it came from. When space runs short the folder path shortens first and hovering shows the full path; a filename too long for the row wraps. Sticky headers remain opaque on hover so scrolled code does not show through. Dialogs, including Settings and confirmations, stay above diff content and sticky headers.
 
-A change row shows the file and a status letter: **M** modified, **A** added, and **D** deleted are colored, a conflict shows a red **!**, and other statuses such as **R** renamed and **U** untracked stay muted. The same letters end each file's row in a commit, in a pull request's **Code** tab, and in an expanded commit in **History**. In a tree, a folder's icon reflects its kind, such as source or tests, and changes when it opens.
+A change row shows the file and a status letter: green for new files (**A** added, **U** untracked, **R** renamed), amber for **M** modified and **T** when a file became another type, such as a symbolic link, and red for **D** deleted and for a conflict, shown as **!**. The same letters, in the same colors, end each file's row in **Files**, in a commit, in a pull request's **Code** tab, and in an expanded commit in **History**. In a tree, a folder's icon reflects its kind, such as source or tests, and changes when it opens.
 
 Hovering a change or folder row, or moving keyboard focus into it, replaces the letter with its diff, open, stage, unstage, and discard controls without moving the row's text. On touch screens the controls stay visible. The row showing in the viewer stays highlighted.
 
@@ -289,7 +289,7 @@ Hovering a link shows a styled tooltip with its destination, truncated when long
 
 **See what changed in the tree**
 
-A changed file's name is colored and ends with the same status letter as in **Changes**: green for new files (**A** added, **U** untracked, **R** renamed), amber for **M** modified, and red with **!** for a conflict. The folders above it take the color of the most pressing change inside, conflict first, then modified, then new, and end with a dot, so a change shows even while its folder is closed. A deleted file has no row, but its folder still counts it as a change. Hovering a row, or moving keyboard focus to it, replaces the letter or dot with its **…** button; on touch screens both show.
+A changed file ends with the same status letter as in **Changes**, and its name takes the letter's color: green for new files, amber for modified ones, and red for a conflict. The folders above it take the color of the most pressing change inside, conflict first, then modified, then new, and end with a dot, so a change shows even while its folder is closed. A deleted file has no row, but its folder still counts it as a change. Hovering a row, or moving keyboard focus to it, replaces the letter or dot with its **…** button; on touch screens both show.
 
 **Manage files and folders**
 
