@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, symlink, utimes, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -50,6 +50,16 @@ describe('Claude Code sessions', () => {
     expect(await find()).toEqual(['Claude Code']);
     await agent.stop();
     expect(await find()).toEqual([]);
+  });
+
+  it('finds a session begun through a link to the folder', async () => {
+    const { root, home, repository, find } = await setup();
+    const agent = await startIdleProcess();
+    const link = path.join(root, 'link');
+    await symlink(repository, link, 'junction');
+    await claudeSession(path.join(home, '.claude'), agent.pid, link);
+
+    expect(await find()).toEqual(['Claude Code']);
   });
 
   it('ignores a session file whose process id now belongs to another program', async () => {

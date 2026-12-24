@@ -174,7 +174,8 @@ export class WorktreeAgentsDetector {
     }
     for (const agent of [...processes ?? [], ...await this.sessions(agentPids)]) {
       if (!agent.cwd) continue;
-      const cwd = this.comparable(agent.cwd);
+      // A session names its folder as it was opened: through a link, or by Windows' short names.
+      const cwd = await this.canonical(agent.cwd);
       let owner: { path: string; key: string } | null = null;
       for (const root of roots) {
         if ((cwd === root.key || cwd.startsWith(root.key.endsWith(path.sep) ? root.key : `${root.key}${path.sep}`))
