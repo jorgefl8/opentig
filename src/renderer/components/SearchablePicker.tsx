@@ -54,7 +54,7 @@ interface SearchablePickerProps {
   contentClassName?: string;
   shortcut?: string;
   placeholder: string;
-  management?: SearchablePickerAction[];
+  management?: SearchablePickerAction[] | undefined;
   /** Says something about the current state above the list, without being one of its choices. */
   notice?: ReactNode;
   /** A control at the end of the search box, for something done to the rows the list shows. */
@@ -64,6 +64,8 @@ interface SearchablePickerProps {
   open?: boolean;
   onOpenChange?(open: boolean): void;
   focusSearch?: boolean;
+  /** Shows the search and the list in place, for a sheet that already is the popup: no trigger, and `onOpenChange` asks the sheet to close. */
+  inline?: boolean;
   /** The search as typed; it empties when the picker closes, without a call. */
   onSearchChange?(query: string): void;
 }
@@ -71,13 +73,17 @@ interface SearchablePickerProps {
 /** Compact selection for toolbars and forms; optional management actions stay outside the listbox. */
 export function SearchablePicker({ groups, value, onValueChange, label, triggerLabel, icon, triggerHint, triggerIndicator,
   triggerId, size = 'sm', triggerClassName, contentClassName, shortcut, placeholder, management, notice, searchAction, disabled, align = 'end',
-  open: controlledOpen, onOpenChange, focusSearch = true, onSearchChange,
+  open: controlledOpen, onOpenChange, focusSearch = true, inline = false, onSearchChange,
 }: SearchablePickerProps) {
   const comboboxId = useId();
+  // A sheet is as tall as its list: keeping the height it had when the search began stops it shrinking as rows leave.
+  const body = useRef<HTMLDivElement>(null);
+  const [inlineHeight, setInlineHeight] = useState<number>();
   // Focusing the search on a phone opens the keyboard, which leaves the list almost no room to scroll.
   const mobile = useMobileLayout();
   const [internalOpen, setInternalOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const open = inline || (controlledOpen ?? internalOpen);
   const [scrolling, setScrolling] = useState(false);
   const [highlight, setHighlight] = useState({ index: -1, scroll: false });
   const triggerCopy = useRef<HTMLSpanElement>(null);
@@ -118,18 +124,48 @@ export function SearchablePicker({ groups, value, onValueChange, label, triggerL
     onOpenChange?.(next);
   };
 
+  const content = <>
+    <ComboboxInput placeholder={placeholder} aria-label={placeholder} trailing={searchAction} />
+    {notice}
+    {virtualized ? <VirtualPickerList query={needle} groups={filtered} selectedIndex={selected ? filteredItems.indexOf(selected) : -1} highlight={highlight} scrolling={scrolling} label={label} comboboxId={comboboxId} onScroll={dismissScrollingTooltips} /> : <ComboboxList className="searchable-picker-list" aria-label={label} onScroll={dismissScrollingTooltips} onWheelCapture={dismissScrollingTooltips}>
+      {filtered.length === 0 && <div className="searchable-picker-empty" role="status">No matches</div>}
+      {filtered.map((group) => (
+        <ComboboxGroup key={group.id}>
+          {group.label && <ComboboxGroupLabel className="searchable-picker-group">{group.label}</ComboboxGroupLabel>}
+          {group.items.map(item => {
+            const index = filteredItems.indexOf(item);
+            return <PickerOption key={item.value} item={item} scrolling={scrolling} index={index} id={`${comboboxId}-${index}`} />;
+          })}
+        </ComboboxGroup>
+      ))}
+    </ComboboxList>}
+    {management && <div className="searchable-picker-footer">
+      {management.map((action) => (
+        <button key={action.label} type="button" aria-keyshortcuts={action.shortcut?.replace('Ctrl', 'Control')} onClick={() => { changeOpen(false); action.onClick(); }}>
+          {action.icon ?? <IconSettings />} {action.label}
+          {action.shortcut && <Kbd className="ml-auto">{action.shortcut}</Kbd>}
+        </button>
+      ))}
+    </div>}
+  </>;
+
   return (
     <Combobox
       id={comboboxId}
+      inline={inline}
       items={items}
       filteredItems={filteredItems}
       virtualized={virtualized}
       onItemHighlighted={(_item, details) => setHighlight({ index: details.index, scroll: details.reason !== 'pointer' })}
       value={selected}
-      open={controlledOpen ?? internalOpen}
+      open={open}
       onOpenChange={changeOpen}
       inputValue={query}
-      onInputValueChange={(next) => { setQuery(next); onSearchChange?.(next); }}
+      onInputValueChange={(next) => {
+        if (inline && query === '' && next !== '') setInlineHeight(body.current?.offsetHeight);
+        setQuery(next);
+        onSearchChange?.(next);
+      }}
       filter={null}
       disabled={disabled}
       itemToStringLabel={(item: SearchablePickerItem | null) => item?.label ?? ''}
@@ -141,7 +177,8 @@ export function SearchablePicker({ groups, value, onValueChange, label, triggerL
         if (item.value !== value) onValueChange(item.value);
       }}
     >
-      <Tooltip disabled={(!triggerTruncated && !triggerHint) || (controlledOpen ?? internalOpen) || disabled}>
+      {inline ? <div ref={body} className={cn('searchable-picker searchable-picker-inline', contentClassName)} style={{ flexBasis: inlineHeight }}>{content}</div> : <>
+      <Tooltip disabled={(!triggerTruncated && !triggerHint) || open || disabled}>
         <TooltipTrigger id={triggerId} render={<ComboboxTrigger size={size} className={triggerClassName} indicator={triggerIndicator} aria-label={label} aria-keyshortcuts={shortcut} />}>
           {icon}
           <span ref={triggerCopy} className="min-w-0 flex-1 truncate text-left">{triggerLabel}</span>
@@ -149,29 +186,9 @@ export function SearchablePicker({ groups, value, onValueChange, label, triggerL
         <TooltipContent className="break-all">{triggerTruncated ? [triggerLabel, triggerHint].filter(Boolean).join(' · ') : triggerHint}</TooltipContent>
       </Tooltip>
       <ComboboxContent align={align} className={cn('searchable-picker', contentClassName)} initialFocus={focusSearch && !mobile}>
-        <ComboboxInput placeholder={placeholder} aria-label={placeholder} trailing={searchAction} />
-        {notice}
-        {virtualized ? <VirtualPickerList query={needle} groups={filtered} selectedIndex={selected ? filteredItems.indexOf(selected) : -1} highlight={highlight} scrolling={scrolling} label={label} comboboxId={comboboxId} onScroll={dismissScrollingTooltips} /> : <ComboboxList className="searchable-picker-list" aria-label={label} onScroll={dismissScrollingTooltips} onWheelCapture={dismissScrollingTooltips}>
-          {filtered.length === 0 && <div className="searchable-picker-empty" role="status">No matches</div>}
-          {filtered.map((group) => (
-            <ComboboxGroup key={group.id}>
-              {group.label && <ComboboxGroupLabel className="searchable-picker-group">{group.label}</ComboboxGroupLabel>}
-              {group.items.map(item => {
-                const index = filteredItems.indexOf(item);
-                return <PickerOption key={item.value} item={item} scrolling={scrolling} index={index} id={`${comboboxId}-${index}`} />;
-              })}
-            </ComboboxGroup>
-          ))}
-        </ComboboxList>}
-        {management && <div className="searchable-picker-footer">
-          {management.map((action) => (
-            <button key={action.label} type="button" aria-keyshortcuts={action.shortcut?.replace('Ctrl', 'Control')} onClick={() => { changeOpen(false); action.onClick(); }}>
-              {action.icon ?? <IconSettings />} {action.label}
-              {action.shortcut && <Kbd className="ml-auto">{action.shortcut}</Kbd>}
-            </button>
-          ))}
-        </div>}
+        {content}
       </ComboboxContent>
+      </>}
     </Combobox>
   );
 }

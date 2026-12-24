@@ -219,7 +219,7 @@ test('a phone shows one pane at a time with bottom tabs and a back arrow in view
   await page.setViewportSize(PHONE);
 
   const tabs = page.getByRole('navigation', { name: 'Repository views' });
-  await expect(page.getByRole('button', { name: 'Repository and branch' })).toContainText(repository.name);
+  await expect(page.getByRole('button', { name: `Repository: ${repository.name}` })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Collapse sidebar' })).toBeHidden();
 
   await tabs.getByRole('button', { name: 'History' }).click();
@@ -234,24 +234,45 @@ test('a phone shows one pane at a time with bottom tabs and a back arrow in view
 
   await back.click();
   await expect(list).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Repository and branch' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Branch: main' })).toBeVisible();
 
   await tabs.getByRole('button', { name: 'Search' }).click();
   await expect(page.getByRole('textbox', { name: 'Search in repository' })).toBeVisible();
 });
 
-test('on a phone the repository sheet shows the repository and branch', async ({ pairedPage: page, repository }) => {
+test('on a phone the bar switches repository, branch or worktree from its two lists', async ({ pairedPage: page, repository }) => {
+  await repository.git('branch', 'fix/login');
+  await repository.git('worktree', 'add', '-q', '-b', 'agent/export', `${repository.path}-export`);
   await openRepository(page, repository);
   await page.setViewportSize(PHONE);
 
-  await page.getByRole('button', { name: 'Repository and branch' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Repository' });
-  await expect(sheet.getByRole('combobox', { name: 'Select project or repository' })).toContainText(repository.name);
-  await expect(sheet.getByRole('combobox', { name: 'Select branch' })).toContainText('main');
-  await expect(sheet.getByRole('button', { name: 'Open another repository' })).toBeVisible();
+  // Two taps: the branch in the bar, then the one wanted.
+  await page.getByRole('button', { name: 'Branch: main' }).click();
+  const branches = page.getByRole('dialog', { name: 'Branches' });
+  await branches.getByRole('combobox', { name: 'Search branches…' }).fill('login');
+  await expect(branches.getByRole('option')).toHaveCount(1);
+  await branches.getByRole('option', { name: 'fix/login' }).click();
+  await expect(branches).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Branch: fix/login' })).toBeVisible();
+  expect(await repository.git('branch', '--show-current')).toBe('fix/login');
 
+  // The search starts empty again, and the worktrees are a step inside with a way back.
+  await page.getByRole('button', { name: 'Branch: fix/login' }).click();
+  await expect(branches.getByRole('combobox', { name: 'Search branches…' })).toHaveValue('');
+  await expect(branches.getByRole('option', { name: 'fix/login' })).toHaveAttribute('aria-selected', 'true');
+  await branches.getByRole('button', { name: 'Worktrees' }).click();
+  const worktrees = page.getByRole('dialog', { name: 'Worktrees' });
+  await worktrees.getByRole('button', { name: 'Back to branches' }).click();
+  await branches.getByRole('button', { name: 'Worktrees' }).click();
+  await worktrees.getByRole('option', { name: /-export/ }).click();
+  await expect(page.getByRole('button', { name: 'Branch: agent/export' })).toBeVisible();
+
+  await page.getByRole('button', { name: /^Repository: / }).click();
+  const repositories = page.getByRole('dialog', { name: 'Repositories' });
+  await expect(repositories.getByRole('option', { name: repository.name })).toBeVisible();
+  await expect(repositories.getByRole('button', { name: 'Open another repository' })).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(sheet).toBeHidden();
+  await expect(repositories).toBeHidden();
 });
 
 test('on a phone Settings opens as a sheet that drills into sections and hides Shortcuts', async ({ pairedPage: page, repository }) => {
