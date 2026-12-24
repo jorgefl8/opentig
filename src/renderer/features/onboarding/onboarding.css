@@ -8,7 +8,7 @@
   .welcome-logo { width: 40px; height: 40px; margin-bottom: 10px; }
   .welcome-actions { width: min(440px, 100%); overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--card); text-align: left; }
   .welcome-actions button { display: flex; width: 100%; min-height: 56px; align-items: center; gap: 12px; padding: 9px 14px; text-align: left; }
-  .welcome-actions button + button { border-top: 1px solid var(--border); }
+  .welcome-actions button:not(:first-child) { border-top: 1px solid var(--border); }
   .welcome-actions button:hover:not(:disabled) { background: var(--muted); }
   .welcome-actions button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; border-radius: var(--radius-lg); }
   .welcome-actions button:disabled { cursor: default; opacity: .55; }
@@ -40,9 +40,9 @@
   .commit-identity-scope label { position: relative; min-width: 0; }
   .commit-identity-scope input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
   .commit-identity-scope span { display: block; overflow: hidden; padding: 6px 10px; border-radius: var(--radius-md); color: var(--muted-foreground); font-size: var(--text-ui); font-weight: var(--weight-medium); text-align: center; text-overflow: ellipsis; white-space: nowrap; }
-  .commit-identity-scope input:checked + span { background: var(--background); color: var(--foreground); }
-  .commit-identity-scope input:focus-visible + span { outline: 2px solid var(--ring); }
-  .commit-identity-scope input:disabled + span { opacity: .5; }
+  .commit-identity-scope label:has(input:checked) span { background: var(--background); color: var(--foreground); }
+  .commit-identity-scope label:has(input:focus-visible) span { outline: 2px solid var(--ring); }
+  .commit-identity-scope label:has(input:disabled) span { opacity: .5; }
 
   /* Missing Git --------------------------------------------------------- */
   .onboarding-git-missing { width: min(480px, 100%); padding: 20px; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--card); text-align: left; }

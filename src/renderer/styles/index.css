@@ -916,7 +916,7 @@ html[data-mono-font="departure"] :where(code, kbd, pre, textarea, .status-code, 
   .settings-result:hover { background: var(--row-hover); }
   .settings-result:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
   .settings-result > svg { width: 15px; height: 15px; flex: none; color: var(--muted-foreground); }
-  .settings-results > div + div { border-top: 1px solid var(--border); }
+  .settings-results > div:not(:first-child) { border-top: 1px solid var(--border); }
   .settings-result mark { border-radius: 3px; background: color-mix(in oklch, var(--primary) 32%, transparent); color: inherit; }
   .settings-no-results { padding: 32px 13px; color: var(--muted-foreground); font-size: var(--text-ui); text-align: center; }
   .settings-found { animation: settings-found 1.6s var(--ease-out); }
@@ -1154,7 +1154,8 @@ html[data-mono-font="departure"] :where(code, kbd, pre, textarea, .status-code, 
   /* Quiet facts and the status sentence: each part is set off with a middle dot. */
   .pr-viewer-meta { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 1px 6px; color: var(--muted-foreground); font-size: var(--text-meta); }
   .pr-viewer-status { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 2px 6px; color: var(--muted-foreground); font-size: var(--text-ui); }
-  .pr-viewer-meta > * + *:not(.pr-stack-trigger)::before, .pr-viewer-status > * + *::before { content: "·"; display: inline-block; margin-right: 6px; color: var(--muted-foreground); font-weight: var(--weight-regular); }
+  /* Not `* + *`: a sibling rule for any element makes every list restyle all its rows whenever it draws a new one. */
+  .pr-viewer-meta > :not(:first-child, .pr-stack-trigger)::before, .pr-viewer-status > :where(:not(:first-child))::before { content: "·"; display: inline-block; margin-right: 6px; color: var(--muted-foreground); font-weight: var(--weight-regular); }
   .pr-branches { overflow: hidden; min-width: 0; max-width: 100%; font-family: var(--font-mono); text-overflow: ellipsis; white-space: nowrap; }
   .pr-counters .add { color: var(--diff-added); }
   .pr-counters .del { color: var(--diff-deleted); }

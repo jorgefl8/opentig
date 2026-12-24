@@ -218,7 +218,7 @@ function PullsList(props: PullRequestsViewProps) {
   );
 }
 
-function PullRow({ repositoryId, pr, active, live, phone, onSelect }: { repositoryId: string; pr: PullRequestSummary; active: boolean; live: PullRequestLiveState | null; phone: boolean; onSelect(number: number): void }) {
+const PullRow = memo(function PullRow({ repositoryId, pr, active, live, phone, onSelect }: { repositoryId: string; pr: PullRequestSummary; active: boolean; live: PullRequestLiveState | null; phone: boolean; onSelect(number: number): void }) {
   // The selected row agrees with the viewer beside it; the others say what the list knows.
   const status = live ? pullRequestStatusLine(live) ?? pullRequestStateLine(live) : pullRequestSummaryStatus(pr);
   return (
@@ -248,7 +248,7 @@ function PullRow({ repositoryId, pr, active, live, phone, onSelect }: { reposito
       </Tooltip>}
     </div>
   );
-}
+});
 
 function stateLabel(state: PullRequestState): string {
   return state === 'OPEN' ? 'Open' : state === 'CLOSED' ? 'Closed' : 'Merged';

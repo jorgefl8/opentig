@@ -1,7 +1,6 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLongPress } from '@/lib/use-long-press';
 import { useMobileLayout } from '@/lib/use-mobile-layout';
-import { useTruncatedText } from '@/lib/use-truncated-text';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { IconAlertTriangle, IconChevronRight, IconFileArrowRight, IconGitCompare, IconMinus, IconPlus, IconRestore } from '@tabler/icons-react';
 import type { ChangesLayoutPreference } from '../../../shared/contracts';
@@ -52,7 +51,8 @@ export const ChangesView = memo(function ChangesView(props: ChangesViewProps) {
   const [menu, setMenu] = useState<ChangeRowMenu | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => { if (!mobile) setMenuOpen(false); }, [mobile]);
-  const openMenu = mobile ? (next: ChangeRowMenu) => { setMenu(next); setMenuOpen(true); } : undefined;
+  const showMenu = useCallback((next: ChangeRowMenu) => { setMenu(next); setMenuOpen(true); }, []);
+  const openMenu = mobile ? showMenu : undefined;
   const bothGroups = props.staged.length > 0 && props.changed.length > 0;
   // With no other group above it the list needs no label. Conflicts count as a
   // group here too, or these files would read as more conflicts.
@@ -63,9 +63,9 @@ export const ChangesView = memo(function ChangesView(props: ChangesViewProps) {
         ? <NoChanges unpublishedCommits={props.unpublishedCommits} branchNeedsPublication={props.branchNeedsPublication} upstreamMismatch={props.upstreamMismatch ?? null} publishDisabled={props.publishDisabled} onPublish={props.onPublish} />
         : <ChangesStrip count={props.changeCount} insertions={props.insertions} deletions={props.deletions} staged={props.staged.length} changed={props.changed.length} disabled={props.readOnly} onStageAll={props.onStageAll} onUnstageAll={props.onUnstageAll} />}
       <div ref={scrollRef} className="changes-scroll" data-list-root="">
-        <ConflictSection scrollRef={scrollRef} changes={props.conflicts} selection={props.selection} onSelect={props.onConflict} onOpenFile={props.onOpenFile} onMenu={openMenu && ((change) => openMenu({ change, kind: 'conflict' }))} />
-        <ChangeSection scrollRef={scrollRef} displayMode={displayMode} label="Staged" showCount changes={props.staged} selection={props.selection} onSelect={(path) => props.onSelect(path, 'staged')} onOpenFile={props.onOpenFile} action="unstage" disabled={props.readOnly} onAction={props.onUnstage} onDiscard={props.onDiscard} discardDisabled={props.discardDisabled} onUnstageGroup={bothGroups ? props.onUnstageAll : undefined} onMenu={openMenu && ((change) => openMenu({ change, kind: 'staged' }))} />
-        <ChangeSection scrollRef={scrollRef} displayMode={displayMode} label={notStagedLabel} changes={props.changed} selection={props.selection} onSelect={(path) => props.onSelect(path, 'unstaged')} onOpenFile={props.onOpenFile} action="stage" disabled={props.readOnly} onAction={props.onStage} onDiscard={props.onDiscard} discardDisabled={props.discardDisabled} onMenu={openMenu && ((change) => openMenu({ change, kind: 'unstaged' }))} />
+        <ConflictSection scrollRef={scrollRef} changes={props.conflicts} selection={props.selection} onSelect={props.onConflict} onOpenFile={props.onOpenFile} onMenu={openMenu} />
+        <ChangeSection scrollRef={scrollRef} displayMode={displayMode} label="Staged" showCount changes={props.staged} selection={props.selection} onSelect={props.onSelect} onOpenFile={props.onOpenFile} action="unstage" disabled={props.readOnly} onAction={props.onUnstage} onDiscard={props.onDiscard} discardDisabled={props.discardDisabled} onUnstageGroup={bothGroups ? props.onUnstageAll : undefined} onMenu={openMenu} />
+        <ChangeSection scrollRef={scrollRef} displayMode={displayMode} label={notStagedLabel} changes={props.changed} selection={props.selection} onSelect={props.onSelect} onOpenFile={props.onOpenFile} action="stage" disabled={props.readOnly} onAction={props.onStage} onDiscard={props.onDiscard} discardDisabled={props.discardDisabled} onMenu={openMenu} />
       </div>
       {mobile && <ChangeRowSheet menu={menu} open={menuOpen} readOnly={props.readOnly} discardDisabled={props.discardDisabled} onOpenChange={setMenuOpen} onSelect={props.onSelect} onOpenFile={props.onOpenFile} onDiscard={props.onDiscard} />}
     </div>
@@ -159,7 +159,7 @@ function changePathParts(path: string) {
   };
 }
 
-function ConflictSection({ scrollRef, changes, selection, onSelect, onOpenFile, onMenu }: { scrollRef: React.RefObject<HTMLDivElement | null>; changes: FileChange[]; selection: ChangeSelection | null; onSelect(path: string): void; onOpenFile(path: string): void; onMenu?: ((change: FileChange) => void) | undefined }) {
+function ConflictSection({ scrollRef, changes, selection, onSelect, onOpenFile, onMenu }: { scrollRef: React.RefObject<HTMLDivElement | null>; changes: FileChange[]; selection: ChangeSelection | null; onSelect(path: string): void; onOpenFile(path: string): void; onMenu?: ((menu: ChangeRowMenu) => void) | undefined }) {
   const mobile = useMobileLayout();
   const sortedChanges = useMemo(() => [...changes].sort((a, b) => a.path.localeCompare(b.path)), [changes]);
   const { listRef, scrollMargin } = useVirtualScrollMargin(scrollRef);
@@ -191,16 +191,16 @@ function ConflictSection({ scrollRef, changes, selection, onSelect, onOpenFile, 
   );
 }
 
-function ConflictRow({ change, current, onSelect, onOpenFile, onMenu }: { change: FileChange; current: boolean; onSelect(path: string): void; onOpenFile(path: string): void; onMenu?: ((change: FileChange) => void) | undefined }) {
+const ConflictRow = memo(function ConflictRow({ change, current, onSelect, onOpenFile, onMenu }: { change: FileChange; current: boolean; onSelect(path: string): void; onOpenFile(path: string): void; onMenu?: ((menu: ChangeRowMenu) => void) | undefined }) {
   const rowRef = useRef<HTMLDivElement>(null);
-  const [textRef, truncated] = useTruncatedText(change.path);
+  const textRef = useRef<HTMLSpanElement>(null);
   const { normalized, name, directory } = changePathParts(change.path);
-  const longPress = useLongPress(() => onMenu?.(change), { disabled: !onMenu });
+  const longPress = useLongPress(() => onMenu?.({ change, kind: 'conflict' }), { disabled: !onMenu });
   return (
     <div ref={rowRef} role="listitem" className="change-row" aria-current={current ? 'true' : undefined} data-list-item="" data-list-current={current ? '' : undefined} {...longPress} onClick={(event) => {
       if (shouldActivateChangeRow(event.target)) onSelect(change.path);
     }}>
-      <Tooltip disabled={!truncated}>
+      <Tooltip whenCutOff={textRef}>
         <TooltipTrigger delay={FILE_PATH_TOOLTIP_DELAY_MS} render={<button className="file-label" data-list-primary="" data-long-press-target="" onClick={() => onSelect(change.path)} aria-label={`Resolve conflict in ${change.path}`} />}>
           <img className="vscode-tree-icon" src={getVsCodeFileIconUrl(normalized)} alt="" aria-hidden="true" draggable={false} />
           <span ref={textRef} className="change-file-text"><span>{name}</span>{directory && <small>{directory}</small>}</span>
@@ -209,20 +209,20 @@ function ConflictRow({ change, current, onSelect, onOpenFile, onMenu }: { change
       </Tooltip>
       <ChangeStatusBadge kind="conflicted" />
       {onMenu
-        ? <MobileRowSheetButton name={name} onPress={() => onMenu(change)} />
+        ? <MobileRowSheetButton name={name} onPress={() => onMenu({ change, kind: 'conflict' })} />
         : <span className="change-row-actions">
             <Tooltip><TooltipTrigger render={<Button variant="ghost" size="icon-xs" className="change-action-button" onClick={() => onOpenFile(change.path)} aria-label="Open file" />}><IconFileArrowRight /></TooltipTrigger><TooltipContent>Open file</TooltipContent></Tooltip>
           </span>}
     </div>
   );
-}
+});
 
 interface ChangeSectionProps {
   scrollRef: React.RefObject<HTMLDivElement | null>;
   displayMode: 'list' | 'tree'; label: string | null; showCount?: boolean | undefined; changes: FileChange[]; selection: ChangeSelection | null; disabled: boolean; discardDisabled: boolean; action: 'stage' | 'unstage';
-  onSelect(path: string): void; onOpenFile(path: string): void; onAction(paths: string[]): void; onDiscard(paths: string[]): void; onUnstageGroup?: (() => void) | undefined;
+  onSelect(path: string, kind: 'staged' | 'unstaged'): void; onOpenFile(path: string): void; onAction(paths: string[]): void; onDiscard(paths: string[]): void; onUnstageGroup?: (() => void) | undefined;
   /** Set on a phone: the row shows one action and a long press offers the rest. */
-  onMenu?: ((change: FileChange) => void) | undefined;
+  onMenu?: ((menu: ChangeRowMenu) => void) | undefined;
 }
 
 function ChangeSection({ scrollRef, displayMode, label, showCount = false, changes, selection, disabled, discardDisabled, action, onSelect, onOpenFile, onAction, onDiscard, onUnstageGroup, onMenu }: ChangeSectionProps) {
@@ -233,6 +233,12 @@ function ChangeSection({ scrollRef, displayMode, label, showCount = false, chang
   const rows: ChangeVirtualRow[] = displayMode === 'list'
     ? sortedChanges.map((change) => ({ kind: 'file', change, depth: 0 }))
     : treeRows;
+  const toggleFolder = useCallback((path: string) => setCollapsedPaths((current) => {
+    const next = new Set(current);
+    if (next.has(path)) next.delete(path);
+    else next.add(path);
+    return next;
+  }), []);
   const mobile = useMobileLayout();
   const { listRef, scrollMargin } = useVirtualScrollMargin(scrollRef);
   const rowHeight = mobile ? MOBILE_ROW_HEIGHT : ROW_HEIGHT;
@@ -278,12 +284,7 @@ function ChangeSection({ scrollRef, displayMode, label, showCount = false, chang
                   disabled={disabled}
                   discardDisabled={discardDisabled}
                   action={action}
-                  onToggle={() => setCollapsedPaths((current) => {
-                    const next = new Set(current);
-                    if (next.has(row.node.path)) next.delete(row.node.path);
-                    else next.add(row.node.path);
-                    return next;
-                  })}
+                  onToggle={toggleFolder}
                   onDiscard={onDiscard}
                   onAction={onAction}
                 />
@@ -331,58 +332,60 @@ function useVirtualScrollMargin(scrollRef: React.RefObject<HTMLDivElement | null
   return { listRef, scrollMargin: margin };
 }
 
-function ChangeTreeFolderRow({ node, depth, expanded, disabled, discardDisabled, action, onToggle, onDiscard, onAction }: {
+const ChangeTreeFolderRow = memo(function ChangeTreeFolderRow({ node, depth, expanded, disabled, discardDisabled, action, onToggle, onDiscard, onAction }: {
   node: ChangeTreeEntry; depth: number; expanded: boolean; disabled: boolean; discardDisabled: boolean; action: 'stage' | 'unstage';
-  onToggle(): void; onDiscard(paths: string[]): void; onAction(paths: string[]): void;
+  onToggle(path: string): void; onDiscard(paths: string[]): void; onAction(paths: string[]): void;
 }) {
   const paths = collectChangePaths(node);
+  const toggle = () => onToggle(node.path);
   return (
     <div role="treeitem" aria-expanded={expanded} className="tree-folder" data-list-item="" data-list-folder="" data-list-depth={depth} style={{ paddingLeft: 12 + depth * 14 }} onClick={(event) => {
-      if (shouldActivateChangeRow(event.target)) onToggle();
+      if (shouldActivateChangeRow(event.target)) toggle();
     }}>
-      <button className="folder-toggle" onClick={onToggle} aria-label={expanded ? 'Collapse folder' : 'Expand folder'}><IconChevronRight className={`folder-chevron ${expanded ? 'open' : ''}`} /></button>
+      <button className="folder-toggle" onClick={toggle} aria-label={expanded ? 'Collapse folder' : 'Expand folder'}><IconChevronRight className={`folder-chevron ${expanded ? 'open' : ''}`} /></button>
       <FolderIcon path={node.path} expanded={expanded} />
-      <button className="folder-name" data-list-primary="" onClick={onToggle}>{node.name}</button>
+      <button className="folder-name" data-list-primary="" onClick={toggle}>{node.name}</button>
       <span className="change-row-actions">
         <ChangeActions paths={paths} action={action} disabled={disabled} discardDisabled={discardDisabled} onDiscard={onDiscard} onAction={onAction} />
       </span>
     </div>
   );
-}
+});
 
-function ChangeFileRow({ change, current, disabled, discardDisabled, action, depth = 0, showDirectory = false, onSelect, onOpenFile, onDiscard, onAction, onMenu }: {
+const ChangeFileRow = memo(function ChangeFileRow({ change, current, disabled, discardDisabled, action, depth = 0, showDirectory = false, onSelect, onOpenFile, onDiscard, onAction, onMenu }: {
   change: FileChange; current: boolean; disabled: boolean; discardDisabled: boolean; action: 'stage' | 'unstage'; depth?: number; showDirectory?: boolean;
-  onSelect(path: string): void; onOpenFile(path: string): void; onDiscard(paths: string[]): void; onAction(paths: string[]): void; onMenu?: ((change: FileChange) => void) | undefined;
+  onSelect(path: string, kind: 'staged' | 'unstaged'): void; onOpenFile(path: string): void; onDiscard(paths: string[]): void; onAction(paths: string[]): void; onMenu?: ((menu: ChangeRowMenu) => void) | undefined;
 }) {
+  const kind = action === 'stage' ? 'unstaged' : 'staged';
   const rowRef = useRef<HTMLDivElement>(null);
-  const [textRef, truncated] = useTruncatedText(`${change.path}\u0000${showDirectory}`);
+  const textRef = useRef<HTMLSpanElement>(null);
   const { normalized: normalizedPath, name, directory, directorySummary } = changePathParts(change.path);
   const previewable = shouldOpenChangePreview(change.path, change.kind);
-  const longPress = useLongPress(() => onMenu?.(change), { disabled: !onMenu });
+  const longPress = useLongPress(() => onMenu?.({ change, kind }), { disabled: !onMenu });
   return (
     <div ref={rowRef} role={showDirectory ? 'listitem' : 'treeitem'} className="change-row" aria-current={current ? 'true' : undefined} data-list-item="" data-list-current={current ? '' : undefined} data-list-depth={depth} style={onMenu ? undefined : { paddingLeft: 12 + depth * 14 }} {...longPress} onClick={(event) => {
       if (!shouldActivateChangeRow(event.target)) return;
       if (previewable) onOpenFile(change.path);
-      else onSelect(change.path);
+      else onSelect(change.path, kind);
     }}>
       {!showDirectory && <span className="tree-spacer" />}
-      <Tooltip disabled={!truncated}>
-        <TooltipTrigger delay={FILE_PATH_TOOLTIP_DELAY_MS} render={<button className="file-label" data-list-primary="" data-long-press-target="" onClick={() => previewable ? onOpenFile(change.path) : onSelect(change.path)} aria-label={`${previewable ? 'Preview' : 'View changes for'} ${change.path}`} />}>
+      <Tooltip whenCutOff={textRef}>
+        <TooltipTrigger delay={FILE_PATH_TOOLTIP_DELAY_MS} render={<button className="file-label" data-list-primary="" data-long-press-target="" onClick={() => previewable ? onOpenFile(change.path) : onSelect(change.path, kind)} aria-label={`${previewable ? 'Preview' : 'View changes for'} ${change.path}`} />}>
           {directorySummary ? <FolderIcon path={normalizedPath} /> : <img className="vscode-tree-icon" src={getVsCodeFileIconUrl(normalizedPath)} alt="" aria-hidden="true" draggable={false} />}
           <span ref={textRef} className="change-file-text"><span>{name}</span>{showDirectory && directory && <small>{directory}</small>}</span>
         </TooltipTrigger>
         <TooltipContent anchor={rowRef} side="right" sideOffset={10}>{change.path}</TooltipContent>
       </Tooltip>
       <ChangeStatusBadge kind={change.kind} />
-      {onMenu && <MobileRowSheetButton name={name} onPress={() => onMenu(change)} />}
+      {onMenu && <MobileRowSheetButton name={name} onPress={() => onMenu({ change, kind })} />}
       <span className="change-row-actions">
-        {!onMenu && !directorySummary && previewable && <Tooltip><TooltipTrigger render={<Button variant="ghost" size="icon-xs" className="change-action-button" onClick={() => onSelect(change.path)} aria-label="View changes" />}><IconGitCompare /></TooltipTrigger><TooltipContent>View changes</TooltipContent></Tooltip>}
+        {!onMenu && !directorySummary && previewable && <Tooltip><TooltipTrigger render={<Button variant="ghost" size="icon-xs" className="change-action-button" onClick={() => onSelect(change.path, kind)} aria-label="View changes" />}><IconGitCompare /></TooltipTrigger><TooltipContent>View changes</TooltipContent></Tooltip>}
         {!onMenu && !directorySummary && !previewable && <Tooltip><TooltipTrigger render={<Button variant="ghost" size="icon-xs" className="change-action-button" disabled={disabled} onClick={() => onOpenFile(change.path)} aria-label="Open file" />}><IconFileArrowRight /></TooltipTrigger><TooltipContent>Open file</TooltipContent></Tooltip>}
         <ChangeActions paths={[change.path]} action={action} disabled={disabled} discardDisabled={discardDisabled} onDiscard={onMenu ? undefined : onDiscard} onAction={onAction} />
       </span>
     </div>
   );
-}
+});
 
 function ChangeActions({ paths, action, disabled, discardDisabled, onDiscard, onAction }: {
   paths: string[]; action: 'stage' | 'unstage'; disabled: boolean; discardDisabled: boolean;

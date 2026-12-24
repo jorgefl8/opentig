@@ -1,7 +1,7 @@
 import { formatDate, formatDateTime } from '@shared/date-format';
 import { useIntentPrefetch } from '@/lib/use-intent-prefetch';
 import { commitFiles, prefetchCommitFiles } from '@/features/viewer/viewer-prefetch';
-import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { IconArrowDown, IconArrowLeft, IconChevronRight, IconFilter, IconRestore, IconSearch, IconX } from '@tabler/icons-react';
 import type { CommitFile, CommitInfo, FileHistoryEntry } from '../../../shared/git-types';
@@ -62,6 +62,13 @@ export const HistoryView = memo(function HistoryView({ repositoryId, upstream, r
   const [expandedCommits, setExpandedCommits] = useState<Set<string>>(new Set());
   const [compact, setCompact] = useState(true);
   const [grouped, setGrouped] = useState(false);
+  const setExpanded = useCallback((oid: string, expanded: boolean) => setExpandedCommits((current) => {
+    const next = new Set(current);
+    if (expanded) next.add(oid);
+    else next.delete(oid);
+    return next;
+  }), []);
+  const revealGroups = useCallback(() => setGrouped(false), []);
   const [optionsOpen, setOptionsOpen] = useState(false);
   useEffect(() => { if (!mobile) setOptionsOpen(false); }, [mobile]);
   const [search, setSearch] = useState('');
@@ -148,10 +155,10 @@ export const HistoryView = memo(function HistoryView({ repositoryId, upstream, r
                   <CommitRow scrollRef={scrollRef} phone={mobile} repositoryId={repositoryId} upstream={upstream} baseRef={baseRef} commit={commit}
                     graphRow={graph.rows[virtualRow.index]!} showGraph={showGraph} branchRefs={graph.hasBranch} rowHeight={rowHeight}
                     active={activeOid === commit.oid || groupedCommits.some((item) => item.oid === activeOid)} match={matchesHistory(commit, search)} currentMatch={matches[currentMatch] === virtualRow.index}
-                    groupedCount={groupedCommits.length} onRevealGroup={() => setGrouped(false)}
+                    groupedCount={groupedCommits.length} onRevealGroup={revealGroups}
                     fileEntry={fileFilter?.entries.get(commit.oid) ?? null} filterPath={fileFilter?.path ?? null}
                     expanded={expandedCommits.has(commit.oid)}
-                    onExpandedChange={(expanded) => setExpandedCommits((current) => { const next = new Set(current); if (expanded) next.add(commit.oid); else next.delete(commit.oid); return next; })}
+                    onExpandedChange={setExpanded}
                     canUndo={!readOnly && !operation && !undoing && canUndoCommit(commit)}
                     onSelectCommit={onSelectCommit} onSelectFile={onSelectFile} onUndo={onUndo}
                   />
@@ -167,7 +174,7 @@ export const HistoryView = memo(function HistoryView({ repositoryId, upstream, r
   );
 });
 
-function CommitRow({ scrollRef, phone, repositoryId, upstream, baseRef, commit, graphRow, showGraph, branchRefs, rowHeight, active, match, currentMatch, groupedCount, onRevealGroup, fileEntry, filterPath, expanded, onExpandedChange, canUndo, onSelectCommit, onSelectFile, onUndo }: {
+const CommitRow = memo(function CommitRow({ scrollRef, phone, repositoryId, upstream, baseRef, commit, graphRow, showGraph, branchRefs, rowHeight, active, match, currentMatch, groupedCount, onRevealGroup, fileEntry, filterPath, expanded, onExpandedChange, canUndo, onSelectCommit, onSelectFile, onUndo }: {
   scrollRef: RefObject<HTMLDivElement | null>;
   /** The whole row is the target there: what's on the row elsewhere is in the commit viewer. */
   phone: boolean;
@@ -180,7 +187,7 @@ function CommitRow({ scrollRef, phone, repositoryId, upstream, baseRef, commit, 
   /** In a file's history: how this commit changed the file, which the row shows instead of its files. */
   fileEntry: FileHistoryEntry | null;
   filterPath: string | null;
-  onExpandedChange(expanded: boolean): void;
+  onExpandedChange(oid: string, expanded: boolean): void;
   onSelectCommit(commit: CommitInfo): void; onSelectFile(oid: string, file: CommitFile): void; onUndo(commit: CommitInfo): void;
 }) {
   const cacheKey = `${repositoryId}:${commit.oid}`;
@@ -279,7 +286,7 @@ function CommitRow({ scrollRef, phone, repositoryId, upstream, baseRef, commit, 
             </Tooltip>
           )}
           {!fileEntry && <Tooltip>
-            <TooltipTrigger render={<button className="commit-expand" aria-expanded={expanded} aria-label={expanded ? 'Collapse commit' : 'Expand commit'} onClick={() => onExpandedChange(!expanded)} />}><IconChevronRight className={`folder-chevron ${expanded ? 'open' : ''}`} /></TooltipTrigger>
+            <TooltipTrigger render={<button className="commit-expand" aria-expanded={expanded} aria-label={expanded ? 'Collapse commit' : 'Expand commit'} onClick={() => onExpandedChange(commit.oid, !expanded)} />}><IconChevronRight className={`folder-chevron ${expanded ? 'open' : ''}`} /></TooltipTrigger>
             <TooltipContent>{expanded ? 'Hide files' : 'Show files'}</TooltipContent>
           </Tooltip>}
         </div>}
@@ -303,7 +310,7 @@ function CommitRow({ scrollRef, phone, repositoryId, upstream, baseRef, commit, 
       </Reveal>
     </div>
   );
-}
+});
 
 /** What a commit did to the file whose history is listed: its lines, and its name when that differed. */
 function FileChangeNote({ entry, filterPath }: { entry: FileHistoryEntry; filterPath: string | null }) {

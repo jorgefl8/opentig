@@ -13,7 +13,6 @@ import { Button } from '@/components/ui/button';
 import { Reveal } from '@/components/Reveal';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useMobileChrome } from '@/components/mobile-chrome-context';
-import { useTruncatedText } from '@/lib/use-truncated-text';
 import { getVsCodeFileIconUrl } from '@/lib/vscode-icons';
 import { useCodeMetrics } from './code-metrics';
 import { useParsedDiff } from './useParsedDiff';
@@ -286,11 +285,11 @@ function RenamedFrom({ file }: { file: DiffFileEntry }) {
 }
 
 function CompactFileHeader({ file, actions }: { file: DiffFileEntry; actions: React.ReactNode }) {
-  const [pathRef, truncated] = useTruncatedText(file.path);
+  const pathRef = useRef<HTMLSpanElement>(null);
   return (
     <div className="diff-file-header diff-file-header-compact">
       <DiffFileIcon path={file.path} />
-      <Tooltip disabled={!truncated}>
+      <Tooltip whenCutOff={pathRef}>
         <TooltipTrigger render={<span ref={pathRef} className="diff-file-path" />}><DiffFilePathLabel path={file.path} /></TooltipTrigger>
         <TooltipContent>{visiblePath(file.path)}</TooltipContent>
       </Tooltip>
@@ -305,7 +304,7 @@ function CompactFileHeader({ file, actions }: { file: DiffFileEntry; actions: Re
  * reach. Opening the file is a button of its own beside the name.
  */
 function CollapsibleFileHeader({ file, size = null, collapsed, onToggle, onOpenFile }: { file: HeaderFile; size?: string | null; collapsed: boolean; onToggle(): void; onOpenFile?: ((path: string) => void) | undefined }) {
-  const [pathRef, truncated] = useTruncatedText(file.path);
+  const pathRef = useRef<HTMLSpanElement>(null);
   // A deleted file has nothing left to open, nor a history to start from here.
   const canOpen = onOpenFile && file.kind !== 'deleted';
   // A phone's header has no room for it: its top bar's menu offers it instead.
@@ -313,7 +312,7 @@ function CollapsibleFileHeader({ file, size = null, collapsed, onToggle, onOpenF
   const phone = useMobileChrome() !== null;
   return (
     <div className="diff-file-header" onClick={(event) => { if (!(event.target as Element).closest('button')) onToggle(); }}>
-      <Tooltip disabled={!truncated}>
+      <Tooltip whenCutOff={pathRef}>
         <TooltipTrigger render={<button type="button" className="diff-file-toggle" aria-expanded={!collapsed} onClick={onToggle} />}>
           <IconChevronRight className={`diff-file-chevron folder-chevron${collapsed ? '' : ' open'}`} />
           <DiffFileIcon path={file.path} />

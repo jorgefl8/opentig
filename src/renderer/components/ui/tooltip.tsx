@@ -1,3 +1,4 @@
+import type { RefObject } from "react"
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip"
 
 import { cn } from "@/lib/utils"
@@ -22,8 +23,27 @@ function TooltipProvider({
   )
 }
 
-function Tooltip({ ...props }: TooltipPrimitive.Root.Props) {
-  return <TooltipPrimitive.Root data-slot="tooltip" {...props} />
+type TooltipProps = TooltipPrimitive.Root.Props & {
+  /** Opens only while a child of this element is cut off: the hint repeats its text. */
+  whenCutOff?: RefObject<HTMLElement | null>
+}
+
+function Tooltip({ whenCutOff, onOpenChange, ...props }: TooltipProps) {
+  return (
+    <TooltipPrimitive.Root
+      data-slot="tooltip"
+      {...props}
+      onOpenChange={(open, details) => {
+        // Measured as it opens: a list measuring every row it draws scrolls worse.
+        if (open && whenCutOff && !hasCutOffChild(whenCutOff.current)) details.cancel()
+        else onOpenChange?.(open, details)
+      }}
+    />
+  )
+}
+
+function hasCutOffChild(element: HTMLElement | null): boolean {
+  return element !== null && [...element.children].some((child) => child.scrollWidth > child.clientWidth)
 }
 
 function TooltipTrigger({ ...props }: TooltipPrimitive.Trigger.Props) {

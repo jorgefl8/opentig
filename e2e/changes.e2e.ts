@@ -486,3 +486,21 @@ test('a file listed as changed with no differences explains why, and can be clea
   expect(await repository.git('status', '--porcelain')).toBe('M todo.txt');
   expect(await readFile(path.join(repository.path, 'notes.txt'), 'utf8')).toBe('first\nsecond\n');
 });
+
+test('a file name that is cut off shows its whole path on hover, and one that fits shows nothing over the list', async ({ pairedPage: page, repository }) => {
+  const long = 'EnvironmentConnectionPresentationProjectionLayer.integration.accessibility.test.ts';
+  await write(repository, 'a.txt', 'short\n');
+  await write(repository, long, 'long\n');
+  await openRepository(page, repository);
+  await openChanges(page, 2);
+  const tooltip = page.locator('[data-slot="tooltip-content"]');
+
+  await page.getByRole('button', { name: `View changes for ${long}` }).hover();
+  await expect(tooltip).toHaveText(long);
+
+  // Its neighbour's tooltip closes, and this one's never opens: 300 ms is its delay.
+  await page.getByRole('button', { name: 'View changes for a.txt' }).hover();
+  await expect(tooltip).toHaveCount(0);
+  await page.waitForTimeout(600);
+  await expect(tooltip).toHaveCount(0);
+});
