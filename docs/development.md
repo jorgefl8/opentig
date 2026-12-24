@@ -174,12 +174,14 @@ PRs and pushes to `main` use the same CI scope rules:
 
 | Changed scope | Validation |
 | --- | --- |
-| **Application code, configuration, or assets** | Tests on Windows and Linux; typecheck, lint, production dependency audit, and browser end-to-end tests once on Linux; native Trash and packed CLI smoke checks on Windows, Linux, and macOS. The packed CLI `npx` run is skipped on Windows, where it is slow; the CLI release draft checks it once per release |
+| **Application code, configuration, or assets** | Tests on Windows and Linux; typecheck, lint, and browser end-to-end tests once on Linux, with the production dependency audit when `package.json`, the lockfile, or the workspace settings change; native Trash and packed CLI smoke checks on Windows, Linux, and macOS. The packed CLI `npx` run is skipped on Windows, where it is slow; the CLI release draft checks it once per release |
 | **Website or published documentation** | Website checks and production/noindex builds on Linux. This job does not deploy the site |
 | **Prose-only documentation** | Application validation jobs retain their scope checks but skip dependency installs, tests, and smoke checks. Published guides still trigger website validation |
 | **Manual CI run** | Full validation regardless of changed paths |
 
 The prose exemption covers the root README, contribution guide, security policy, agent instructions, third-party notices, and Markdown under `docs/`, except `docs/ai-writing-policy.md`, which is compiled into the application's AI prompts. A new push to a PR cancels its superseded CI run; main and manual runs remain independent.
+
+**Dependency audit** runs every day on `main` and fails when a production dependency has a high-severity advisory, so one published today doesn't fail changes that have nothing to do with it.
 
 **Automatic CI does not package the desktop app or run its packaged server/utility checks.** Windows releases also run the test suite on the Windows builder before packaging.
 

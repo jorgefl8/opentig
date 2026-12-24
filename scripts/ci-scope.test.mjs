@@ -30,14 +30,14 @@ afterAll(async () => { if (root) await rm(root, { recursive: true, force: true, 
 it('skips prose-only push and PR changes while retaining manual validation', async () => {
   await writeFile(path.join(root, 'docs', 'guide.md'), 'New documentation\n');
   const head = commit();
-  expect(validationScope('push', { before: base }, head, root)).toEqual({ required: false, website: false, installScripts: false });
+  expect(validationScope('push', { before: base }, head, root)).toEqual({ required: false, website: false, installScripts: false, dependencies: false });
   expect(needsValidation('pull_request', { pull_request: { base: { sha: base } } }, head, root)).toBe(false);
   expect(needsValidation('workflow_dispatch', {}, head, root)).toBe(true);
 });
 
 it('validates a code change mixed with documentation', async () => {
   await writeFile(path.join(root, 'application.ts'), 'export const value = 2;\n');
-  expect(validationScope('push', { before: base }, commit(), root)).toEqual({ required: true, website: false, installScripts: false });
+  expect(validationScope('push', { before: base }, commit(), root)).toEqual({ required: true, website: false, installScripts: false, dependencies: false });
 });
 
 it('skips application jobs for website-only pushes and PRs', async () => {
@@ -46,9 +46,15 @@ it('skips application jobs for website-only pushes and PRs', async () => {
     await writeFile(path.join(root, file), 'Website fixture\n');
   }
   const head = commit();
-  expect(validationScope('push', { before: base }, head, root)).toEqual({ required: false, website: true, installScripts: false });
-  expect(validationScope('pull_request', { pull_request: { base: { sha: base } } }, head, root)).toEqual({ required: false, website: true, installScripts: false });
+  expect(validationScope('push', { before: base }, head, root)).toEqual({ required: false, website: true, installScripts: false, dependencies: false });
+  expect(validationScope('pull_request', { pull_request: { base: { sha: base } } }, head, root)).toEqual({ required: false, website: true, installScripts: false, dependencies: false });
   expect(needsValidation('workflow_dispatch', {}, head, root)).toBe(true);
+});
+
+it.each(['package.json', 'packages/server/package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml'])('audits the dependencies when %s changes', async (file) => {
+  await mkdir(path.dirname(path.join(root, file)), { recursive: true });
+  await writeFile(path.join(root, file), '{}\n');
+  expect(validationScope('push', { before: base }, commit(), root)).toMatchObject({ required: true, dependencies: true });
 });
 
 // The install-scripts job packs the CLI and installs it with each script on three systems.
@@ -56,7 +62,7 @@ it.each(['website/public/install.sh', 'website/public/install.ps1', 'website/scr
   'runs the install-scripts job, without the application jobs, when %s changes', async (file) => {
     await mkdir(path.dirname(path.join(root, file)), { recursive: true });
     await writeFile(path.join(root, file), 'Changed script\n');
-    expect(validationScope('push', { before: base }, commit(), root)).toEqual({ required: false, website: true, installScripts: true });
+    expect(validationScope('push', { before: base }, commit(), root)).toEqual({ required: false, website: true, installScripts: true, dependencies: false });
   },
 );
 
@@ -72,7 +78,7 @@ it.each(['src/renderer/app/App.tsx', 'src/main/github/GitHubService.ts', 'e2e/hi
   'leaves the install-scripts job out for application changes outside the CLI package: %s', async (file) => {
     await mkdir(path.dirname(path.join(root, file)), { recursive: true });
     await writeFile(path.join(root, file), 'Changed application fixture\n');
-    expect(validationScope('pull_request', { pull_request: { base: { sha: base } } }, commit(), root)).toMatchObject({ required: true, installScripts: false });
+    expect(validationScope('pull_request', { pull_request: { base: { sha: base } } }, commit(), root)).toMatchObject({ required: true, installScripts: false, dependencies: false });
   },
 );
 
@@ -81,15 +87,15 @@ it('validates the website for manual-deployment workflow edits without making an
   await mkdir(path.dirname(file), { recursive: true });
   await writeFile(file, 'name: Deploy website\non:\n  workflow_dispatch:\n');
   const head = commit();
-  expect(validationScope('push', { before: base }, head, root)).toEqual({ required: false, website: true, installScripts: false });
-  expect(validationScope('pull_request', { pull_request: { base: { sha: base } } }, head, root)).toEqual({ required: false, website: true, installScripts: false });
+  expect(validationScope('push', { before: base }, head, root)).toEqual({ required: false, website: true, installScripts: false, dependencies: false });
+  expect(validationScope('pull_request', { pull_request: { base: { sha: base } } }, head, root)).toEqual({ required: false, website: true, installScripts: false, dependencies: false });
 });
 
 it('keeps release-security automation in application validation scope', async () => {
   const file = path.join(root, '.github/workflows/virustotal.yml');
   await mkdir(path.dirname(file), { recursive: true });
   await writeFile(file, 'name: Scan published Windows installer\n');
-  expect(validationScope('push', { before: base }, commit(), root)).toEqual({ required: true, website: false, installScripts: false });
+  expect(validationScope('push', { before: base }, commit(), root)).toEqual({ required: true, website: false, installScripts: false, dependencies: false });
 });
 
 it.each(['application.ts', 'package.json'])(
@@ -107,7 +113,7 @@ it.each([['src/renderer/app/App.tsx', false], ['tsconfig.json', false], ['.githu
   'validates both projects when shared file %s changes alone', async (file, installScripts) => {
     await mkdir(path.dirname(path.join(root, file)), { recursive: true });
     await writeFile(path.join(root, file), 'Changed shared fixture\n');
-    expect(validationScope('push', { before: base }, commit(), root)).toEqual({ required: true, website: true, installScripts });
+    expect(validationScope('push', { before: base }, commit(), root)).toEqual({ required: true, website: true, installScripts, dependencies: false });
   },
 );
 
@@ -119,7 +125,7 @@ it('validates both projects for manual runs and when history cannot establish sc
     ['push', { before: 'a'.repeat(40) }, base],
     ['push', { before: base }, base],
     ['unknown', {}, base],
-  ]) expect(validationScope(event, payload, head, root)).toEqual({ required: true, website: true, installScripts: true });
+  ]) expect(validationScope(event, payload, head, root)).toEqual({ required: true, website: true, installScripts: true, dependencies: true });
 });
 
 it('does not exempt application code moved into the website', async () => {
@@ -152,19 +158,19 @@ it('keeps published prose sources prose-only while validating the website', asyn
     if (source !== 'docs/ai-writing-policy.md') await writeFile(path.join(root, source), '# Updated guide\n');
   }
   const head = commit();
-  expect(validationScope('push', { before: base }, head, root)).toEqual({ required: false, website: true, installScripts: false });
+  expect(validationScope('push', { before: base }, head, root)).toEqual({ required: false, website: true, installScripts: false, dependencies: false });
 });
 
 it('validates the application when the AI writing policy compiled into its prompts changes', async () => {
   expect(publishedSources.has('docs/ai-writing-policy.md')).toBe(true);
   await writeFile(path.join(root, 'docs', 'ai-writing-policy.md'), '# Updated policy\n');
-  expect(validationScope('push', { before: base }, commit(), root)).toEqual({ required: true, website: true, installScripts: false });
+  expect(validationScope('push', { before: base }, commit(), root)).toEqual({ required: true, website: true, installScripts: false, dependencies: false });
 });
 
 it.each(['docs/getting-started.md', 'CONTRIBUTING.md'])('validates the website when the published source %s changes', async (source) => {
   expect(publishedSources.has(source)).toBe(true);
   await writeFile(path.join(root, source), '# Updated guide\n');
   const head = commit();
-  expect(validationScope('push', { before: base }, head, root)).toEqual({ required: false, website: true, installScripts: false });
-  expect(validationScope('pull_request', { pull_request: { base: { sha: base } } }, head, root)).toEqual({ required: false, website: true, installScripts: false });
+  expect(validationScope('push', { before: base }, head, root)).toEqual({ required: false, website: true, installScripts: false, dependencies: false });
+  expect(validationScope('pull_request', { pull_request: { base: { sha: base } } }, head, root)).toEqual({ required: false, website: true, installScripts: false, dependencies: false });
 });
