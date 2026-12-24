@@ -517,7 +517,7 @@ describe('finding an account with access for Git HTTPS', () => {
     expect(result).toMatchObject({ status: 'rejected', access: { repository: 'team/demo', transport: 'https', login: 'alice', switchedTo: 'bob' } });
     expect(JSON.stringify(result)).toContain('now uses @bob');
     expect(usernames).toEqual(['username=alice']);
-    expect(f.accounts.resolve(f.repository)).toEqual({ login: 'bob', source: 'detected' });
+    expect(f.accounts.resolve(f.repository, 'https://github.com/team/demo.git')).toEqual({ login: 'bob', source: 'detected' });
   });
 
   it('never replaces a repository’s own account after an access failure', async () => {
@@ -530,6 +530,79 @@ describe('finding an account with access for Git HTTPS', () => {
     expect(usernames).toEqual(['username=alice']);
     expect(f.accounts.selection(f.repository)).toMatchObject({ login: 'alice' });
     expect(f.accounts.selection(f.repository)).not.toHaveProperty('detected');
+  });
+});
+
+/** Makes alice and bob the accounts GitHub CLI has connected. */
+async function connect(f: Awaited<ReturnType<typeof fixture>>) {
+  const original = f.run.getMockImplementation()!;
+  f.run.mockImplementation(async (file, args, options) => args[0] === 'auth' && args[1] === 'status'
+    ? { stdout: JSON.stringify({ hosts: { 'github.com': ['alice', 'bob'].map(login => ({ login, active: login === 'alice', state: 'success', tokenSource: 'keyring' })) } }), stderr: '', exitCode: 0 }
+    : original(file, args, options));
+  await f.accounts.status(true);
+}
+
+describe('addresses that name a user, and organizations with an account', () => {
+  // The rule many people have in their global Git configuration to pick an account by organization.
+  async function addressed(user = 'bob') {
+    const f = await fixture(); await connect(f);
+    await git(f.work, ['config', `url.https://${user}@github.com/team/.insteadOf`, 'https://github.com/team/']);
+    const used: string[] = [];
+    fakeNetwork(f, async (args, options) => {
+      if (!options.managed) { used.push('git'); return { stdout: Buffer.from(''), stderr: Buffer.from(''), exitCode: 0 }; }
+      let index = 0; while (args[index] === '-c') index += 2;
+      // What Git asks for such an address, with the user in it.
+      const result = await execa('git', [...args.slice(0, index), 'credential', 'fill'], { cwd: f.work,
+        input: `protocol=https\nhost=github.com\nusername=${user}\npath=team/demo.git\n\n`, env: { GIT_TERMINAL_PROMPT: '0' } });
+      used.push(/^username=(.*)$/m.exec(result.stdout)![1]!);
+      expect(result.stdout).toContain(`password=${token(used.at(-1)!)}`);
+      return { stdout: Buffer.from(''), stderr: Buffer.from(''), exitCode: 0 };
+    });
+    return { ...f, used };
+  }
+
+  it('uses the connected account the address names, and says so', async () => {
+    const f = await addressed();
+    expect(f.accounts.defaultLogin()).toBe('alice');
+    expect(await f.operations.fetch(f.repositoryId)).toMatchObject({ status: 'success' });
+    expect(f.used).toEqual(['bob']);
+    // The address is shown and compared without the user, so the check of the destination runs too.
+    expect(await f.service.publication(f.repositoryId)).toMatchObject({ mode: 'managed', login: 'bob', urls: ['https://github.com/team/demo.git'] });
+    expect(await f.service.status(f.repositoryId, true)).toMatchObject({ read: { state: 'ok' }, write: { state: 'ok' } });
+    const status = await f.accounts.status(true);
+    expect(status.repositoryAccounts).toMatchObject([{ login: 'bob', source: 'address' }]);
+    expect(status.organizations).toEqual([{ owner: 'team', login: null, repositories: 1 }]);
+  });
+
+  it('keeps the account chosen for the repository over the one the address names', async () => {
+    const f = await addressed(); await f.select('alice');
+    await f.operations.fetch(f.repositoryId);
+    expect(f.used).toEqual(['alice']);
+  });
+
+  it('leaves Git its credentials for a user who isn’t connected, unless an account was chosen', async () => {
+    const f = await addressed('carol');
+    await f.operations.fetch(f.repositoryId);
+    expect(await f.service.publication(f.repositoryId)).toMatchObject({ mode: 'external', login: null });
+    await f.accounts.setOrganizationAccount('team', 'bob');
+    await f.operations.fetch(f.repositoryId);
+    expect(f.used).toEqual(['git', 'bob']);
+  });
+
+  it('leaves an address with a password alone, and tells it apart without showing it', async () => {
+    const f = await fixture(); await connect(f); await f.select();
+    await git(f.work, ['remote', 'set-url', 'origin', 'https://bob:hunter2@github.com/team/demo.git']);
+    const publication = await f.service.publication(f.repositoryId);
+    expect(publication).toMatchObject({ mode: 'external', login: null, embeddedCredentials: true });
+    expect(JSON.stringify(publication)).not.toContain('hunter2');
+  });
+
+  it('chooses the account by where it pushes, so a fork of an organization’s repository keeps its owner’s', async () => {
+    const f = await fixture(); await connect(f);
+    await f.accounts.setOrganizationAccount('team', 'bob');
+    expect(await f.service.publication(f.repositoryId)).toMatchObject({ login: 'bob' });
+    await git(f.work, ['remote', 'set-url', '--push', 'origin', 'https://github.com/alice/demo.git']);
+    expect(await f.service.publication(f.repositoryId)).toMatchObject({ login: 'alice' });
   });
 });
 
@@ -556,7 +629,30 @@ describe('clone credentials', () => {
     expect(attempts[0]!.args.join(' ')).not.toContain(token('alice'));
   });
 
-  it.each(['git@github.com:team/private.git', 'https://gitlab.com/team/private.git', 'https://user@github.com/team/private.git'])('keeps Git’s own credentials for %s', async url => {
+  it.each([
+    ['its organization’s account', 'https://github.com/Team/private.git', 'bob'],
+    ['the account the address names', 'https://BOB@github.com/other/private.git', 'bob'],
+    ['the default account', 'https://github.com/other/private.git', 'alice'],
+  ])('clones with %s, as the repository will use it afterwards', async (_name, url, login) => {
+    const f = await fixture(); await connect(f);
+    await f.settings.setGitHubDefaultLogin('alice');
+    await f.accounts.setOrganizationAccount('team', 'bob');
+    const { attempts, task } = recorder();
+    await f.service.withCloneCredentials(f.root, url, task);
+    expect(attempts.map(attempt => attempt.login)).toEqual([login]);
+  });
+
+  it('doesn’t try other accounts when the organization has one', async () => {
+    const f = await fixture(); await connect(f);
+    await f.settings.setGitHubDefaultLogin('alice');
+    await f.accounts.setOrganizationAccount('team', 'alice');
+    vi.spyOn(f.accounts, 'accountsWithAccess').mockResolvedValue([{ login: 'bob', push: true }]);
+    const { attempts, task } = recorder(() => true);
+    await expect(f.service.withCloneCredentials(f.root, 'https://github.com/team/private.git', task)).rejects.toThrow('not found');
+    expect(attempts.map(attempt => attempt.login)).toEqual(['alice']);
+  });
+
+  it.each(['git@github.com:team/private.git', 'https://gitlab.com/team/private.git', 'https://user@github.com/team/private.git', 'https://user:secret@github.com/team/private.git'])('keeps Git’s own credentials for %s', async url => {
     const f = await fixture();
     await f.settings.setGitHubDefaultLogin('alice');
     const { attempts, task } = recorder();

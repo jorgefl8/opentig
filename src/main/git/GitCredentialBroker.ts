@@ -4,13 +4,16 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { once } from 'node:events';
+import { withoutAddressUser } from '../github/GitHubRemoteParser';
 
 /** Git invokes helpers through its POSIX shell, including Git for Windows. */
 export function gitShellQuote(value: string): string {
   return `'${value.replace(/\\/g, '/').replace(/'/g, `'\\''`)}'`;
 }
 
-export function managedGitHubPath(value: string): string | null {
+/** `owner/repository` of a github.com HTTPS address an account can authenticate; one that only names a user counts. */
+export function managedGitHubPath(address: string): string | null {
+  const value = withoutAddressUser(address);
   try {
     const url = new URL(value);
     if (!/^https:\/\/github\.com\//i.test(value) || url.protocol !== 'https:' || url.hostname !== 'github.com' || url.port || url.username || url.password || url.search || url.hash) return null;

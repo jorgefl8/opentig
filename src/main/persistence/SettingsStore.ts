@@ -11,7 +11,7 @@ import { FILES_TREE_SAVE_DEBOUNCE_MS, normalizeFilesTreeStates, type FilesTreeSt
 import { cloneOpenFilesState, normalizeOpenFilesStates, OPEN_FILES_SAVE_DEBOUNCE_MS, type OpenFilesState, upsertOpenFilesState } from '../../shared/open-files-state';
 import { MAX_PROJECT_NAME_LENGTH, MAX_REPOSITORIES_PER_PROJECT, MAX_REPOSITORY_KEY_LENGTH, MAX_REPOSITORY_PROJECTS, normalizeRepositoryKey } from '../../shared/repository-projects';
 import { DEFAULT_REMOTE_FETCH_INTERVAL_SECONDS, normalizeRemoteFetchIntervalSeconds } from '../../shared/remote-fetch';
-import { DEFAULT_GITHUB_ACCOUNT, GITHUB_LOGIN_PATTERN, githubAccountSelectionSchema, githubRepositoryKey, parseStoredGitHubAccount, resolveGitHubAccount, type GitHubAccountSelection } from '../../shared/github-accounts';
+import { DEFAULT_GITHUB_ACCOUNT, GITHUB_LOGIN_PATTERN, githubAccountSelectionSchema, githubRepositoryKey, parseStoredGitHubAccount, type GitHubAccountSelection } from '../../shared/github-accounts';
 import { DESKTOP_MIN_WINDOW_HEIGHT, DESKTOP_MIN_WINDOW_WIDTH } from '../window/desktop-window-size';
 import { backupPathFor, writeFileAtomically } from './atomicWrite';
 
@@ -24,6 +24,8 @@ interface SettingsData {
   version: number;
   githubAccounts: Record<string, GitHubAccountSelection>;
   githubDefaultLogin: string | null;
+  /** The account of each organization or user, by its name in lower case. */
+  githubOrganizationAccounts: Record<string, { owner: string; login: string }>;
   repositoryAiInstructions: Record<string, boolean>;
   recentRepositories: RecentRepository[];
   repositoryProjects: RepositoryProject[];
@@ -42,6 +44,7 @@ const defaults: SettingsData = {
   version: SETTINGS_SCHEMA_VERSION,
   githubAccounts: {},
   githubDefaultLogin: null,
+  githubOrganizationAccounts: {},
   repositoryAiInstructions: {},
   recentRepositories: [],
   repositoryProjects: [],
@@ -61,6 +64,7 @@ const defaults: SettingsData = {
 
 // Disk input is intentionally permissive. Each field is repaired independently
 // so one legacy or corrupt preference never resets valid sibling settings.
+const MAX_ORGANIZATION_ACCOUNTS = 500;
 const settingsRecordSchema = z.looseObject({
   onboardingVersion: z.unknown().optional(),
   version: z.unknown().optional(), githubAccounts: z.unknown().optional(),
@@ -166,14 +170,29 @@ export class SettingsStore {
 
   get githubDefaultLogin(): string | null { return this.data.githubDefaultLogin; }
 
-  get githubRepositoryAccounts() {
+  /** Registered repositories, once per Git common directory. */
+  get githubRepositories(): RecentRepository[] {
     const seen = new Set<string>();
     return this.data.recentRepositories.filter(repo => {
       const key = githubRepositoryKey(repo.commonDir);
       if (seen.has(key)) return false;
       seen.add(key); return true;
-    }).map(repo => ({ repositoryId: repo.id, name: repo.repositoryName || repo.name,
-      ...resolveGitHubAccount(this.githubAccount(repo.commonDir), this.data.githubDefaultLogin) }));
+    }).map(repo => ({ ...repo }));
+  }
+
+  get githubOrganizationAccounts(): Array<{ owner: string; login: string }> {
+    return Object.values(this.data.githubOrganizationAccounts).map(item => ({ ...item }));
+  }
+
+  async setGitHubOrganizationAccount(owner: string, login: string | null): Promise<void> {
+    if (!GITHUB_LOGIN_PATTERN.test(owner) || (login !== null && !GITHUB_LOGIN_PATTERN.test(login))) throw new Error('Invalid organization account.');
+    const previous = this.data.githubOrganizationAccounts;
+    const { [owner.toLowerCase()]: _replaced, ...others } = previous;
+    const next = login === null ? others : { ...others, [owner.toLowerCase()]: { owner, login } };
+    if (Object.keys(next).length > MAX_ORGANIZATION_ACCOUNTS) throw new Error('Too many organizations have an account. Remove one first.');
+    this.data.githubOrganizationAccounts = next;
+    try { await this.save(); }
+    catch (error) { if (this.data.githubOrganizationAccounts === next) this.data.githubOrganizationAccounts = previous; throw error; }
   }
 
   async setGitHubDefaultLogin(login: string): Promise<void> {
@@ -578,6 +597,7 @@ function validate(value: unknown, defaultDoubleControlShortcutEnabled: boolean):
     onboardingVersion: input.onboardingVersion === 0 ? 0 : ONBOARDING_VERSION,
     version: SETTINGS_SCHEMA_VERSION,
     githubAccounts: normalizeGitHubAccounts(input.githubAccounts),
+    githubOrganizationAccounts: normalizeOrganizationAccounts(input.githubOrganizationAccounts),
     repositoryAiInstructions: Object.fromEntries(Object.entries(
       input.repositoryAiInstructions && typeof input.repositoryAiInstructions === 'object' && !Array.isArray(input.repositoryAiInstructions) ? input.repositoryAiInstructions : {},
     ).slice(0, 1000).filter(([key, value]) => value === true && key.length <= MAX_REPOSITORY_KEY_LENGTH && !hasControlCharacters(key) && path.isAbsolute(key)).map(([key]) => [githubRepositoryKey(key), true])),
@@ -732,6 +752,15 @@ export function executablePaths(value: unknown, strict = false, platform = proce
     result[key] = expanded;
   }
   return result;
+}
+
+function normalizeOrganizationAccounts(value: unknown): SettingsData['githubOrganizationAccounts'] {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.values(value).flatMap((item: { owner?: unknown; login?: unknown } | null) => {
+    const { owner, login } = item ?? {};
+    return typeof owner === 'string' && typeof login === 'string' && GITHUB_LOGIN_PATTERN.test(owner) && GITHUB_LOGIN_PATTERN.test(login)
+      ? [[owner.toLowerCase(), { owner, login }]] : [];
+  }).slice(0, MAX_ORGANIZATION_ACCOUNTS));
 }
 
 function normalizeGitHubAccounts(value: unknown): Record<string, GitHubAccountSelection> {

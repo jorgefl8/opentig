@@ -26,6 +26,8 @@ export interface PublicationContext {
   remotes: string[];
   mode: 'managed' | 'external';
   login: string | null;
+  /** The destination's address carries a password or token, which Git uses instead of any account. */
+  embeddedCredentials?: boolean;
   /** Whether this branch already tracks a remote branch. */
   hasUpstream?: boolean;
   blocked?: string;

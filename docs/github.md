@@ -8,31 +8,41 @@ Three settings control different parts of your work:
 
 | Setting | Used for |
 | --- | --- |
+| **Organization account** | The repository account of an organization's or user's repositories that don't have their own |
 | **Repository account** | The **GitHub** section, from PR review and merging to releases and workflow runs, the current branch's PR, and fetch, pull, push, and remote-branch operations over GitHub HTTPS |
-| **Default account** | The repository account of every repository that doesn't have its own |
+| **Default account** | The repository account of every other repository |
 | **Commit authorship** | The name and email recorded in future commits; changing a GitHub account does not change these |
 
 Start by [choosing an account](#choose-an-account), then [review](#review-pull-requests) or [create a PR](#create-a-pull-request), [manage releases](#manage-releases), or [follow workflow runs](#follow-workflow-runs). For an existing setup, see [Git credentials and push](#git-credentials-and-push) or [commit authorship](#commit-authorship).
 
 ## Choose an account
 
-**Each repository uses its own account if it has one, otherwise the default account.** Only when no default account exists does Git keep its own credentials. The default is saved on the server: the first time OpenTig finds a connected account, it becomes the default, preferring the one active in GitHub CLI at that moment. Later changes to the active `gh` account never change which account a repository uses.
+**OpenTig uses the first of these that applies to a repository:**
+
+1. The account chosen for that repository.
+2. The account chosen for its organization, or for the user who owns it.
+3. The connected account its address names, as in `https://alice@github.com/acme/app`.
+4. The default account.
+
+Only when none applies does Git keep its own credentials. The default is saved on the server: the first time OpenTig finds a connected account, it becomes the default, preferring the one active in GitHub CLI at that moment. Later changes to the active `gh` account never change which account a repository uses.
 
 **When the default account has no access**, OpenTig finds the account that does. A repository following the default that gets "not found" or "access denied" from GitHub checks your other connected accounts with each account's own credentials. If one can access it, preferring one that can push, OpenTig saves it as the repository's account and shows **Now using @username**, with the repository's name and a **Change** action. Reads such as fetch and pull repeat once with that account; a rejected push isn't retried, so push again to publish with it.
 
-This happens only for repositories following the default and for access failures of GitHub HTTPS remotes or the GitHub API. Repositories with their own account, or set to Git’s own credentials, never switch automatically. If no connected account can access the repository, nothing changes. Settings shows the chosen account as **chosen automatically**; choosing **Default** again returns the repository to the default account.
+This happens only for repositories that reach the default account and for access failures of GitHub HTTPS remotes or the GitHub API. Repositories with their own account or their organization's, whose address names a connected account, or set to Git’s own credentials, never switch automatically. An organization's account chosen later, or an address that names one, takes over from an account OpenTig found. If no connected account can access the repository, nothing changes. Settings shows the chosen account as **chosen automatically**; choosing **Default** again returns the repository to the default account.
 
-**When adding a repository**, select its folder and choose **Add repository**. It follows the default account, and switches automatically as above if the default can't access it. Change its account later in **Settings → GitHub → This repository**.
+**When adding a repository**, select its folder and choose **Add repository**. Its account is decided as above. Change its account later in **Settings → GitHub → This repository**.
 
 **For an existing repository**, use **Settings → GitHub → This repository**:
 
 | Choice | Behavior |
 | --- | --- |
-| **Default · @username** | Follows the default account, including when you change the default later |
-| **@username** | Keeps this account for the repository, whatever the default is |
+| **Default · @username**, **Organization · @username** or **From the address · @username** | Follows the first of the choices above that applies, including when it changes later |
+| **@username** | Keeps this account for the repository, whatever its organization or the default uses |
 | **Git’s own credentials** (Advanced) | Git uses the credential helper or SSH key on the desktop computer or backend server; the **GitHub** section uses the account active in GitHub CLI |
 
 The choice applies across the repository's worktrees and connected clients. Independent clones can choose different accounts.
+
+**For a whole organization**, choose an account for one of its repositories and then **Use @username for all of** the organization, or set it in **Settings → GitHub → Accounts → Accounts by organization**. The list has the owners of your registered repositories, and shows with two or more connected accounts. **Not set** goes back to the address or the default. Fetch and push follow the owner of their own destination, so your fork of an organization's repository keeps your account while its pull requests use the organization's.
 
 <details>
 <summary>How repository account choices are saved and shared</summary>
@@ -305,7 +315,7 @@ Open **Settings → GitHub** to manage repository choices and connected accounts
 | Tab | Scope |
 | --- | --- |
 | **This repository** | Account choice, access checks, push destination, and commit authorship; shared across worktrees and connected clients |
-| **Accounts** | Default account, connected accounts with **Make default**, repository usage counts, and CLI availability |
+| **Accounts** | Default account, accounts by organization, connected accounts with **Make default**, repository usage counts, and CLI availability |
 
 The default account is saved on the server and shared by clients. Changing it updates every repository that follows it, without changing repositories with their own account, commit authors, or the active `gh` account. Usage counts include registered repositories; worktrees count as one repository.
 
@@ -337,10 +347,12 @@ Settings initially shows the last checked CLI version, accounts for `github.com`
 
 **How Git authenticates**
 
-Fetch, pull, push, and remote-branch operations to a plain `https://github.com/owner/repository` destination use the repository's account through its saved GitHub CLI credentials. **Clone from URL** uses the default account for such URLs, or another connected account that can read the repository, which then becomes the new repository's account. The active `gh` account and Git's global credential helpers don't affect them. Git uses its own credentials instead for:
+Fetch, pull, push, and remote-branch operations to an `https://github.com/owner/repository` destination use the repository's account through its saved GitHub CLI credentials, also when the address names a user, as an `insteadOf` rule can add. **Clone from URL** uses the account the new repository will: its organization's, the one the address names, or the default. If the default can't read the repository, it uses another connected account that can read the repository, which then becomes the new repository's account. The active `gh` account and Git's global credential helpers don't affect them. Git uses its own credentials instead for:
 
 - SSH remotes, which keep using your SSH key;
-- other hosts and unusual URLs, such as URLs with embedded credentials or query strings;
+- other hosts and unusual URLs, such as URLs with query strings;
+- URLs with a password or token in them, which **Settings → GitHub → This repository** points out so you can remove it;
+- URLs that name a user who isn't connected in OpenTig, unless you chose an account for the repository or its organization;
 - repositories set to **Git’s own credentials**, or without any account when no default exists.
 
 No global helpers, SSH keys, remotes, or active `gh` account are changed.

@@ -1,5 +1,5 @@
 import type { RepositoryAiInstructions } from '../ai/RepositoryAiInstructions';
-import { githubRepositoryKey, type GitHubAccountDetection } from '../../shared/github-accounts';
+import { githubRepositoryKey, hasOwnGitHubAccount, type GitHubAccountDetection } from '../../shared/github-accounts';
 import type { OpenTigPlatform, OpenTigRuntimeMode } from '../../shared/contracts';
 import type { RepositoryChangeScope } from '../../shared/repository-change';
 import { mergeRepositoryChangeScopes } from '../../shared/repository-change';
@@ -120,7 +120,7 @@ export class OpenTigRuntime {
     if (this.closePromise) return;
     const repositories = this.services.repositories.recents();
     const repositoryIds = defaultOnly ? repositories.filter(repo => {
-      return this.settings.githubAccount(repo.commonDir).mode === 'default';
+      return !hasOwnGitHubAccount(this.settings.githubAccount(repo.commonDir));
     }).map(repo => repo.id) : commonDir ? repositories.filter(repo => githubRepositoryKey(repo.commonDir) === githubRepositoryKey(commonDir)).map(repo => repo.id) : undefined;
     this.onEvent({ type: 'github.accounts-changed', ...(repositoryIds ? { repositoryIds } : {}), ...(defaultOnly || commonDir ? { inventoryChanged: true } : {}), ...(detected ? { detected } : {}) });
   }

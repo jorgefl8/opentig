@@ -197,3 +197,40 @@ test('Refresh on the GitHub section reads the pull request list from GitHub agai
   await expect(turning).toHaveCount(0, { timeout: 10_000 });
   expect((await listReads()).length).toBe(readsBefore + 1);
 });
+
+test('a repository follows the account its address names, then its organization’s, and GitHub is read as that account', async ({ pairedPage: page, repository, github, server }) => {
+  await cloneOfGitHub(repository);
+  // Checking access reads the destination by its address, past the proxy of `origin`: nothing may reach the network.
+  await repository.git('config', 'http.proxy', 'http://127.0.0.1:9');
+  // The rule people add to Git to choose an account by organization.
+  await repository.git('config', 'url.https://work@github.com/e2e/.insteadOf', 'https://github.com/e2e/');
+  const branch = await pullRequestBranch(repository, 'feature/one', [{ message: 'One', files: { 'one.txt': 'one\n' } }]);
+  await github({ login: 'personal', otherLogins: ['work'], nameWithOwner: 'e2e/sample-project',
+    pulls: [{ number: 1, title: 'One', headRefName: 'feature/one', baseRefName: 'main', ...branch }] });
+  await openRepository(page, repository);
+
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const settings = page.getByRole('dialog', { name: 'GitHub' });
+  await page.getByRole('dialog').getByRole('button', { name: 'GitHub', exact: true }).click();
+  const tab = (name: string) => settings.getByRole('tab', { name, exact: true }).click();
+  const own = settings.getByRole('combobox', { name: 'GitHub account for this repository' });
+  await tab('Accounts');
+  await settings.getByRole('button', { name: 'Refresh accounts' }).click();
+  await expect(settings.getByRole('combobox', { name: 'Default account' })).toContainText('@personal');
+  await tab('This repository');
+  await expect(own).toContainText('From the address · @work');
+
+  await own.click();
+  await page.getByRole('option', { name: /^@personal/ }).click();
+  await settings.getByRole('button', { name: 'Use @personal for all of e2e' }).click();
+  await expect(own).toContainText('Organization · @personal');
+  await page.keyboard.press('Escape');
+  await expect(settings).toBeHidden();
+
+  await page.getByRole('navigation', { name: 'Repository views' }).getByRole('button', { name: /^GitHub/ }).click();
+  await expect(page.getByRole('list', { name: /pull requests$/ }).getByRole('button', { name: /One/ })).toBeVisible();
+  const listedAs = async () => (await readFile(`${server.githubWorld}.log`, 'utf8')).trim().split('\n')
+    .map((line) => JSON.parse(line) as { args: string[]; login: string }).filter(({ args }) => args[0] === 'pr' && args[1] === 'list').map(({ login }) => login);
+  await expect.poll(async () => (await listedAs()).at(-1)).toBe('personal');
+  expect(await listedAs()).toContain('work');
+});

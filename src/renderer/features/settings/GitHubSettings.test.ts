@@ -8,7 +8,7 @@ import type { RepositoryInfo } from '@shared/contracts';
 import type { GitHubAccountsStatus, GitHubRepositoryAccount } from '@shared/github-accounts';
 import { GitHubSettings } from './GitHubSettings';
 
-const calls = vi.hoisted(() => ({ accountsStatus: vi.fn(), repositoryAccount: vi.fn(), setRepositoryAccount: vi.fn(), setDefaultAccount: vi.fn(), authorship: vi.fn(), setAuthorship: vi.fn(), error: vi.fn(), copy: vi.fn() }));
+const calls = vi.hoisted(() => ({ accountsStatus: vi.fn(), repositoryAccount: vi.fn(), setRepositoryAccount: vi.fn(), setDefaultAccount: vi.fn(), setOrganizationAccount: vi.fn(), authorship: vi.fn(), setAuthorship: vi.fn(), error: vi.fn(), copy: vi.fn() }));
 vi.mock('@/lib/opentig-api', () => ({ opentig: { github: calls, commits: calls, events: { onRepositoryChanged: () => () => undefined } } }));
 vi.mock('sileo', () => ({ sileo: { error: calls.error, success: vi.fn() } }));
 vi.mock('@/lib/browser-capabilities', () => ({ writeClipboardText: calls.copy }));
@@ -365,6 +365,42 @@ it('sets the default account from Accounts without changing repository accounts'
     expect(calls.setRepositoryAccount).not.toHaveBeenCalled();
     expect(view.container.querySelector('button[aria-label="Default account"]')?.textContent).toContain('@bob');
   } finally { await view.close(); }
+});
+
+const organizations = (login: string | null) => [{ owner: 'organisation', login, repositories: 2 }];
+it('offers the account just chosen to the whole organization, which the repository then follows', async () => {
+  const chosen: GitHubRepositoryAccount = { ...context, selection: { mode: 'account', host: 'github.com', login: 'bob' }, login: 'bob', source: 'repository', inherited: { login: 'alice', source: 'default' } };
+  const followed: GitHubRepositoryAccount = { ...chosen, selection: { mode: 'default' }, source: 'organization', inherited: { login: 'bob', source: 'organization' }, revision: 2 };
+  calls.accountsStatus.mockResolvedValue({ ...saved, defaultLogin: 'alice', organizations: organizations(null) });
+  calls.repositoryAccount.mockResolvedValueOnce(chosen).mockResolvedValue(followed);
+  calls.setOrganizationAccount.mockResolvedValue({ ...saved, defaultLogin: 'alice', organizations: organizations('bob') });
+  calls.setRepositoryAccount.mockResolvedValue(followed);
+  const view = await mount();
+  try {
+    await click('Use @bob for all of organisation');
+    expect(calls.setOrganizationAccount).toHaveBeenCalledWith('organisation', 'bob');
+    expect(calls.setRepositoryAccount).toHaveBeenCalledWith('repo', { mode: 'default' }, 1);
+    expect(view.container.querySelector('button[aria-label="GitHub account for this repository"]')?.textContent).toContain('Organization · @bob');
+    expect(view.container.textContent).not.toContain('for all of organisation');
+  } finally { await view.close(); }
+});
+it('sets and removes the account of an organization from Accounts', async () => {
+  calls.accountsStatus.mockResolvedValue({ ...saved, defaultLogin: 'alice', organizations: organizations(null) });
+  calls.setOrganizationAccount.mockImplementation(async (_owner: string, login: string | null) => ({ ...saved, defaultLogin: 'alice', organizations: organizations(login) }));
+  const view = await mount(null);
+  try {
+    await choosePicker('Account for organisation', '@bob');
+    expect(calls.setOrganizationAccount).toHaveBeenLastCalledWith('organisation', 'bob');
+    expect(view.container.querySelector('button[aria-label="Account for organisation"]')?.textContent).toContain('@bob');
+    await choosePicker('Account for organisation', 'Not set');
+    expect(calls.setOrganizationAccount).toHaveBeenLastCalledWith('organisation', null);
+  } finally { await view.close(); }
+});
+it('leaves organizations out with a single account and none chosen', async () => {
+  calls.accountsStatus.mockResolvedValue({ ...saved, accounts: saved.accounts.slice(0, 1), defaultLogin: 'alice', organizations: organizations(null) });
+  const view = await mount(null);
+  try { expect(view.container.textContent).not.toContain('Accounts by organization'); }
+  finally { await view.close(); }
 });
 
 const externalAccess = {

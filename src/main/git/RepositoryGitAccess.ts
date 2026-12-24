@@ -3,10 +3,10 @@ import { createHash } from 'node:crypto';
 import type { RepositoryInfo } from '../../shared/contracts';
 import type { GitHubAccountSelection } from '../../shared/github-accounts';
 import type { PublicationContext, PublicationBlockReason, RepositoryAccess, AccessCheck, RemoteAccessProblem } from '../../shared/repository-access';
-import { parseSshRemote } from '../github/GitHubRemoteParser';
+import { addressUser, hasEmbeddedCredentials, parseSshRemote, withoutAddressUser } from '../github/GitHubRemoteParser';
 import { GitOperationError } from '../../shared/errors';
 import { redactSensitiveText } from '../../shared/redaction';
-import type { GitHubAccountsService } from '../github/GitHubAccountsService';
+import type { AccountRules, GitHubAccountsService } from '../github/GitHubAccountsService';
 import { GH_ENV, redactCommandToken } from '../github/GitHubAccountAuth';
 import type { CliProcessRunner } from '../ai/CliProcessRunner';
 import type { RepositoryService } from './RepositoryService';
@@ -18,7 +18,10 @@ const read = { operation: 'repository-access', readOnly: true, maxOutputBytes: 1
 export type CloneTask<T> = (args: string[], options: Pick<RunOptions, 'managed' | 'managedSecrets'>, login: string | null) => Promise<T>;
 const unchecked = (): AccessCheck => ({ state: 'unchecked' });
 const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
-interface Session { repository: RepositoryInfo; selection: GitHubAccountSelection; login: string | null; revision: number; auth?: Awaited<ReturnType<GitHubAccountsService['authenticate']>> }
+interface Session { repository: RepositoryInfo; selection: GitHubAccountSelection; revision: number;
+  rules: AccountRules;
+  /** By login: one operation can fetch from remotes that use different accounts. */
+  auth: Map<string, Awaited<ReturnType<GitHubAccountsService['authenticate']>>> }
 
 export class RepositoryGitAccess {
   private readonly sessions = new AsyncLocalStorage<Session>();
@@ -31,7 +34,7 @@ export class RepositoryGitAccess {
     this.git.network = (cwd, args, options, execute) => this.scope(cwd, () => this.execute(args, options, execute));
     this.git.authenticationKey = cwd => {
       const repository = this.repositories.recents().find(item => item.path === cwd);
-      return repository ? digest([this.accounts.selection(repository), this.accounts.resolve(repository).login, this.accounts.revisionFor(repository)]) : '';
+      return repository ? digest([this.accounts.selection(repository), this.accounts.defaultLogin(), this.accounts.revisionFor(repository)]) : '';
     };
     this.git.networkScope = (cwd, task) => this.scope(cwd, task);
   }
@@ -39,7 +42,11 @@ export class RepositoryGitAccess {
     if (this.sessions.getStore()?.repository.path === cwd) return task();
     const repository = this.repositories.recents().find(item => item.path === cwd);
     if (!repository) throw new Error('The repository must be open before remote operations.');
-    return this.sessions.run({ repository, selection: this.accounts.selection(repository), login: this.accounts.resolve(repository).login, revision: this.accounts.revisionFor(repository) }, task);
+    await this.accounts.ready();
+    return this.sessions.run(this.session(repository), task);
+  }
+  private session(repository: RepositoryInfo): Session {
+    return { repository, selection: this.accounts.selection(repository), revision: this.accounts.revisionFor(repository), rules: this.accounts.accountRules(), auth: new Map() };
   }
   private async config(repository: RepositoryInfo, key: string, all = false) {
     try { return (await this.git.run(repository.path, ['config', all ? '--get-all' : '--get', key], read)).stdout.toString('utf8').trim(); }
@@ -72,15 +79,14 @@ export class RepositoryGitAccess {
   async publication(repositoryId: string, selected?: string, options: { asNewBranch?: boolean } = {}): Promise<PublicationContext> {
     const repository = this.repositories.get(repositoryId);
     const selection = this.accounts.selection(repository);
-    const { login } = this.accounts.resolve(repository);
     const revision = this.accounts.revisionFor(repository);
     const target = await this.resolve(repository, true, selected);
     let oid: string | null = null;
     try { oid = (await this.git.run(repository.path, ['rev-parse', '--verify', 'HEAD'], read)).stdout.toString('utf8').trim(); } catch { /* unborn */ }
-    // The repository's account authenticates plain github.com HTTPS; anything
-    // else (SSH, other hosts, URLs with credentials) keeps Git's own credentials.
-    const managed = login !== null;
-    const compatible = target.urls.length === 1 && !!managedGitHubPath(target.urls[0]!);
+    // The repository's account authenticates github.com HTTPS; anything else
+    // (SSH, other hosts, URLs with credentials) keeps Git's own credentials.
+    await this.accounts.ready();
+    const login = target.urls.length === 1 ? this.accounts.gitAccount(repository, target.urls[0]!).login : null;
     const configuration = (await this.git.run(repository.path, ['config', '--null', '--list'], read)).stdout.toString('utf8');
     const upstreamRemote = await this.config(repository, `branch.${target.branch}.remote`);
     const merge = await this.config(repository, `branch.${target.branch}.merge`, true);
@@ -99,10 +105,11 @@ export class RepositoryGitAccess {
       : reason ?? (target.urls.length > 1 ? { reason: 'multiple-urls', message: 'This remote has multiple push URLs. Choose a single destination in Git configuration before publishing.' }
       : target.remote && !target.urls.length ? { reason: 'remote-unavailable', message: 'The configured push remote is unavailable.' } : undefined);
     const upstreamBranch = merge.replace(/^refs\/heads\//, '');
-    return { ...target, urls: target.urls.map(redactSensitiveText), repositoryId, oid, targetRef,
+    return { ...target, urls: target.urls.map(url => redactSensitiveText(withoutAddressUser(url))), repositoryId, oid, targetRef,
       hasUpstream: Boolean(upstreamRemote && merge),
       id: digest([repository.commonDir, selection, login, revision, target, oid, configuration]),
-      mode: managed && compatible ? 'managed' : 'external', login: managed && compatible ? login : null,
+      mode: login ? 'managed' : 'external', login,
+      ...(target.urls.some(hasEmbeddedCredentials) ? { embeddedCredentials: true } : {}),
       ...(mismatch ? { upstreamMismatch: { remote: upstreamRemote, branch: upstreamBranch, ahead: await this.aheadOfUpstream(repository) } } : {}),
       ...(blocked ? { blocked: blocked.message, blockedReason: blocked.reason } : {}) };
   }
@@ -148,16 +155,16 @@ export class RepositoryGitAccess {
     }
     value.identity = unchecked(); value.api = unchecked(); value.write = unchecked();
     value.read = publication.mode === 'external' ? { state: 'external' } : unchecked();
-    if (!this.accounts.resolve(repository).login) {
+    const origin = (await this.resolve(repository, false, 'origin')).urls[0] ?? '';
+    const apiRemote = apiContext?.remote || origin;
+    if (!this.accounts.resolve(repository, apiRemote, apiContext?.nameWithOwner).login) {
       value.identity = { state: 'unchecked', message: 'This repository uses Git’s own credentials. Choose an account to check GitHub access.' };
     } else {
       try {
         this.accounts.refreshAuthentication();
-        const { auth, executable } = await this.accounts.authenticate(repository, apiContext?.remote ?? '', apiContext?.nameWithOwner ?? '', 'repository-access');
+        const { auth, executable } = await this.accounts.authenticate(repository, apiRemote, apiContext?.nameWithOwner ?? '', 'repository-access');
         value.identity = { state: 'ok' };
-        const origin = await this.resolve(repository, false, 'origin');
-        const apiUrl = origin.urls[0] ?? '';
-        const apiPath = apiContext?.nameWithOwner ?? managedGitHubPath(apiUrl) ?? /^git@github\.com:([\w.-]+\/[\w.-]+)$/.exec(apiUrl)?.[1];
+        const apiPath = apiContext?.nameWithOwner ?? managedGitHubPath(origin) ?? /^git@github\.com:([\w.-]+\/[\w.-]+)$/.exec(origin)?.[1];
         const checkApi = async (name: string): Promise<{ check: AccessCheck; write: AccessCheck }> => {
           try {
             const result = await this.runner.run(executable.executable, ['api', `repos/${name.replace(/\.git$/, '')}`], {
@@ -172,7 +179,7 @@ export class RepositoryGitAccess {
         };
         if (apiPath) value.api = (await checkApi(apiPath)).check;
         if (apiPath && value.api.state === 'inaccessible' && this.accounts.selection(repository).mode === 'default'
-          && await this.accounts.adoptAccountWithAccess(repository, apiPath.replace(/\.git$/, ''), 'repository-access').catch(() => null)) {
+          && await this.accounts.adoptAccountWithAccess(repository, apiRemote, apiPath.replace(/\.git$/, ''), 'repository-access').catch(() => null)) {
           // The repository now uses an account that can access it; check that account instead.
           return this.status(repositoryId, true, apiContext);
         }
@@ -213,22 +220,24 @@ export class RepositoryGitAccess {
   }
 
   /**
-   * A new clone has no repository account yet. A plain github.com HTTPS URL
-   * authenticates with the default account, like the repository will after it
-   * is added; if that account cannot read it, another connected account that
-   * can is used and reported so the repository can keep it. Other URLs, and
+   * A new clone has no repository account yet. A github.com HTTPS URL
+   * authenticates with the account the repository will use after it is added:
+   * its organization's, the one the URL names, or the default. If the default
+   * cannot read it, another connected account that can is used and reported so
+   * the repository can keep it. Other URLs, and
    * setups without a usable account, keep Git's own credentials.
    */
   async withCloneCredentials<T>(cwd: string, url: string, task: CloneTask<T>): Promise<{ value: T; adopted: string | null }> {
     const repositoryPath = managedGitHubPath(url)?.replace(/\.git$/, '');
-    const login = this.accounts.defaultLogin();
+    await this.accounts.ready();
+    const { login, source } = this.accounts.gitAccount(null, url);
     if (!repositoryPath || !login) return { value: await task([], {}, null), adopted: null };
     let token: string;
     try { token = await this.accounts.accountToken(login, 'clone-repository'); }
     catch { return { value: await task([], {}, null), adopted: null }; }
     try { return { value: await this.withBroker(cwd, url, login, token, task), adopted: null }; }
     catch (error) {
-      if (accessError(messageOf(error)).state !== 'inaccessible') throw error;
+      if (source !== 'default' || accessError(messageOf(error)).state !== 'inaccessible') throw error;
       const candidate = (await this.accounts.accountsWithAccess(repositoryPath, 'clone-repository').catch(() => []))
         .find(item => item.login.toLowerCase() !== login.toLowerCase());
       if (!candidate) throw error;
@@ -265,13 +274,13 @@ export class RepositoryGitAccess {
   /** Only GitHub HTTPS access failures of repositories following the default account trigger detection. */
   private async adoptAccountWithAccess(repository: RepositoryInfo, selection: GitHubAccountSelection, url: string, message: string, operation: string): Promise<string | null> {
     const path = managedGitHubPath(url);
-    if (selection.mode !== 'default' || !path || accessError(message).state !== 'inaccessible') return null;
-    try { return await this.accounts.adoptAccountWithAccess(repository, path.replace(/\.git$/, ''), operation); }
+    if (selection.mode !== 'default' || !path || addressUser(url) || accessError(message).state !== 'inaccessible') return null;
+    try { return await this.accounts.adoptAccountWithAccess(repository, url, path.replace(/\.git$/, ''), operation); }
     catch { return null; }
   }
   private async execute(args: string[], options: RunOptions, execute: (args: string[], options: RunOptions) => Promise<GitOutput>, recovered = false): Promise<GitOutput> {
     const session = this.sessions.getStore()!;
-    const { repository, selection, login } = session;
+    const { repository, selection } = session;
     const requested = args;
     let index = 0; while (args[index] === '-c') index += 2;
     const command = args[index]!;
@@ -280,36 +289,38 @@ export class RepositoryGitAccess {
     const target = await this.resolve(repository, command === 'push', selected);
     if (target.urls.length !== 1) throw new GitOperationError({ code: 'INVALID_ARGUMENT', operation: options.operation, message: 'The remote destination is ambiguous. Configure or choose a single remote URL.' });
     const url = target.urls[0]!;
-    if (selected?.includes('://') && selected !== url) throw new GitOperationError({ code: 'INVALID_ARGUMENT', operation: options.operation, message: 'URL rewriting changes the reviewed destination again. Resolve the chained rewrite before checking or publishing.' });
-    const managed = login !== null && !!managedGitHubPath(url);
+    if (selected?.includes('://') && withoutAddressUser(selected) !== withoutAddressUser(url)) throw new GitOperationError({ code: 'INVALID_ARGUMENT', operation: options.operation, message: 'URL rewriting changes the reviewed destination again. Resolve the chained rewrite before checking or publishing.' });
+    const { login } = this.accounts.gitAccountFor(selection, url, session.rules);
     let broker: Awaited<ReturnType<typeof createCredentialBroker>> | undefined;
     let token = '';
     try {
-      if (managed && login) {
-        if (!session.auth) {
+      if (login) {
+        let authenticated = session.auth.get(login);
+        if (!authenticated) {
           if (session.revision !== this.accounts.revisionFor(repository)) throw new Error('The repository account changed before the operation started. Review and retry.');
-          session.auth = await this.accounts.authenticate(repository, url, managedGitHubPath(url)!, options.operation);
-          if (session.revision !== this.accounts.revisionFor(repository) || digest(session.auth.context.selection) !== digest(selection)) throw new Error('The repository account changed before authentication completed. Review and retry.');
+          authenticated = await this.accounts.authenticate(repository, url, managedGitHubPath(url)!, options.operation);
+          if (session.revision !== this.accounts.revisionFor(repository) || digest(authenticated.context.selection) !== digest(selection)) throw new Error('The repository account changed before authentication completed. Review and retry.');
+          session.auth.set(login, authenticated);
         }
         if (command === 'fetch' && !selected && target.remote) args = [...args, '--', target.remote];
-        token = session.auth.auth.env?.GH_TOKEN ?? '';
+        token = authenticated.auth.env?.GH_TOKEN ?? '';
         broker = await createCredentialBroker(url, login, token);
         args = [...await this.managedArgs(repository.path, broker.helper), ...args];
       }
       if (options.publication) await this.assertPublication(options.publication.repositoryId, options.publication.id, options.publication.remote, { asNewBranch: options.publication.asNewBranch === true });
-      const result = await execute(args, { ...options, ...(managed ? { managed: true, managedSecrets: [token] } : {}) });
-      this.latest.set(repository.id, { operation: options.operation, url: redactSensitiveText(url), login: managed ? login : null, at: new Date().toISOString(), ok: true });
+      const result = await execute(args, { ...options, ...(login ? { managed: true, managedSecrets: [token] } : {}) });
+      this.latest.set(repository.id, { operation: options.operation, url: redactSensitiveText(url), login, at: new Date().toISOString(), ok: true });
       return result;
     } catch (error) {
       const message = redactSensitiveText(token ? messageOf(error).split(token).join('[redacted]') : messageOf(error));
-      this.latest.set(repository.id, { operation: options.operation, url: redactSensitiveText(url), login: managed ? login : null, at: new Date().toISOString(), ok: false, message });
+      this.latest.set(repository.id, { operation: options.operation, url: redactSensitiveText(url), login, at: new Date().toISOString(), ok: false, message });
       const adopted = recovered ? null : await this.adoptAccountWithAccess(repository, selection, url, message, options.operation);
       if (adopted && command !== 'push') {
         // The account that can access the repository is now saved; repeat the read once with it.
-        return this.sessions.run({ repository, selection: this.accounts.selection(repository), login: adopted, revision: this.accounts.revisionFor(repository) },
+        return this.sessions.run(this.session(repository),
           () => this.execute(requested, options, execute, true));
       }
-      const access = await this.accessProblem(url, message, managed ? login : null, adopted, options.operation);
+      const access = await this.accessProblem(url, message, login, adopted, options.operation);
       if (adopted) throw new GitOperationError({ code: 'INVALID_ARGUMENT', operation: options.operation, message: `This repository now uses @${adopted}, which can access it. Push again to publish with @${adopted}.`, ...(access ? { access } : {}) });
       if (error instanceof GitOperationError) throw access ? new GitOperationError({ ...error.detail, access }) : error;
       if (access) throw new GitOperationError({ code: 'UNKNOWN', operation: options.operation, message, access });

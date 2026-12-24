@@ -9,9 +9,13 @@ import process from 'node:process';
 
 const worldPath = process.env.OPENTIG_E2E_GITHUB;
 const args = process.argv.slice(2);
-// Each call, with when it began, so a journey can count them and tell how old GitHub's last answer is.
-if (worldPath) appendFileSync(`${worldPath}.log`, `${JSON.stringify({ at: Date.now(), args })}\n`);
 const world = worldPath ? JSON.parse(readFileSync(worldPath, 'utf8')) : null;
+const accounts = world ? [world.login, ...(world.otherLogins ?? [])] : [];
+const tokenOf = (who) => `gho_e2e_stand_in_token_${who.replaceAll('-', '_')}`;
+/** Whose token the call came with; the active account's without one. */
+const login = accounts.find((who) => process.env.GH_TOKEN === tokenOf(who)) ?? world?.login;
+// Each call, with when it began and the account it ran as, so a journey can count them and tell how old GitHub's last answer is.
+if (worldPath) appendFileSync(`${worldPath}.log`, `${JSON.stringify({ at: Date.now(), args, login })}\n`);
 
 function done(value) {
   process.stdout.write(typeof value === 'string' ? value : JSON.stringify(value));
@@ -42,7 +46,6 @@ if (args[0] === '--version') done('gh version 2.80.0 (2026-01-01)\n');
 if (!world) refuse('No stand-in GitHub was set up for this test.');
 
 const [owner, name] = world.nameWithOwner.split('/');
-const login = world.login;
 const author = (who = login) => ({ login: who, is_bot: false });
 const pull = (number) => world.pulls.find((item) => item.number === Number(number));
 const url = (number) => `https://github.com/${world.nameWithOwner}/pull/${number}`;
@@ -91,9 +94,9 @@ function conversation(item) {
 
 const [command, subcommand] = args;
 if (command === 'auth' && subcommand === 'status') {
-  done({ hosts: { 'github.com': [{ state: 'success', error: '', active: true, host: 'github.com', login, tokenSource: 'keyring', scopes: 'repo, workflow', gitProtocol: 'https' }] } });
+  done({ hosts: { 'github.com': accounts.map((who) => ({ state: 'success', error: '', active: who === world.login, host: 'github.com', login: who, tokenSource: 'keyring', scopes: 'repo, workflow', gitProtocol: 'https' })) } });
 }
-if (command === 'auth' && subcommand === 'token') done('gho_e2e_stand_in_token\n');
+if (command === 'auth' && subcommand === 'token') done(`${tokenOf(option('--user') ?? world.login)}\n`);
 if (command === 'pr' && subcommand === 'list') {
   // A slow GitHub, for journeys that look at what shows while the list is read; a branch's own pull request is not the list.
   if (world.pullListDelayMs && !args.includes('--head')) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, world.pullListDelayMs);

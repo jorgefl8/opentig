@@ -1,3 +1,5 @@
+import { GITHUB_LOGIN_PATTERN } from '../../shared/github-accounts';
+
 const OWNER_PATTERN = /^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$/;
 const REPO_PATTERN = /^[A-Za-z0-9._-]+$/;
 
@@ -38,4 +40,31 @@ export function parseSshRemote(url: string): { destination: string; port: string
   const parsed = parseGitHubRemote(`https://github.com/${ssh ? match[4] : match[3]}`);
   if (!parsed) return null;
   return { destination: `${match[1] ? `${match[1]}@` : ''}${match[2]}`, port: ssh ? match[3] ?? null : null, ...parsed };
+}
+
+/**
+ * The user a github.com HTTPS address names, as in `https://alice@github.com/…`.
+ * A password, or a token in the user's place, is a credential and names nobody.
+ */
+export function addressUser(value: string): string | null {
+  const url = gitHubHttpsUrl(value);
+  return url && !url.password && GITHUB_LOGIN_PATTERN.test(url.username) ? url.username : null;
+}
+
+/** Whether a github.com HTTPS address carries a password or a token. */
+export function hasEmbeddedCredentials(value: string): boolean {
+  const url = gitHubHttpsUrl(value);
+  return url !== null && Boolean(url.username || url.password) && addressUser(value) === null;
+}
+
+/** The address without the user it names, which is how accounts and people compare destinations. */
+export function withoutAddressUser(value: string): string {
+  return addressUser(value) ? value.replace(/^(https:\/\/)[^@/]+@/i, '$1') : value;
+}
+
+function gitHubHttpsUrl(value: string): URL | null {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && url.hostname === 'github.com' ? url : null;
+  } catch { return null; }
 }

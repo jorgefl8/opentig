@@ -609,12 +609,24 @@ it('migrates earlier account choices: unpinned and shared-default repositories f
   expect(store.githubAccount('/fixture/pinned/.git')).toEqual({ mode: 'account', host: 'github.com', login: 'carol' });
 });
 
+it('keeps the account of each organization whatever its case, and repairs what it reads', async () => {
+  const file = await settingsFile({ githubOrganizationAccounts: { acme: { owner: 'Acme', login: 'alice' }, bad: { owner: 'not/valid', login: 'alice' }, empty: null } });
+  const store = new SettingsStore(file); await store.load();
+  expect(store.githubOrganizationAccounts).toEqual([{ owner: 'Acme', login: 'alice' }]);
+  await store.setGitHubOrganizationAccount('ACME', 'bob');
+  await store.setGitHubOrganizationAccount('other', 'alice');
+  await store.setGitHubOrganizationAccount('Other', null);
+  await expect(store.setGitHubOrganizationAccount('a/b', 'bob')).rejects.toThrow('Invalid');
+  const restarted = new SettingsStore(file); await restarted.load();
+  expect(restarted.githubOrganizationAccounts).toEqual([{ owner: 'ACME', login: 'bob' }]);
+});
+
 it('keeps an existing default over the former suggestion', async () => {
   const store = new SettingsStore(await settingsFile({ githubDefaultLogin: 'alice', githubSuggestedLogin: 'bob' })); await store.load();
   expect(store.githubDefaultLogin).toBe('alice');
 });
 
-it('persists repository accounts and reports the account each repository uses', async () => {
+it('persists repository accounts and lists each repository once', async () => {
   const file = await settingsFile({ githubDefaultLogin: 'alice' });
   const store = new SettingsStore(file); await store.load();
   const root = path.dirname(file);
@@ -626,12 +638,8 @@ it('persists repository accounts and reports the account each repository uses', 
   await store.setGitHubAccount(repository('git').commonDir, { mode: 'git' });
   const restarted = new SettingsStore(file); await restarted.load();
   expect(restarted.githubAccount(repository('pinned').commonDir)).toEqual({ mode: 'account', host: 'github.com', login: 'carol' });
-  expect(restarted.githubRepositoryAccounts).toEqual([
-    { repositoryId: 'follows', name: 'follows', login: 'alice', source: 'default' },
-    { repositoryId: 'pinned', name: 'pinned', login: 'carol', source: 'repository' },
-    { repositoryId: 'detected', name: 'detected', login: 'dave', source: 'detected' },
-    { repositoryId: 'git', name: 'git', login: null, source: 'git' },
-  ]);
+  // Worktrees count as one repository.
+  expect(restarted.githubRepositories.map(({ id }) => id)).toEqual(['follows', 'pinned', 'detected', 'git']);
   await restarted.setGitHubAccount(repository('pinned').commonDir, { mode: 'default' });
   expect(restarted.githubAccount(repository('pinned').commonDir)).toEqual({ mode: 'default' });
 });
