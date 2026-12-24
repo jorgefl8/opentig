@@ -36,6 +36,7 @@ import { normalizeExternalUrl } from './shared/external-url';
 import type { OpenTigPairingLink, OpenTigWebAccessStatus } from './shared/desktop-api';
 import { applicationName, preferredServerPort, sessionCookieName } from './shared/application-profile';
 import { configureDesktopProfile } from './main/profile/DesktopProfile';
+import { clearStaleGpuCaches } from './main/profile/stale-gpu-caches';
 import { createDesktopUpdater } from './main/updates/createDesktopUpdater';
 import type { DesktopUpdater } from './main/updates/DesktopUpdater';
 import { ProblemsLogStore, problemsLogPathFromSettings } from './main/persistence/ProblemsLogStore';
@@ -52,6 +53,7 @@ const displayName = applicationName(applicationProfile);
 const desktopCookieName = sessionCookieName(applicationProfile);
 const hasLock = app.requestSingleInstanceLock();
 if (!hasLock) app.exit(0);
+else clearStaleGpuCaches(app.getPath('userData'), process.versions.electron);
 
 let mainWindow: BrowserWindow | null = null;
 let desktopUpdater: DesktopUpdater | null = null;
