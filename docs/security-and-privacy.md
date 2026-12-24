@@ -27,7 +27,7 @@ Desktop and browser clients use the same typed, validated WebSocket command boun
 
 Requests have correlation IDs, cancellation, and timeouts. Git commands use argument arrays with `shell: false`, bounded output, timeouts, path validation, and per-repository write serialisation.
 
-The narrow preload bridge provides only desktop capabilities: folder selection/relocation, clipboard file and image import, Explorer reveal, title-bar theming, zoom, preference changes, Web access settings, and desktop updates. Text clipboard access uses the renderer's browser API.
+The narrow preload bridge provides only desktop capabilities: folder selection/relocation, clipboard file and image import, Explorer reveal, opening a repository's folder (never a file), title-bar theming, zoom, preference changes, Web access settings, and desktop updates. Text clipboard access uses the renderer's browser API.
 
 External links are allowlisted to `http(s)://` and `mailto:` before Electron's window-navigation interception opens them in the system browser.
 

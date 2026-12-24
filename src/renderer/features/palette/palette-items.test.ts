@@ -62,6 +62,11 @@ describe('commands that depend on where OpenTig runs', () => {
     expect(command(state(), 'section:history')?.keys).toEqual(['G', 'H']);
   });
 
+  it('opens the folder only where the repository is on this computer, as in the desktop app', () => {
+    expect(command(state({ desktop: true }), 'open-folder')).toMatchObject({ verb: 'out', disabled: null });
+    expect(command(state(), 'open-folder')).toBeUndefined();
+  });
+
   it('leaves out GitHub commands away from GitHub, and Shortcuts on a phone', () => {
     const away = commandItems(state({ github: null }), actions).map((item) => item.key);
     expect(away).not.toContain('create-pull-request');

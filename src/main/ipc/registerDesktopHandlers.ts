@@ -1,4 +1,4 @@
-import { lstat } from 'node:fs/promises';
+import { lstat, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { ipcMain } from 'electron';
 import type { IpcResult } from '../../shared/contracts';
@@ -77,6 +77,13 @@ export function registerDesktopHandlers(
     if (!path.isAbsolute(target)) throw new Error('Reveal requires an absolute path.');
     await lstat(target);
     host.revealItem(target);
+  });
+  handle(OPEN_TIG_DESKTOP_IPC.repositoryOpenFolder, 'open-folder', async (value) => {
+    const target = stringArg(value, 'open-folder', 32_768);
+    if (!path.isAbsolute(target)) throw new Error('Opening a folder requires an absolute path.');
+    // The system opens a file with its own program, and runs it when it is one.
+    if (!(await stat(target)).isDirectory()) throw new Error('This path is not a folder.');
+    await host.openFolder(target);
   });
 
   handle(OPEN_TIG_DESKTOP_IPC.webAccessStatus, 'web-access-status', () => requireWebAccess(webAccess).getStatus());

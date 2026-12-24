@@ -24,4 +24,5 @@ export interface OpenTigHost {
   selectDirectory(title: string): Promise<string | null>;
   confirm(options: OpenTigHostConfirmation): Promise<boolean>;
   revealItem(path: string): void;
+  openFolder(path: string): Promise<void>;
 }

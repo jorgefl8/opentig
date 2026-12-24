@@ -1176,6 +1176,8 @@ export interface OpenTigApi {
     deleteEntry(id: string, path: string): Promise<DeleteEntryResult>;
     deleteEntries(id: string, paths: string[]): Promise<DeleteEntriesResult>;
     revealEntry(id: string, path: string): Promise<void>;
+    /** Opens the folder of the repository or worktree in the system's file manager. Desktop only. */
+    openFolder(id: string): Promise<void>;
     renameEntry(id: string, path: string, newName: string): Promise<RenameEntryResult>;
     createEntry(id: string, targetDirectory: string, name: string, kind: 'file' | 'directory'): Promise<CreateEntryResult>;
     /** Full-text search over the working tree, ignoring files Git ignores. */

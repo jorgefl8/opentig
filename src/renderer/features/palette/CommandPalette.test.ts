@@ -15,7 +15,7 @@ const onClose = vi.fn();
 const actions = {
   showSection: vi.fn(), openFile: vi.fn(), openCommit: vi.fn(), openPullRequest: vi.fn(), openRun: vi.fn(), openPlace: vi.fn(),
   switchBranch: vi.fn(), openWorktree: vi.fn(), openRepository: vi.fn(), pull: vi.fn(), push: vi.fn(), refresh: vi.fn(),
-  discardUnstaged: vi.fn(), createPullRequest: vi.fn(), addRepository: vi.fn(), openSettings: vi.fn(), openOnGitHub: vi.fn(),
+  discardUnstaged: vi.fn(), createPullRequest: vi.fn(), addRepository: vi.fn(), openSettings: vi.fn(), openFolder: vi.fn(), openOnGitHub: vi.fn(),
   searchInFiles: vi.fn(), loadCommits: vi.fn(), recentPlaces: vi.fn(() => []),
 } satisfies PaletteActions;
 const status: RepositoryStatus = {

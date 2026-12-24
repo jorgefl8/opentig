@@ -15,7 +15,7 @@ describe('preload desktop API', () => {
     const api = createDesktopApi(ipc.value, setZoom);
 
     expect(Object.keys(api).sort()).toEqual(['app', 'clipboard', 'repository', 'updates', 'webAccess']);
-    expect(Object.keys(api.repository).sort()).toEqual(['revealEntry', 'select', 'selectRelocation']);
+    expect(Object.keys(api.repository).sort()).toEqual(['openFolder', 'revealEntry', 'select', 'selectRelocation']);
     expect(Object.keys(api.webAccess).sort()).toEqual(['createPairingLink', 'getStatus', 'setEnabled', 'setLanEnabled', 'setPublicOrigin']);
     expect('commits' in api).toBe(false);
     expect('github' in api).toBe(false);
@@ -23,6 +23,7 @@ describe('preload desktop API', () => {
     api.app.setZoomFactor(2);
     await api.app.setTitleBarTheme(true);
     await api.repository.revealEntry('C:\\repo\\file.txt');
+    await api.repository.openFolder('C:\\repo');
     await api.webAccess.setEnabled(true);
     await api.webAccess.setLanEnabled(false);
     await api.webAccess.setPublicOrigin('https://git.example.com');
@@ -30,6 +31,7 @@ describe('preload desktop API', () => {
     expect(setZoom).toHaveBeenCalledWith(1.3);
     expect(ipc.invoke).toHaveBeenCalledWith(OPEN_TIG_DESKTOP_IPC.titleBarTheme, true);
     expect(ipc.invoke).toHaveBeenCalledWith(OPEN_TIG_DESKTOP_IPC.repositoryRevealEntry, 'C:\\repo\\file.txt');
+    expect(ipc.invoke).toHaveBeenCalledWith(OPEN_TIG_DESKTOP_IPC.repositoryOpenFolder, 'C:\\repo');
     expect(ipc.invoke).toHaveBeenCalledWith(OPEN_TIG_DESKTOP_IPC.webAccessSetEnabled, true);
     expect(ipc.invoke).toHaveBeenCalledWith(OPEN_TIG_DESKTOP_IPC.webAccessSetLanEnabled, false);
     expect(ipc.invoke).toHaveBeenCalledWith(OPEN_TIG_DESKTOP_IPC.webAccessSetPublicOrigin, 'https://git.example.com');

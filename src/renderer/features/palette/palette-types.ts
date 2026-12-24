@@ -17,7 +17,7 @@ export interface PaletteState {
   repositoryName: string;
   view: SidebarView;
   mobile: boolean;
-  /** Where OpenTig runs: the desktop app can always take Ctrl+1…5, a browser tab often cannot. */
+  /** Where OpenTig runs: the desktop app can always take Ctrl+1…5, which a browser tab often cannot, and open folders. */
   desktop: boolean;
   files: FileTreeEntry[] | null;
   includeIgnored: boolean;
@@ -72,6 +72,8 @@ export interface PaletteActions {
   createPullRequest(): void;
   addRepository(): void;
   openSettings(section: 'general' | 'shortcuts'): void;
+  /** Opens the repository's folder in File Explorer. Desktop only. */
+  openFolder(): void;
   openOnGitHub(): void;
   searchInFiles(text: string): void;
   /** Asks for History's first page when the commits tab opens and it has not been read. */

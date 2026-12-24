@@ -17,7 +17,7 @@ type Equal<Left, Right> =
 type RendererDesktopSurface = {
   app: Pick<OpenTigDesktopApi['app'], 'setZoomFactor' | 'setTitleBarTheme'>;
   clipboard: OpenTigDesktopApi['clipboard'];
-  repository: Pick<OpenTigApi['repository'], 'select' | 'selectRelocation' | 'revealEntry'>;
+  repository: Pick<OpenTigApi['repository'], 'select' | 'selectRelocation' | 'revealEntry' | 'openFolder'>;
 };
 type SplitApi = OpenTigServerApi & RendererDesktopSurface;
 

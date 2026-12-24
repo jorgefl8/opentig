@@ -1,3 +1,6 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { IpcResult } from '../../shared/contracts';
 import { OPEN_TIG_DESKTOP_IPC } from '../../shared/desktop-api';
@@ -29,6 +32,7 @@ function fixture() {
     selectDirectory: vi.fn(async () => 'C:\\repo'),
     confirm: vi.fn(async () => true),
     revealItem: vi.fn(),
+    openFolder: vi.fn(async () => {}),
   };
   const webAccess = {
     getStatus: vi.fn(async () => ({
@@ -120,6 +124,25 @@ describe('desktop IPC boundary', () => {
 
     await expect(invoke(OPEN_TIG_DESKTOP_IPC.repositoryRevealEntry, 'relative.txt')).resolves.toEqual(expect.objectContaining({ ok: false }));
     expect(value.host.revealItem).not.toHaveBeenCalled();
+  });
+
+  it('opens a folder, and never a file, which the system could run', async () => {
+    const folder = await mkdtemp(path.join(os.tmpdir(), 'opentig-open-folder-'));
+    try {
+      const program = path.join(folder, 'tool.exe');
+      await writeFile(program, '');
+      const value = fixture();
+      registerDesktopHandlers(value.host);
+
+      for (const refused of [program, 'relative', path.join(folder, 'missing')]) {
+        expect(await invoke(OPEN_TIG_DESKTOP_IPC.repositoryOpenFolder, refused), refused).toMatchObject({ ok: false });
+      }
+      expect(value.host.openFolder).not.toHaveBeenCalled();
+      expect(await invoke(OPEN_TIG_DESKTOP_IPC.repositoryOpenFolder, folder)).toMatchObject({ ok: true });
+      expect(value.host.openFolder).toHaveBeenCalledWith(folder);
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+    }
   });
 
   it('rejects all web access controls from untrusted frames', async () => {

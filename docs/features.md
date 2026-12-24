@@ -293,7 +293,7 @@ A changed file ends with the same status letter as in **Changes**, and its name 
 
 **Manage files and folders**
 
-Select one or more entries to copy, cut, paste, rename, create, or delete from the context menu, which also opens from the **…** button that appears when you hover over a row or move keyboard focus to it. Dragging moves selected entries to a folder or repository root, with a lifted preview, count badge, and destination feedback. Copy paths or contents, and reveal entries in Windows File Explorer on desktop. Git-ignored files are shown by default; turn off **Show ignored files** in Settings to hide them from Files and the command palette.
+Select one or more entries to copy, cut, paste, rename, create, or delete from the context menu, which also opens from the **…** button that appears when you hover over a row or move keyboard focus to it. Dragging moves selected entries to a folder or repository root, with a lifted preview, count badge, and destination feedback. Copy paths or contents, and reveal entries in Windows File Explorer on desktop; to open the repository's own folder there, use the folder button in the [top bar](interface.md#dropdowns-and-tooltips) or **Open in File Explorer** in the command palette. Git-ignored files are shown by default; turn off **Show ignored files** in Settings to hide them from Files and the command palette.
 
 Desktop Paste imports file paths copied in a native file manager or saves a clipboard image as PNG, only when you press `Ctrl+V` or choose **Paste**. Runtimes without native file-clipboard support hide that action.
 

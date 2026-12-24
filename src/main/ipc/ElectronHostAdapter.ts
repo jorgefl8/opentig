@@ -48,5 +48,10 @@ export function createElectronHostAdapter(
       return result.response === 0;
     },
     revealItem: (target) => shell.showItemInFolder(target),
+    openFolder: async (target) => {
+      // It answers with what went wrong, or an empty string.
+      const problem = await shell.openPath(target);
+      if (problem) throw new Error(problem);
+    },
   };
 }

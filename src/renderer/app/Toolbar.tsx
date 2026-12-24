@@ -2,7 +2,7 @@ import { appDisplayName } from '@/lib/app-identity';
 import { Suspense, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { lazyWithRetry } from '@/lib/lazy-with-retry';
 import {
-  IconArrowDown, IconArrowUp, IconBrandGithub, IconChevronDown, IconChevronLeft, IconChevronRight, IconHierarchy2, IconPlus, IconSettings,
+  IconArrowDown, IconArrowUp, IconBrandGithub, IconChevronDown, IconChevronLeft, IconChevronRight, IconFolderOpen, IconHierarchy2, IconPlus, IconSettings,
 } from '@tabler/icons-react';
 import type { BootstrapData, GitHubRepositoryInfo, Preferences, PullRequestSummary, RecentRepository, RepositoryInfo, RepositoryOrganization, RepositoryProject } from '../../shared/contracts';
 import type { BranchInfo, RepositoryStatus, WorktreeAgents, WorktreeInfo } from '../../shared/git-types';
@@ -79,6 +79,9 @@ export interface ToolbarProps {
   /** The last background fetch was refused by GitHub. */
   remoteProblem: { access: RemoteAccessProblem; message: string } | null;
   onRemoteAccessAction(action: RemoteAccessAction): void;
+  /** OpenTig runs where the repository is, so its folder can be opened here. */
+  canOpenFolder: boolean;
+  onOpenFolder(): void;
   onRefresh(): void; onPreference(partial: Partial<Preferences>): void;
   /** Back and Forward through the places visited; the phone's own arrow walks the same trail. */
   canGoBack: boolean;
@@ -560,6 +563,12 @@ export const Toolbar = memo(function Toolbar(props: ToolbarProps) {
         <TrailButton direction="forward" enabled={props.canGoForward} keys={navigation.forward} keysAria={navigation.forwardAria} onStep={props.onForward} listSteps={props.listTrailSteps} onGo={props.onGo}><IconChevronRight /></TrailButton>
       </div>
       <span className="toolbar-history-divider" aria-hidden="true" />
+      {props.canOpenFolder && (
+        <Tooltip>
+          <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Open in File Explorer" onClick={props.onOpenFolder} />}><IconFolderOpen /></TooltipTrigger>
+          <TooltipContent>Open in File Explorer</TooltipContent>
+        </Tooltip>
+      )}
       <Tooltip><TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Refresh" onClick={props.onRefresh} disabled={Boolean(props.busy) || currentRepositorySyncBusy} />}><RefreshIcon turning={props.busy === 'refresh' || props.githubRefreshing === true} /></TooltipTrigger><TooltipContent>Refresh (Ctrl+R)</TooltipContent></Tooltip>
       <DesktopUpdateIndicator />
       {props.remoteProblem && <RemoteAccessIndicator problem={props.remoteProblem.access} message={props.remoteProblem.message} onAction={props.onRemoteAccessAction} />}

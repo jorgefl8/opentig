@@ -9,6 +9,7 @@ export const OPEN_TIG_DESKTOP_IPC = {
   repositorySelect: 'desktop:repository-select',
   repositorySelectRelocation: 'desktop:repository-select-relocation',
   repositoryRevealEntry: 'desktop:repository-reveal-entry',
+  repositoryOpenFolder: 'desktop:repository-open-folder',
   webAccessStatus: 'desktop:web-access-status',
   webAccessSetEnabled: 'desktop:web-access-set-enabled',
   webAccessSetLanEnabled: 'desktop:web-access-set-lan-enabled',
@@ -61,6 +62,8 @@ export interface OpenTigDesktopApi {
   repository: Pick<OpenTigApi['repository'], 'select' | 'selectRelocation'> & {
     /** Absolute path already resolved and authorized by the server. */
     revealEntry(target: string): Promise<void>;
+    /** The same kind of path, for a folder; anything else is refused. */
+    openFolder(target: string): Promise<void>;
   };
   webAccess: OpenTigWebAccessApi;
   updates: DesktopUpdatesApi;

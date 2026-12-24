@@ -2623,6 +2623,15 @@ export default function App({ initialView, initialSelection, pullRequestCreation
     }
   };
 
+  const openRepositoryFolder = async () => {
+    if (!repository) return;
+    try {
+      await opentig.repository.openFolder(repository.id);
+    } catch (reason) {
+      sileo.error({ title: 'Could not open the folder', description: messageOf(reason) });
+    }
+  };
+
   const renameFileEntry = async (entry: FileTreeEntry, newName: string) => {
     if (!repository || busy || status?.readOnly) return;
     const dirty = unsavedTabsUnder([entry.path]);
@@ -3571,6 +3580,7 @@ export default function App({ initialView, initialSelection, pullRequestCreation
     onRemoteAccessAction: (action: Parameters<typeof handleRemoteAccessAction>[0]) => void handleRemoteAccessAction(action),
     onBranch: switchBranch,
     onWorktree: switchWorktree,
+    onOpenFolder: () => void openRepositoryFolder(),
     onRefresh: () => void refresh({ manual: true }),
     onBack: () => trail.back(),
     onForward: () => trail.forward(),
@@ -3625,6 +3635,7 @@ export default function App({ initialView, initialSelection, pullRequestCreation
     createPullRequest: () => setCreatePrOpen(true),
     addRepository: () => void openRepository(),
     openSettings,
+    openFolder: () => void openRepositoryFolder(),
     openOnGitHub: () => { if (githubNameWithOwner) openOnGitHub(`https://github.com/${githubNameWithOwner}`); },
     searchInFiles: (text) => { const open = repositoryRef.current; if (open) setSearchSeed({ repositoryId: open.id, text }); showSidebarView('search'); },
     loadCommits: () => setPaletteWantsCommits(true),
@@ -4041,6 +4052,7 @@ export default function App({ initialView, initialSelection, pullRequestCreation
           mobileViewer={mobile && mobilePane === 'viewer' ? mobileViewerBar : undefined}
           canGoBack={trailState.canGoBack}
           canGoForward={trailState.canGoForward}
+          canOpenFolder={revealAvailable}
           listTrailSteps={listTrailSteps}
           onGo={goInTrail}
           repository={repository}

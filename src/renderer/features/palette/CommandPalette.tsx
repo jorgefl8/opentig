@@ -3,7 +3,7 @@ import { Autocomplete } from '@base-ui/react/autocomplete';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import {
   IconArrowDown, IconArrowRight, IconArrowUp, IconBolt, IconBrandGithub, IconCircleCheck, IconCircleX, IconClock, IconExternalLink,
-  IconFiles, IconFolder, IconGitBranch, IconGitCommit, IconGitCompare, IconGitMerge, IconGitPullRequest, IconHierarchy2, IconHistory,
+  IconFiles, IconFolder, IconFolderOpen, IconGitBranch, IconGitCommit, IconGitCompare, IconGitMerge, IconGitPullRequest, IconHierarchy2, IconHistory,
   IconKeyboard, IconRefresh, IconRestore, IconSearch, IconSettings, IconTag,
 } from '@tabler/icons-react';
 import { Dialog, DialogDescription, DialogPopup, DialogTitle } from '@/components/ui/dialog';
@@ -281,7 +281,7 @@ function PaletteHelp() {
 const ICONS: Record<Exclude<PaletteIcon, 'file'>, typeof IconSearch> = {
   changes: IconGitCompare, files: IconFiles, history: IconHistory, github: IconBrandGithub, search: IconSearch,
   pull: IconArrowDown, push: IconArrowUp, refresh: IconRefresh, discard: IconRestore, 'pull-request': IconGitPullRequest,
-  merged: IconGitMerge, folder: IconFolder, settings: IconSettings, keyboard: IconKeyboard, external: IconExternalLink,
+  merged: IconGitMerge, folder: IconFolder, 'folder-open': IconFolderOpen, settings: IconSettings, keyboard: IconKeyboard, external: IconExternalLink,
   branch: IconGitBranch, commit: IconGitCommit, 'run-success': IconCircleCheck, 'run-failure': IconCircleX,
   'run-pending': IconClock, release: IconTag, worktree: IconHierarchy2,
 };

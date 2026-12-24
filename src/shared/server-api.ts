@@ -12,7 +12,7 @@ export interface OpenTigServerApi {
     | 'setFilesTreeExpandedPaths'
     | 'setOpenFilesState'>;
   projects: OpenTigApi['projects'];
-  repository: Omit<OpenTigApi['repository'], 'select' | 'selectRelocation' | 'revealEntry'>;
+  repository: Omit<OpenTigApi['repository'], 'select' | 'selectRelocation' | 'revealEntry' | 'openFolder'>;
   diff: OpenTigApi['diff'];
   index: OpenTigApi['index'];
   commits: OpenTigApi['commits'];

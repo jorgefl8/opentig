@@ -35,6 +35,7 @@ export function createDesktopApi(
         previousPath,
       ),
       revealEntry: (target) => invoke(OPEN_TIG_DESKTOP_IPC.repositoryRevealEntry, target),
+      openFolder: (target) => invoke(OPEN_TIG_DESKTOP_IPC.repositoryOpenFolder, target),
     },
     webAccess: {
       getStatus: () => invoke(OPEN_TIG_DESKTOP_IPC.webAccessStatus),

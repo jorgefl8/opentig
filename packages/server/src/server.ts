@@ -174,4 +174,5 @@ const headlessHost: OpenTigHost = {
   selectDirectory: async () => null,
   confirm: async () => false,
   revealItem: () => undefined,
+  openFolder: async () => undefined,
 };

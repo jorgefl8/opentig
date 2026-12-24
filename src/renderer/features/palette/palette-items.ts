@@ -9,13 +9,13 @@ import type { PaletteActions, PaletteState } from './palette-types';
 /**
  * What choosing a row does. `open` goes somewhere in OpenTig, which Back returns
  * from; `run` changes the repository, and Back does not undo it; `ask` runs
- * something that asks first; `out` leaves OpenTig for the browser.
+ * something that asks first; `out` leaves OpenTig for the browser or File Explorer.
  */
 export type PaletteVerb = 'open' | 'run' | 'ask' | 'out' | 'current';
 
 export type PaletteIcon =
   | 'file' | 'changes' | 'files' | 'history' | 'github' | 'search' | 'pull' | 'push' | 'refresh' | 'discard'
-  | 'pull-request' | 'merged' | 'folder' | 'settings' | 'keyboard' | 'external' | 'branch' | 'commit'
+  | 'pull-request' | 'merged' | 'folder' | 'folder-open' | 'settings' | 'keyboard' | 'external' | 'branch' | 'commit'
   | 'run-success' | 'run-failure' | 'run-pending' | 'release' | 'worktree';
 
 export interface PaletteItem {
@@ -144,6 +144,7 @@ export function commandItems(state: PaletteState, actions: PaletteActions): Pale
   );
   // Phones have no Shortcuts settings.
   if (!state.mobile) items.push({ key: 'shortcuts', icon: 'keyboard', title: 'Keyboard shortcuts', detail: 'Settings → Shortcuts', verb: 'open', verbLabel: 'Open', keys: ['?'], disabled: null, run: done(() => actions.openSettings('shortcuts')) });
+  if (state.desktop) items.push({ key: 'open-folder', icon: 'folder-open', title: 'Open in File Explorer', detail: `The ${state.repositoryName} folder`, verb: 'out', verbLabel: 'Open in Explorer', disabled: null, run: done(actions.openFolder) });
   if (state.github) items.push({ key: 'github', icon: 'external', title: 'Open repository on GitHub', detail: state.github.nameWithOwner, verb: 'out', verbLabel: 'Open in GitHub', disabled: null, run: done(actions.openOnGitHub) });
   return items;
 }

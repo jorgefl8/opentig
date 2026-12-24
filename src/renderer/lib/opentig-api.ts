@@ -64,5 +64,10 @@ export const opentig: OpenTigApi = {
       const target = await server.repository.getAbsolutePath(repositoryId, filePath);
       await desktop.repository.revealEntry(target);
     },
+    openFolder: async (repositoryId) => {
+      if (!desktop) throw new Error('Opening the folder is available only in the desktop app.');
+      const target = await server.repository.getAbsolutePath(repositoryId, '.');
+      await desktop.repository.openFolder(target);
+    },
   },
 };

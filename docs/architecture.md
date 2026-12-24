@@ -177,7 +177,7 @@ The preload bridge exposes desktop capabilities that a normal browser cannot rep
 
 - Selecting or relocating a directory through a native picker.
 - Reading explicit file paths or an image from the desktop clipboard.
-- Revealing a path in Explorer.
+- Revealing a path in Explorer, and opening a repository's folder there. The main process refuses to open anything that isn't a folder, since the system would run a program.
 - Title-bar theming and zoom.
 
 It also exposes desktop update controls and a desktop adapter for Web access controls. **Access and listener configuration belong to the shared server**: the desktop adapter delegates there, while paired browsers use authenticated HTTP routes.
