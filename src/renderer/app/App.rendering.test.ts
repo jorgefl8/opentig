@@ -290,9 +290,9 @@ it('redraws each section for what it shows, and none of them for what another se
   Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, value: () => {} });
   await openEverySection();
 
-  // A new changed file: Changes and the commit box list it, and Search reads its results again.
+  // A new changed file: Changes and the commit box list it, Files marks its row, and Search reads its results again.
   calls.status.mockResolvedValue({ ...initialStatus, changes: [changedFile], unstagedCount: 1 });
-  expect(await redrawnBy(worktreeChanged)).toEqual(['changes', 'commit', 'search']);
+  expect(await redrawnBy(worktreeChanged)).toEqual(['changes', 'commit', 'files', 'search']);
   expect(container.textContent).toContain('1 changes, selected: none');
 
   // A row chosen in Changes is marked there, and nowhere else changes.
@@ -335,7 +335,7 @@ it('keeps what is on screen when a read finds the status, branches and worktrees
   expect(calls.toolbar).not.toHaveBeenCalled();
 
   calls.status.mockImplementation(withChanges([changedFile, { ...changedFile, path: 'other.txt' }]));
-  expect(await redrawnBy(worktreeChanged)).toEqual(['changes', 'commit', 'search']);
+  expect(await redrawnBy(worktreeChanged)).toEqual(['changes', 'commit', 'files', 'search']);
   expect(container.textContent).toContain('2 changes');
   expect(calls.toolbar).toHaveBeenCalled();
 });

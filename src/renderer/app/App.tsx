@@ -4143,6 +4143,7 @@ export default function App({ initialView, initialSelection, pullRequestCreation
                     active={view === 'files'}
                     initialExpandedPaths={filesTreeStates.get(repository.id) ?? NO_PATHS}
                     files={files}
+                    changes={status?.changes ?? NO_CHANGES}
                     filesSnapshotRevision={filesSnapshotRevision}
                     showDotEnvFiles={bootstrap.preferences.showDotEnvFiles}
                     activePath={shownFilePath}

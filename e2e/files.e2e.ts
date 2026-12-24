@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { cloneOfGitHub, colorPreview, colorSwatches, hoverCenter, openRepository } from './support/app';
@@ -34,6 +34,38 @@ test('the Files tree browses into folders and previews a file', async ({ pairedP
   const tabs = page.getByRole('tablist', { name: 'Open files' });
   await expect(tabs.getByRole('tab', { name: 'src/lib/util.ts, preview' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('textbox', { name: 'src/lib/util.ts' })).toContainText('export const answer = 42;');
+});
+
+test('the Files tree shows what Git reports as changed, and follows it as files change outside OpenTig', async ({ pairedPage: page, repository }) => {
+  await repository.commit('src/lib/util.ts', 'export const answer = 42;\n', 'Add a utility');
+  await repository.commit('src/lib/old.ts', 'export const old = true;\n', 'Add an old file');
+  await openFiles(page, repository);
+  const tree = fileTree(page);
+  const item = (name: string) => tree.getByRole('treeitem', { name });
+  await item('src').click();
+  await item('lib').click();
+  const mark = (name: string) => item(name).getByRole('img', { name: /./ });
+  for (const name of ['src', 'lib', 'util.ts']) await expect(mark(name)).toHaveCount(0);
+
+  // A new file only concerns the folder it is in and those above it.
+  await writeFile(path.join(repository.path, 'src/lib/fresh.ts'), 'export {};\n');
+  await expect(item('fresh.ts').getByRole('img', { name: 'Untracked' })).toHaveText('U');
+  await expect(item('lib').getByRole('img', { name: 'Contains new files' })).toBeVisible();
+  await expect(item('src').getByRole('img', { name: 'Contains new files' })).toBeVisible();
+  await expect(mark('README.md')).toHaveCount(0);
+
+  await repository.git('add', 'src/lib/fresh.ts');
+  await expect(item('fresh.ts').getByRole('img', { name: 'Added' })).toHaveText('A');
+  await writeFile(path.join(repository.path, 'src/lib/util.ts'), 'export const answer = 43;\n');
+  await expect(item('util.ts').getByRole('img', { name: 'Modified' })).toHaveText('M');
+  await expect(item('src').getByRole('img', { name: 'Contains changes' })).toBeVisible();
+
+  // A deleted file has no row, but its folder still says something changed.
+  await repository.git('commit', '-qam', 'Keep the rest');
+  await expect(mark('src')).toHaveCount(0);
+  await rm(path.join(repository.path, 'src/lib/old.ts'));
+  await expect(item('old.ts')).toHaveCount(0);
+  await expect(item('lib').getByRole('img', { name: 'Contains changes' })).toBeVisible();
 });
 
 test('previewing another file replaces the preview tab', async ({ pairedPage: page, repository }) => {

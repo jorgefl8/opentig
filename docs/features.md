@@ -287,9 +287,13 @@ Hovering a link shows a styled tooltip with its destination, truncated when long
 
 </details>
 
+**See what changed in the tree**
+
+A changed file's name is colored and ends with the same status letter as in **Changes**: green for new files (**A** added, **U** untracked, **R** renamed), amber for **M** modified, and red with **!** for a conflict. The folders above it take the color of the most pressing change inside, conflict first, then modified, then new, and end with a dot, so a change shows even while its folder is closed. A deleted file has no row, but its folder still counts it as a change. Hovering a row, or moving keyboard focus to it, replaces the letter or dot with its **…** button; on touch screens both show.
+
 **Manage files and folders**
 
-Select one or more entries to copy, cut, paste, rename, create, or delete from the context menu, which also opens from the **…** button that appears when you hover over or focus a row. Dragging moves selected entries to a folder or repository root, with a lifted preview, count badge, and destination feedback. Copy paths or contents, and reveal entries in Windows File Explorer on desktop. Git-ignored files are shown by default; turn off **Show ignored files** in Settings to hide them from Files and the command palette.
+Select one or more entries to copy, cut, paste, rename, create, or delete from the context menu, which also opens from the **…** button that appears when you hover over a row or move keyboard focus to it. Dragging moves selected entries to a folder or repository root, with a lifted preview, count badge, and destination feedback. Copy paths or contents, and reveal entries in Windows File Explorer on desktop. Git-ignored files are shown by default; turn off **Show ignored files** in Settings to hide them from Files and the command palette.
 
 Desktop Paste imports file paths copied in a native file manager or saves a clipboard image as PNG, only when you press `Ctrl+V` or choose **Paste**. Runtimes without native file-clipboard support hide that action.
 

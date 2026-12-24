@@ -210,11 +210,11 @@ Press and hold a row for:
 
 ### Files
 
-**Files opens one folder at a time.** A row is an icon and a name, and folders have a chevron. Inside a folder, a line with a back arrow and the folder's path takes you up a level. The filter narrows the current folder. Background refreshes preserve the current folder and scroll position.
+**Files opens one folder at a time.** A row is an icon and a name, and folders have a chevron. Changed files and the folders they are in have the same colors, letters, and dots as [on a desktop](features.md#files-and-editing). Inside a folder, a line with a back arrow and the folder's path takes you up a level. The filter narrows the current folder. Background refreshes preserve the current folder and scroll position.
 
 The **⋯** beside the filter offers **Open files** with their count, **Find a file by name**, **Select**, **New file**, **New folder**, **Paste here** where the clipboard allows it, and **Undo** and **Redo** of file operations.
 
-Press and hold a file or folder for its sheet, with its path and size at the top: **Keep file open** or **Open folder**, **Move to…**, **Rename**, **Copy path**, **Copy contents**, **Delete**, and **Copy**, **Cut**, **Paste here**, and **Reveal in file manager** where they're available.
+Press and hold a file or folder for its sheet, with its path, size, and Git status at the top: **Keep file open** or **Open folder**, **Move to…**, **Rename**, **Copy path**, **Copy contents**, **Delete**, and **Copy**, **Cut**, **Paste here**, and **Reveal in file manager** where they're available.
 
 **Select** puts a checkbox on every row and docks a bar above the bottom bar with **Move to…**, **Copy** or **Copy paths**, **Cut**, and **Delete**. **Cancel** beside the filter ends it.
 

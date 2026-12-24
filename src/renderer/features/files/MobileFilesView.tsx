@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { IconArrowBackUp, IconArrowForwardUp, IconArrowLeft, IconCheck, IconChecklist, IconChevronRight, IconClipboard, IconCopy, IconCut, IconDots, IconFilePlus, IconFiles, IconFolderPlus, IconFolderSymlink, IconSearch, IconTrash } from '@tabler/icons-react';
-import type { FileTreeEntry } from '@shared/git-types';
+import type { ChangeKind, FileTreeEntry } from '@shared/git-types';
 import { Button } from '@/components/ui/button';
 import { ShimmeringText } from '@/components/ui/shimmering-text';
 import { MobileRowSheetButton } from '@/components/MobileChrome';
@@ -9,7 +9,10 @@ import { MobileSheet } from '@/components/MobileSheet';
 import { FolderIcon } from '@/components/FolderIcon';
 import { useLongPress } from '@/lib/use-long-press';
 import { getVsCodeFileIconUrl } from '@/lib/vscode-icons';
+import { changeStatusLabel } from '@/features/changes/change-status';
+import { fileStatuses, fileTone, type FileTone } from './file-status';
 import { FileEntryActions } from './FileEntryActions';
+import { FileStatusMark } from './FileStatusMark';
 import { MoveFilesDialog } from './MoveFilesDialog';
 import { NameDialog, type NameDialogState } from './NameDialog';
 import { OpenFilesSheet } from './OpenFilesSheet';
@@ -22,27 +25,29 @@ import { Spinner } from '@/components/ui/spinner';
 const ROW_HEIGHT = 48;
 
 /** What a row's sheet says under its name, now the row itself only shows the name. */
-function entryDetails(entry: FileTreeEntry): string | undefined {
+function entryDetails(entry: FileTreeEntry, kind: ChangeKind | undefined): string | undefined {
   const facts = [
     ...(entry.path !== entry.name ? [entry.path] : []),
     ...(entry.type === 'file' ? [`${Math.max(1, Math.ceil(entry.size / 1024))} KB`] : []),
     ...(entry.ignored ? ['Ignored'] : []),
+    ...(kind ? [changeStatusLabel(kind)] : []),
   ];
   return facts.join(' · ') || undefined;
 }
 
-function MobileFileRow({ entry, top, height, selecting, selected, current, onOpen, onToggle, onMenu }: {
-  entry: FileTreeEntry; top: number; height: number; selecting: boolean; selected: boolean; current: boolean;
+function MobileFileRow({ entry, kind, inside, top, height, selecting, selected, current, onOpen, onToggle, onMenu }: {
+  entry: FileTreeEntry; kind: ChangeKind | undefined; inside: FileTone | undefined; top: number; height: number; selecting: boolean; selected: boolean; current: boolean;
   onOpen(): void; onToggle(): void; onMenu(): void;
 }) {
   const longPress = useLongPress(onMenu, { disabled: selecting });
   return (
-    <div role="listitem" className={`mobile-file-row ${selected ? 'selected' : ''} ${entry.ignored ? 'ignored' : ''}`} style={{ height, transform: `translateY(${top}px)` }}>
+    <div role="listitem" className={`mobile-file-row ${selected ? 'selected' : ''} ${entry.ignored ? 'ignored' : ''}`} data-tone={kind ? fileTone(kind) : inside} style={{ height, transform: `translateY(${top}px)` }}>
       <button className="mobile-file-open" aria-pressed={selecting ? selected : undefined} aria-current={current ? 'true' : undefined} {...longPress} onClick={selecting ? onToggle : onOpen}>
         {selecting ? <span className={`mobile-file-check ${selected ? 'checked' : ''}`}>{selected && <IconCheck aria-hidden="true" />}</span>
           : entry.type === 'directory' ? <FolderIcon path={entry.path} /> : <img src={getVsCodeFileIconUrl(entry.path)} alt="" aria-hidden="true" draggable={false} />}
         <span className="mobile-file-name">{entry.name}</span>
         {entry.ignored && <small>Ignored</small>}
+        <FileStatusMark kind={kind} inside={inside} />
         {!selecting && entry.type === 'directory' && <IconChevronRight aria-hidden="true" />}
       </button>
       {!selecting && <MobileRowSheetButton name={entry.name} onPress={onMenu} />}
@@ -64,6 +69,7 @@ export function MobileFilesView(props: FilesViewProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const scrollPositions = useRef(new Map<string, number>());
   const lastActivePath = useRef(props.activePath);
+  const statuses = useMemo(() => fileStatuses(props.changes), [props.changes]);
   const { entries: level, failed } = useDirectoryLevel(directory, props.filesSnapshotRevision, props.onLoadDirectory, props.active);
   const entries = useMemo(() => (level ?? []).filter((entry) => (props.showDotEnvFiles || !entry.ignored)
     && entry.name.toLocaleLowerCase().includes(query.toLocaleLowerCase())), [level, props.showDotEnvFiles, query]);
@@ -132,7 +138,7 @@ export function MobileFilesView(props: FilesViewProps) {
           : <div className="virtual-list" role="list" aria-label="Files in this folder" style={{ height: virtualizer.getTotalSize() }}>
             {virtualizer.getVirtualItems().map((row) => {
               const entry = entries[row.index]!;
-              return <MobileFileRow key={entry.path} entry={entry} top={row.start} height={row.size} selecting={selecting} selected={selected.has(entry.path)} current={props.activePath === entry.path}
+              return <MobileFileRow key={entry.path} entry={entry} kind={statuses.files.get(entry.path)} inside={entry.type === 'directory' ? statuses.folders.get(entry.path) : undefined} top={row.start} height={row.size} selecting={selecting} selected={selected.has(entry.path)} current={props.activePath === entry.path}
                 onOpen={() => { if (entry.type === 'directory') navigate(entry.path); else props.onOpenFile(entry.path); }} onToggle={() => toggleSelected(entry)} onMenu={() => openMenu(entry)} />;
             })}
           </div>}
@@ -143,7 +149,7 @@ export function MobileFilesView(props: FilesViewProps) {
         {props.fileClipboardAvailable && <Button variant="ghost" size="icon" aria-label="Cut selected items" disabled={props.readOnly || selected.size === 0} onClick={() => void props.onCutEntries(selectedEntries)}><IconCut /></Button>}
         <Button variant="ghost" size="icon" aria-label="Delete selected items" disabled={props.readOnly || selected.size === 0} onClick={() => void props.onDeleteEntries(selectedEntries)}><IconTrash /></Button>
       </div>}
-      <MobileSheet open={menuOpen} onOpenChange={setMenuOpen} title={target?.name ?? 'Files'} description={target ? entryDetails(target) : undefined}>
+      <MobileSheet open={menuOpen} onOpenChange={setMenuOpen} title={target?.name ?? 'Files'} description={target ? entryDetails(target, statuses.files.get(target.path)) : undefined}>
         {target ? <FileEntryActions target={target} actions={props} run={menuAction} onOpenFolder={navigate} onMove={(entry) => setMoveEntries([entry])} onRename={(entry) => setNameDialog({ mode: 'rename', entry })} /> : <>
           <button className="mobile-sheet-action" onClick={() => menuAction(() => setOpenFiles(true))}><IconFiles /><span>Open files</span><small className="mobile-sheet-value">{props.openFiles.tabs.length}</small></button>
           <button className="mobile-sheet-action" onClick={() => menuAction(props.onQuickOpen)}><IconSearch /><span>Find a file by name</span></button>

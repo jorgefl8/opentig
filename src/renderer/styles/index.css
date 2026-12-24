@@ -154,6 +154,10 @@
     --git-push: oklch(0.58 0.13 78);
     /* Text on the push and publish buttons' tint, darker than --git-push to stay legible. */
     --git-push-ink: oklch(0.5 0.12 75);
+    /* Names of changed files in Files: the status colors, darker so a whole name stays legible. */
+    --file-modified: oklch(0.5 0.12 75);
+    --file-new: oklch(0.47 0.13 152);
+    --file-conflict: oklch(0.52 0.2 26);
     --pr-merged: oklch(0.55 0.19 300);
     --opentig-font-sans: 'Plus Jakarta Sans Variable', sans-serif;
     --opentig-font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
@@ -266,6 +270,9 @@ html[data-mono-font="departure"] :where(code, kbd, pre, textarea, .status-code, 
     --diff-token-link: var(--primary);
     --git-push: oklch(0.8 0.15 85);
     --git-push-ink: oklch(0.84 0.15 85);
+    --file-modified: var(--warning);
+    --file-new: var(--success);
+    --file-conflict: var(--destructive);
     --pr-merged: oklch(0.74 0.17 300);
 }
 
@@ -547,8 +554,13 @@ html[data-mono-font="departure"] :where(code, kbd, pre, textarea, .status-code, 
   .file-row-actions svg { width: 14px; height: 14px; }
   .file-row-actions:hover { background: var(--row-hover); color: var(--foreground); }
   .file-row-actions:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
-  .files-tree:not([data-dragging]) .virtual-row:is(:hover, :focus-within) .file-row-actions { display: inline-flex; }
-  .files-tree:not([data-dragging]) .virtual-row:is(:hover, :focus-within) .file-tree-row { padding-right: 32px; }
+  .files-tree:not([data-dragging]) .virtual-row:is(:hover, :has(:focus-visible)) .file-row-actions { display: inline-flex; }
+  /* As in Changes, the row's action takes the place of its letter. On touch both always show, side by side. */
+  @media (hover: hover) and (pointer: fine) {
+    .files-tree:not([data-dragging]) .virtual-row:is(:hover, :has(:focus-visible)) .file-tree-row { padding-right: 32px; }
+    .files-tree:not([data-dragging]) .virtual-row:is(:hover, :has(:focus-visible)) .file-tree-row[data-tone] { padding-right: 14px; }
+    .files-tree:not([data-dragging]) .virtual-row:is(:hover, :has(:focus-visible)) .file-tree-row :is(.status-code, .folder-status) { opacity: 0; }
+  }
   .file-tree-row.dragging { opacity: .42; }
   .file-drag-overlay { display: flex; max-width: 320px; align-items: center; gap: 7px; overflow: hidden; border: 1px solid color-mix(in oklch, var(--primary) 45%, var(--sidebar-border)); border-radius: var(--radius-md); background: color-mix(in oklch, var(--sidebar) 94%, transparent); padding: 7px 9px; color: var(--foreground); font-size: var(--text-ui); box-shadow: 0 10px 24px color-mix(in oklch, black 34%, transparent); transform: translateZ(0); }
   .file-drag-overlay span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -557,7 +569,14 @@ html[data-mono-font="departure"] :where(code, kbd, pre, textarea, .status-code, 
   .file-tree-row.ignored-file { color: var(--muted-foreground); opacity: .62; }
   .file-tree-row.ignored-file:hover { opacity: .82; }
   .vscode-tree-icon { width: 16px; height: 16px; flex: none; object-fit: contain; }
-  .file-tree-row span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file-tree-name { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* A changed file and the folders above it take the color of their status, as does its letter or dot. */
+  :is(.file-tree-row, .mobile-file-row)[data-tone="new"] { --file-tone: var(--file-new); }
+  :is(.file-tree-row, .mobile-file-row)[data-tone="modified"] { --file-tone: var(--file-modified); }
+  :is(.file-tree-row, .mobile-file-row)[data-tone="conflict"] { --file-tone: var(--file-conflict); }
+  :is(.file-tree-row, .mobile-file-row)[data-tone] :is(.file-tree-name, .mobile-file-name, .status-code, .folder-status) { color: var(--file-tone); }
+  .folder-status { display: grid; width: 12px; flex: none; place-items: center; }
+  .folder-status::before { width: 6px; height: 6px; border-radius: 50%; background: currentColor; content: ""; }
   .tree-spacer { width: 16px; flex: none; }
   @media (prefers-reduced-motion: reduce) {
     .file-tree-row, .file-drag-overlay { transition: none !important; }

@@ -12,7 +12,7 @@ import {
 } from '@tabler/icons-react';
 import { FileHistoryContext } from '@/features/history/file-history-context';
 import type { FileHistoryState } from '@shared/contracts';
-import type { FileTreeEntry } from '@shared/git-types';
+import type { ChangeKind, FileChange, FileTreeEntry } from '@shared/git-types';
 import { FolderIcon } from '@/components/FolderIcon';
 import {
   ContextMenu,
@@ -32,6 +32,8 @@ import {
   OPEN_FILES_DROP_HOST_ID, parentDirectory, pathContains, persistableExpandedPaths, reconcileExpandedPaths, replaceLoadedDirectoryLevels,
 } from './file-tree';
 
+import { fileStatuses, fileTone, type FileTone } from './file-status';
+import { FileStatusMark } from './FileStatusMark';
 import { NameDialog, type NameDialogState } from './NameDialog';
 import { MobileFilesView } from './MobileFilesView';
 import type { FileSession } from './open-files-model';
@@ -57,6 +59,8 @@ export interface FilesViewProps {
   active: boolean;
   initialExpandedPaths: readonly string[];
   files: FileTreeEntry[] | null;
+  /** What Git reports as changed, which the rows show. */
+  changes: readonly FileChange[];
   /** Changes for every fresh root snapshot, including identical compact roots. */
   filesSnapshotRevision: number;
   showDotEnvFiles: boolean;
@@ -149,6 +153,7 @@ function DesktopFilesView({
   active,
   initialExpandedPaths,
   files,
+  changes,
   filesSnapshotRevision,
   showDotEnvFiles,
   activePath,
@@ -383,6 +388,7 @@ function DesktopFilesView({
     // oxlint-disable-next-line react/exhaustive-deps
   }, [active, activePath, rows]);
 
+  const statuses = useMemo(() => fileStatuses(changes), [changes]);
   const rowByPath = useMemo(() => {
     const map = new Map<string, VisibleFileRow>();
     for (const row of rows) map.set(row.entry.path, row);
@@ -687,12 +693,14 @@ function DesktopFilesView({
         <div className="files-sticky">
           {stickyScroll.headers.map((row, index) => {
             const isDeepest = index === stickyScroll.headers.length - 1;
+            const inside = statuses.folders.get(row.entry.path);
             return (
               <button
                 key={row.entry.path}
                 type="button"
                 className="file-tree-row folder-row files-sticky-row"
                 aria-label={`Scroll to ${row.entry.path}`}
+                data-tone={inside}
                 style={{
                   top: index * rowHeight - (isDeepest ? stickyScroll.push : 0),
                   paddingLeft: 12 + row.depth * 14,
@@ -702,7 +710,8 @@ function DesktopFilesView({
               >
                 <IconChevronRight className="folder-chevron open" />
                 <FolderIcon path={row.entry.path} expanded />
-                <span>{row.entry.name}</span>
+                <span className="file-tree-name">{row.entry.name}</span>
+                <FileStatusMark kind={undefined} inside={inside} />
               </button>
             );
           })}
@@ -759,6 +768,8 @@ function DesktopFilesView({
                   entry={entry}
                   depth={depth}
                   expanded={expanded}
+                  kind={statuses.files.get(entry.path)}
+                  inside={entry.type === 'directory' ? statuses.folders.get(entry.path) : undefined}
                   pendingChildren={entry.type === 'directory' && entry.ignored === true && entry.children.length === 0 && !loadedDirectories.has(entry.path)}
                   selected={highlightedPaths.has(entry.path)}
                   active={activePath === entry.path}
@@ -864,6 +875,10 @@ interface FileRowProps {
   entry: FileTreeEntry;
   depth: number;
   expanded: boolean;
+  /** How Git reports this path as changed. */
+  kind: ChangeKind | undefined;
+  /** The most pressing change inside this folder. */
+  inside: FileTone | undefined;
   /** An ignored folder whose contents have not been read yet, so "empty" is unknown. */
   pendingChildren: boolean;
   selected: boolean;
@@ -879,7 +894,7 @@ interface FileRowProps {
 }
 
 /** A row of the tree. Its context menu is the tree's (see `FileContextMenuContent`), opened from the row. */
-const FileRow = memo(function FileRow({ entry, depth, expanded, pendingChildren, selected, active, readOnly, dragging, dropTarget, inDropRegion, actions }: FileRowProps) {
+const FileRow = memo(function FileRow({ entry, depth, expanded, kind, inside, pendingChildren, selected, active, readOnly, dragging, dropTarget, inDropRegion, actions }: FileRowProps) {
   const rowElement = useRef<HTMLButtonElement | null>(null);
   const targetDirectory = targetDirectoryFor(entry);
   const { attributes, listeners, setNodeRef: setDraggableRef, isDragging } = useDraggable({
@@ -915,6 +930,7 @@ const FileRow = memo(function FileRow({ entry, depth, expanded, pendingChildren,
         aria-selected={selected}
         aria-current={active ? 'true' : undefined}
         aria-expanded={entry.type === 'directory' ? expanded : undefined}
+        data-tone={kind ? fileTone(kind) : inside}
         className={[
           'file-tree-row',
           entry.type === 'directory' ? 'folder-row' : '',
@@ -933,7 +949,8 @@ const FileRow = memo(function FileRow({ entry, depth, expanded, pendingChildren,
           ? <IconChevronRight className={`folder-chevron ${expanded ? 'open' : ''} ${entry.children.length === 0 && !pendingChildren ? 'empty' : ''}`} />
           : <span className="tree-spacer" />}
         <TreeIcon path={entry.path} type={entry.type} expanded={expanded} />
-        <span>{entry.name}</span>
+        <span className="file-tree-name">{entry.name}</span>
+        <FileStatusMark kind={kind} inside={inside} />
       </button>
       <Tooltip>
         <TooltipTrigger render={

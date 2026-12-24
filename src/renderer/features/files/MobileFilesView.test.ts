@@ -18,7 +18,7 @@ const levels: Record<string, FileTreeEntry[]> = { '': tree, src: src.children, '
 
 function props(overrides: Partial<FilesViewProps> = {}): FilesViewProps {
   return {
-    active: true, initialExpandedPaths: [], files: tree, filesSnapshotRevision: 1, showDotEnvFiles: true, activePath: null, readOnly: false,
+    active: true, initialExpandedPaths: [], files: tree, changes: [], filesSnapshotRevision: 1, showDotEnvFiles: true, activePath: null, readOnly: false,
     fileClipboardAvailable: true, revealAvailable: true, historyState: { canUndo: true, canRedo: false, undoLabel: 'rename' },
     openFiles: { tabs: [{ path: 'README.md', dirty: false, missing: false }], activePath: 'README.md', previewPath: null },
     onActivateFile: vi.fn(), onCloseFile: vi.fn(), onQuickOpen: vi.fn(), onUndo: vi.fn(async () => {}), onRedo: vi.fn(async () => {}), onOpenFile: vi.fn(),
@@ -97,6 +97,15 @@ it('reduces a row to an icon, a name and a chevron for a folder', async () => {
 it('still says a row is ignored', async () => {
   await render({ onLoadDirectory: vi.fn(async () => [file('dist.js', 2048, true)]) });
   expect(row('dist.js').querySelector('small')?.textContent).toBe('Ignored');
+});
+
+it('shows a changed file\'s letter and marks the folder it is in, and names the status in its sheet', async () => {
+  const changed = (path: string, kind: 'modified' | 'untracked') => ({ path, kind, indexStatus: '.', worktreeStatus: 'M', staged: false, unstaged: true, conflict: false, submodule: 'N...' });
+  await render({ changes: [changed('README.md', 'modified'), changed('src/release/board.js', 'untracked')] });
+  expect(row('README.md').querySelector('[aria-label="Modified"]')?.textContent).toBe('M');
+  expect(row('src').querySelector('[aria-label="Contains new files"]')).not.toBeNull();
+  await press('README.md');
+  expect(document.querySelector('.mobile-sheet')?.textContent).toContain('2 KB · Modified');
 });
 
 it('opens a file or a folder on a tap', async () => {

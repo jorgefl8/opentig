@@ -19,7 +19,7 @@ const tree: FileTreeEntry[] = [{ type: 'file', path: 'README.md', name: 'README.
 
 function props(): FilesViewProps {
   return {
-    active: true, initialExpandedPaths: [], files: tree, filesSnapshotRevision: 1, showDotEnvFiles: true, activePath: null, readOnly: false,
+    active: true, initialExpandedPaths: [], files: tree, changes: [], filesSnapshotRevision: 1, showDotEnvFiles: true, activePath: null, readOnly: false,
     fileClipboardAvailable: true, revealAvailable: true, historyState: { canUndo: true, undoLabel: null, canRedo: true, redoLabel: null },
     openFiles: emptyFileSession,
     onActivateFile: vi.fn(), onCloseFile: vi.fn(), onQuickOpen: vi.fn(), onUndo: vi.fn(async () => {}), onRedo: vi.fn(async () => {}), onOpenFile: vi.fn(),
