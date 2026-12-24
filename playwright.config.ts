@@ -8,6 +8,10 @@ export default defineConfig({
   outputDir: 'test-results/e2e',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
+  // The longest journeys take about 25 s, and a busy machine can hold any step for several seconds.
+  // Both limits only stop a hang; what a journey expects is in the journey.
+  timeout: 60_000,
+  expect: { timeout: 15_000 },
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never', outputFolder: 'playwright-report' }]] : 'list',
   use: {

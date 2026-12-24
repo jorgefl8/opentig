@@ -33,8 +33,10 @@ export default defineConfig({
     // Several tests spawn real git subprocesses or do hundreds of real fs
     // writes; under full-suite parallel load on Windows that routinely
     // outruns the 5s default even though each test is fast in isolation.
-    testTimeout: 20_000,
-    hookTimeout: 20_000,
+    // A Windows runner with every core busy takes over 20 s to start PowerShell
+    // or run a long series of Git commands, so there the limit only stops a hang.
+    testTimeout: process.platform === 'win32' ? 60_000 : 20_000,
+    hookTimeout: process.platform === 'win32' ? 60_000 : 20_000,
     projects: [
       { extends: true, test: { name: 'isolated', include, exclude: [...configDefaults.exclude, ...sharedWorkerFiles] } },
       { extends: true, test: { name: 'shared-worker', include: sharedWorkerFiles, isolate: false } },
