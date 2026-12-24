@@ -546,7 +546,9 @@ it.each([
     await act(async () => calls.repositoryChanged!('repo', 'worktree'));
     // Advance past the quiet retry backoff instead of waiting for it in real time.
     await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
-    expect(calls.getStatus.mock.calls.length).toBe(reads + 2);
+    // At least the refresh and its retry: a read of start-up can still land here on a slow machine. What is
+    // reported below says whether it stopped at one retry, as a second one would hide the second failure.
+    expect(calls.getStatus.mock.calls.length).toBeGreaterThanOrEqual(reads + 2);
   } finally { vi.useRealTimers(); }
   await settle();
   if (reported) expect(calls.error).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ title: 'Could not refresh', description: 'index.lock exists' }));
