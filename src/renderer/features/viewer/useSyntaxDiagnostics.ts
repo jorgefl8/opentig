@@ -12,30 +12,30 @@ interface CheckedDraft {
   result: SyntaxDiagnosticsResult;
 }
 
-function check(path: string, text: string, enabled: boolean): CheckedDraft {
-  return { path, result: enabled ? analyzeSyntax(text, syntaxDiagnosticsLanguage(path)) : NO_DIAGNOSTICS };
+function check(path: string, text: string): CheckedDraft {
+  return { path, result: analyzeSyntax(text, syntaxDiagnosticsLanguage(path)) };
 }
 
 /**
  * Checks the draft of a JSON, JSONC, or YAML file. A newly opened file is
  * checked at once; edits are checked after a short pause in typing.
  */
-export function useSyntaxDiagnostics(path: string, text: string, enabled: boolean): SyntaxDiagnosticsResult {
-  const [checked, setChecked] = useState(() => check(path, text, enabled));
-  const lastInput = useRef({ path, text, enabled });
+export function useSyntaxDiagnostics(path: string, text: string): SyntaxDiagnosticsResult {
+  const [checked, setChecked] = useState(() => check(path, text));
+  const lastInput = useRef({ path, text });
 
   useEffect(() => {
     const last = lastInput.current;
-    if (last.path === path && last.text === text && last.enabled === enabled) return;
+    if (last.path === path && last.text === text) return;
     const timer = setTimeout(() => {
-      lastInput.current = { path, text, enabled };
-      setChecked(check(path, text, enabled));
+      lastInput.current = { path, text };
+      setChecked(check(path, text));
     }, last.path === path ? SYNTAX_DIAGNOSTICS_DELAY_MS : 0);
     return () => clearTimeout(timer);
-  }, [enabled, path, text]);
+  }, [path, text]);
 
   // Never show one file's problems on another while the new one is checked.
-  return checked.path === path && enabled ? checked.result : NO_DIAGNOSTICS;
+  return checked.path === path ? checked.result : NO_DIAGNOSTICS;
 }
 
 type MarkerEditor = Pick<Editor<'file'>, 'setMarkers' | 'focus'>;

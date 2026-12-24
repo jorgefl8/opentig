@@ -112,8 +112,7 @@ export function SourceCodeEditor({ path, cacheKey, value, themeType, wrapLines, 
   const virtualizerRef = useRef<VirtualizerHandle>(undefined);
   const plainScrollRef = useRef<HTMLDivElement>(null);
 
-  // Large files move to the virtualized surface, which the problem layer skips.
-  const { diagnostics } = useSyntaxDiagnostics(path, value, !virtualized);
+  const { diagnostics } = useSyntaxDiagnostics(path, value);
   const syntaxMarkers = useSyntaxMarkers(diagnostics);
 
   const editing = editReady && !readOnly;
@@ -204,13 +203,16 @@ export function SourceCodeEditor({ path, cacheKey, value, themeType, wrapLines, 
         metrics={metrics}
         editorOptions={editorOptions}
         edit={editing}
-        // The workers color the whole file before any of it shows, so a long one would be painted plain first.
-        disableWorkerPool={editing}
+        // A short file is colored where it is drawn, so it never shows plain. A long one would hold the page: the
+        // workers color it, and it can be edited once they are done.
+        disableWorkerPool={editing && !virtualized}
       />
     </>
   );
   const lineBlame = lineBlameBaseline === undefined ? null
     : <LineBlameLayer path={path} text={value} savedText={lineBlameBaseline} layoutKey={`${wrapLines}:${themeType}`} editing={editing} />;
+
+  const problems = <SyntaxDiagnosticsLayer diagnostics={diagnostics} onActivateLine={syntaxMarkers.focusLineEnd} />;
 
   return (
     <PierreWorkerPool>
@@ -219,13 +221,14 @@ export function SourceCodeEditor({ path, cacheKey, value, themeType, wrapLines, 
         <VirtualizerScrollBridge handleRef={virtualizerRef} />
         {fileSurface}
         {lineBlame}
+        {problems}
       </Virtualizer>
       ) : (
         <div ref={plainScrollRef} className="source-code-editor">
           <div className="source-code-editor-content">
             {fileSurface}
             {lineBlame}
-            <SyntaxDiagnosticsLayer diagnostics={diagnostics} onActivateLine={syntaxMarkers.focusLineEnd} />
+            {problems}
           </div>
         </div>
       )}

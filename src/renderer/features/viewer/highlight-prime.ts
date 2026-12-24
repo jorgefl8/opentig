@@ -5,9 +5,16 @@ import { buildDiffFileEntries } from './patch-utils';
 import { loadPierreEditor } from './pierre-editor';
 import { getHighlightPool, preloadHighlightLanguages } from './pierre-pool';
 import { resolvePierreLanguage } from './pierreLanguages';
+import { shouldVirtualizeSourceEditor } from './source-editor-virtualization';
 
 /** How long a new document may hold the previous one on screen to arrive with its colors. */
 export const HIGHLIGHT_PRIME_BUDGET_MS = 120;
+/**
+ * The same for a file of ordinary length being edited, which its editor cannot take until it has its colors.
+ * A longer one would run out of it anyway, so it shows plain sooner.
+ */
+const EDITED_FILE_BUDGET_MS = 250;
+const LONG_FILE_LINES = 2_000;
 /** The files of a diff that are highlighted before it is shown; the rest are below the fold. */
 const PRIMED_DIFF_FILES = 4;
 
@@ -28,15 +35,17 @@ export function withinBudget(work: Promise<unknown>, budgetMs: number): Promise<
 }
 
 /**
- * Gets a file ready to be shown already colored. A file being edited is
- * tokenized by its editor where it is drawn, which needs the grammar and the
- * editor there first. A read-only one takes its colors from the pool's cache.
+ * Gets a file ready to be shown already colored. A short file being edited is
+ * tokenized where it is drawn, which needs the grammar and the editor there
+ * first. Any other takes its colors from the pool's cache.
  */
-export function prepareFileHighlight(path: string, content: string, editable: boolean, pool: HighlightPrimer | undefined = getHighlightPool(), budgetMs = HIGHLIGHT_PRIME_BUDGET_MS): Promise<void> {
+export function prepareFileHighlight(path: string, content: string, editable: boolean, pool: HighlightPrimer | undefined = getHighlightPool()): Promise<void> {
+  const drawnInParts = shouldVirtualizeSourceEditor(content);
   const lang = resolvePierreLanguage(path);
   const work: Promise<unknown>[] = [preloadHighlightLanguages([lang])];
   if (editable) work.push(loadPierreEditor());
-  else if (pool?.isWorkingPool()) work.push(pool.primeFileHighlightCache({ name: path, lang, contents: content, cacheKey: fileHighlightKey(path, content) }));
+  if ((!editable || drawnInParts) && pool?.isWorkingPool()) work.push(pool.primeFileHighlightCache({ name: path, lang, contents: content, cacheKey: fileHighlightKey(path, content) }));
+  const budgetMs = editable && drawnInParts && !shouldVirtualizeSourceEditor(content, LONG_FILE_LINES) ? EDITED_FILE_BUDGET_MS : HIGHLIGHT_PRIME_BUDGET_MS;
   return withinBudget(Promise.allSettled(work), budgetMs);
 }
 

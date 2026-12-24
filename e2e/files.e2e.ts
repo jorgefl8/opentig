@@ -237,6 +237,30 @@ test('a JSON syntax error is shown inline and clears once the file is fixed', as
   expect(JSON.parse(await readText(repository, 'config/settings.json'))).toEqual({ name: 'demo' });
 });
 
+test('a long JSON file is checked too, and typing at its end lands there', async ({ pairedPage: page, repository }) => {
+  const entries = Array.from({ length: 3000 }, (_, index) => `  "key${index}": ${index}`);
+  await repository.commit('long.json', `{\n${entries.join(',\n')}\n}\n`, 'Add a long file');
+  await openFiles(page, repository);
+  await fileTree(page).getByRole('treeitem', { name: 'long.json' }).click();
+  const editor = page.getByRole('textbox', { name: 'long.json' });
+  await editor.click();
+  await page.keyboard.press('Control+End');
+  // Only the lines near the screen are drawn, and the caret brings the last ones.
+  await expect(editor).toContainText('"key2999": 2999');
+  await expect(editor).not.toContainText('"key0": 0,');
+
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('stray');
+  const problem = page.getByText('End of file expected.', { exact: true }).first();
+  await expect(problem).toBeVisible();
+  await problem.hover();
+  await expect(page.getByText('JSON error · Line 3005, column 1')).toBeVisible();
+
+  await editor.press('Control+s');
+  await expect.poll(() => readText(repository, 'long.json')).toBe(`{\n${entries.join(',\n')}\n}\n\n\nstray`);
+});
+
 test('a YAML file with a duplicate key shows the problem inline', async ({ pairedPage: page, repository }) => {
   await repository.commit('deploy.yml', 'name: build\nsteps: []\nname: again\n', 'Add deploy config');
   await openFiles(page, repository);
