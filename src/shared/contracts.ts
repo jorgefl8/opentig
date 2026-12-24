@@ -200,6 +200,24 @@ export type PasteEntriesResult =
   | { status: 'pasted'; source: 'files' | 'image' | 'cut'; created: string[] }
   | { status: 'empty'; created: [] };
 
+/** Files from outside the repository: on the server's computer, or uploaded to it. */
+export type ImportSource = { paths: string[] } | { uploadId: string };
+/** An item already in the folder under the name of one being added. */
+export interface ImportConflict { name: string; directory: boolean }
+/** What to do with the items the folder already has. It holds only for `names`, those the user was asked about. */
+export interface ImportConflictAnswer { choice: 'keep-both' | 'replace' | 'skip'; names: string[] }
+export type ImportEntriesResult =
+  | {
+    status: 'imported';
+    created: string[];
+    replaced: string[];
+    skipped: number;
+    /** What was replaced is in the system Trash, and Undo can't bring it back. */
+    onlyInTrash: boolean;
+  }
+  /** Nothing was added: these need an answer first. */
+  | { status: 'conflict'; conflicts: ImportConflict[] };
+
 export type MoveEntryResult =
   | { status: 'moved'; from: string; to: string }
   | { status: 'noop'; path: string }
@@ -1171,6 +1189,10 @@ export interface OpenTigApi {
     copyEntries(id: string, paths: string[]): Promise<CopyEntriesResult>;
     cutEntries(id: string, paths: string[]): Promise<CutEntriesResult>;
     pasteEntries(id: string, targetDirectory: string, sourcePaths: string[], cutTransferId?: string | null, imagePng?: Uint8Array | null): Promise<PasteEntriesResult>;
+    /** Which of these names a folder already has, to ask before adding files. Only on a server with `fileImports`. */
+    importConflicts(id: string, targetDirectory: string, names: string[]): Promise<ImportConflict[]>;
+    /** Copies files from outside the repository into one of its folders. Only on a server with `fileImports`. */
+    importEntries(id: string, targetDirectory: string, source: ImportSource, answer: ImportConflictAnswer | null): Promise<ImportEntriesResult>;
     moveEntry(id: string, path: string, targetDirectory: string): Promise<MoveEntryResult>;
     moveEntries(id: string, paths: string[], targetDirectory: string): Promise<MoveEntriesResult>;
     deleteEntry(id: string, path: string): Promise<DeleteEntryResult>;
@@ -1374,7 +1396,7 @@ export const IPC = {
   bootstrap: 'app:bootstrap', capabilities: 'app:capabilities', preferences: 'app:preferences', filesTreeStateUpdate: 'app:files-tree-state', openFilesStateUpdate: 'app:open-files-state', projectCreate: 'projects:create', projectRename: 'projects:rename', projectRemove: 'projects:remove', projectAssign: 'projects:assign', projectMove: 'projects:move', projectMoveRepository: 'projects:move-repository',
   repositoryPreparePath: 'repository:prepare-path', repositoryCompleteSetup: 'repository:complete-setup', repositoryOpenPath: 'repository:open-path', repositoryBrowseDirectories: 'repository:browse-directories', repositoryOpenRecent: 'repository:open-recent', repositoryRelocateRecent: 'repository:relocate-recent', repositoryUnavailableRecent: 'repository:unavailable-recent', repositoryFindRelocations: 'repository:find-relocations', repositoryRelocateRecents: 'repository:relocate-recents', repositoryForget: 'repository:forget', repositoryStatus: 'repository:status', repositoryFiles: 'repository:files', repositoryDirectoryEntries: 'repository:directory-entries',
   repositoryReadFile: 'repository:read-file', repositoryReadImage: 'repository:read-image', repositoryLineBlame: 'repository:line-blame', repositoryGetFavicon: 'repository:favicon', repositoryWriteFile: 'repository:write-file', repositoryAbsolutePath: 'repository:absolute-path',
-  repositoryCopyEntries: 'repository:copy-entries', repositoryCutEntries: 'repository:cut-entries', repositoryPasteEntries: 'repository:paste-entries', repositoryMoveEntry: 'repository:move-entry', repositoryDeleteEntry: 'repository:delete-entry',
+  repositoryCopyEntries: 'repository:copy-entries', repositoryCutEntries: 'repository:cut-entries', repositoryPasteEntries: 'repository:paste-entries', repositoryImportConflicts: 'repository:import-conflicts', repositoryImportEntries: 'repository:import-entries', repositoryMoveEntry: 'repository:move-entry', repositoryDeleteEntry: 'repository:delete-entry',
   repositoryMoveEntries: 'repository:move-entries', repositoryDeleteEntries: 'repository:delete-entries', repositoryRenameEntry: 'repository:rename-entry', repositoryCreateEntry: 'repository:create-entry',
   repositoryFileHistoryState: 'repository:file-history-state', repositorySnapshot: 'repository:snapshot', repositoryUndoFileOperation: 'repository:undo-file-operation', repositoryRedoFileOperation: 'repository:redo-file-operation',
   repositorySearch: 'repository:search', repositoryReplaceSearch: 'repository:replace-search',

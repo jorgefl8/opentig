@@ -640,7 +640,7 @@ export class FileService {
     return { status: 'created', path: relative, kind };
   }
 
-  private async resolveDirectory(repositoryId: string, relativePath: string, operation: string): Promise<string> {
+  async resolveDirectory(repositoryId: string, relativePath: string, operation: string): Promise<string> {
     if (typeof relativePath !== 'string' || relativePath.includes('\0') || path.isAbsolute(relativePath)) {
       throw new GitOperationError({ code: 'INVALID_ARGUMENT', operation, message: 'The destination folder is invalid.' });
     }
@@ -674,7 +674,7 @@ function mimeForPath(relativePath: string, detected: Exclude<ReturnType<typeof d
   return detected === 'image/png' && /\.apng$/i.test(relativePath) ? 'image/apng' as const : detected;
 }
 
-async function uniqueDestination(directory: string, name: string, directorySource: boolean, reserved: ReadonlySet<string> = new Set()): Promise<string> {
+export async function uniqueDestination(directory: string, name: string, directorySource: boolean, reserved: ReadonlySet<string> = new Set()): Promise<string> {
   const original = path.join(directory, name);
   if (!reserved.has(pathKey(original)) && !await pathExists(original)) return original;
   const parsed = directorySource ? { name, ext: '' } : path.parse(name);
@@ -686,7 +686,7 @@ async function uniqueDestination(directory: string, name: string, directorySourc
   throw new GitOperationError({ code: 'INVALID_ARGUMENT', operation: 'paste-files', message: 'Could not find an available destination name.' });
 }
 
-async function movePhysical(source: string, destination: string, directory: boolean): Promise<void> {
+export async function movePhysical(source: string, destination: string, directory: boolean): Promise<void> {
   try { await rename(source, destination); }
   catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'EXDEV') throw error;
@@ -696,9 +696,9 @@ async function movePhysical(source: string, destination: string, directory: bool
   }
 }
 
-function pathKey(value: string): string { return process.platform === 'win32' ? path.resolve(value).toLocaleLowerCase() : path.resolve(value); }
+export function pathKey(value: string): string { return process.platform === 'win32' ? path.resolve(value).toLocaleLowerCase() : path.resolve(value); }
 
-async function pathExists(target: string): Promise<boolean> {
+export async function pathExists(target: string): Promise<boolean> {
   try {
     await lstat(target);
     return true;
@@ -708,7 +708,7 @@ async function pathExists(target: string): Promise<boolean> {
   }
 }
 
-function isSameOrInside(parent: string, child: string): boolean {
+export function isSameOrInside(parent: string, child: string): boolean {
   const relative = path.relative(parent, child);
   return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
 }
@@ -725,7 +725,7 @@ function samePath(left: string, right: string): boolean {
     : path.resolve(left) === path.resolve(right);
 }
 
-function isValidEntryName(name: string): boolean {
+export function isValidEntryName(name: string): boolean {
   return typeof name === 'string'
     && name.length > 0
     && name.length <= 255
@@ -852,6 +852,6 @@ function directoryAncestors(filePaths: string[]): Set<string> {
   return ancestors;
 }
 
-function normalizeGitPath(filePath: string): string {
+export function normalizeGitPath(filePath: string): string {
   return filePath.replace(/\\/g, '/');
 }

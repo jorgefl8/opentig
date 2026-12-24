@@ -12,9 +12,9 @@ describe('preload desktop API', () => {
   it('exposes only the narrow desktop surface', async () => {
     const ipc = renderer();
     const setZoom = vi.fn();
-    const api = createDesktopApi(ipc.value, setZoom);
+    const api = createDesktopApi(ipc.value, setZoom, () => '');
 
-    expect(Object.keys(api).sort()).toEqual(['app', 'clipboard', 'repository', 'updates', 'webAccess']);
+    expect(Object.keys(api).sort()).toEqual(['app', 'clipboard', 'files', 'repository', 'updates', 'webAccess']);
     expect(Object.keys(api.repository).sort()).toEqual(['openFolder', 'revealEntry', 'select', 'selectRelocation']);
     expect(Object.keys(api.webAccess).sort()).toEqual(['createPairingLink', 'getStatus', 'setEnabled', 'setLanEnabled', 'setPublicOrigin']);
     expect('commits' in api).toBe(false);

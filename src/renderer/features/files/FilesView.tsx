@@ -24,6 +24,7 @@ import {
 import { ShimmeringText } from '@/components/ui/shimmering-text';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { getVsCodeFileIconUrl } from '@/lib/vscode-icons';
+import { bringsFiles, droppedItems, type DroppedItem } from './dropped-files';
 import { useMobileLayout } from '@/lib/use-mobile-layout';
 import { MouseDragSensor } from '@/lib/mouse-drag-sensor';
 import { useShortcuts } from '@/app/useShortcuts';
@@ -88,6 +89,8 @@ export interface FilesViewProps {
   onCopyContents(entry: FileTreeEntry): Promise<void>;
   onPaste(targetDirectory: string): Promise<void>;
   onMoveEntries(entries: FileTreeEntry[], targetDirectory: string): Promise<void>;
+  /** Files dropped from outside the app. Missing where the server can't take them. */
+  onDropFiles?: ((items: DroppedItem[], targetDirectory: string) => void) | undefined;
   onDeleteEntries(entries: FileTreeEntry[]): Promise<void>;
   onReveal(entry: FileTreeEntry): Promise<void>;
   onRename(entry: FileTreeEntry, newName: string): Promise<void>;
@@ -173,6 +176,7 @@ function DesktopFilesView({
   onCopyContents,
   onPaste,
   onMoveEntries,
+  onDropFiles,
   onDeleteEntries,
   onReveal,
   onRename,
@@ -198,6 +202,8 @@ function DesktopFilesView({
   const [leadPath, setLeadPath] = useState<string | null>(activePath);
   const [expandedPaths, setExpandedPaths] = useState<Set<string>>(() => new Set(initialExpandedPaths));
   const [draggedPaths, setDraggedPaths] = useState<string[]>([]);
+  /** Files from outside the app are over the tree. */
+  const [filesOver, setFilesOver] = useState(false);
   const [dropTargetPath, setDropTargetPath] = useState<string | null>(null);
   const [dragPreview, setDragPreview] = useState<FileDragPreview | null>(null);
   const [openFilesDropHost, setOpenFilesDropHost] = useState<HTMLElement | null>(null);
@@ -629,8 +635,11 @@ function DesktopFilesView({
       clearHoverExpansion();
       return;
     }
+    aimAt(targetDirectory, event.over?.data.current?.expandPath);
+  };
+  /** Marks the folder a drop would go to, and opens a closed one after a moment over it. */
+  const aimAt = (targetDirectory: string, expandPath: unknown) => {
     setDropTargetPath(targetDirectory);
-    const expandPath = event.over?.data.current?.expandPath;
     if (typeof expandPath !== 'string' || expandedPaths.has(expandPath)) {
       clearHoverExpansion();
       return;
@@ -656,6 +665,32 @@ function DesktopFilesView({
     if (data && typeof targetDirectory === 'string' && canMovePathsToDirectory(data.sourcePaths, targetDirectory)) {
       void movePaths(data.sourcePaths, targetDirectory);
     }
+  };
+  const leaveWithFiles = () => {
+    setFilesOver(false);
+    setDropTargetPath(null);
+    clearHoverExpansion();
+  };
+  const takesFiles = onDropFiles !== undefined && !readOnly;
+  const handleFilesOver = (event: React.DragEvent<HTMLDivElement>) => {
+    if (!bringsFiles(event.dataTransfer)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = takesFiles ? 'copy' : 'none';
+    if (!takesFiles) { if (filesOver) leaveWithFiles(); return; }
+    const row = (event.target as HTMLElement).closest<HTMLElement>('[data-path], [data-sticky-path]');
+    const entry = rowByPath.get(row?.dataset.path ?? row?.dataset.stickyPath ?? '')?.entry;
+    setFilesOver(true);
+    aimAt(entry ? targetDirectoryFor(entry) : '', entry?.type === 'directory' ? entry.path : null);
+  };
+  const handleFilesLeave = (event: React.DragEvent<HTMLDivElement>) => {
+    if (filesOver && !(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) leaveWithFiles();
+  };
+  const handleFilesDrop = (event: React.DragEvent<HTMLDivElement>) => {
+    if (!bringsFiles(event.dataTransfer)) return;
+    event.preventDefault();
+    const targetDirectory = dropTargetPath;
+    leaveWithFiles();
+    if (takesFiles && targetDirectory !== null) onDropFiles(droppedItems(event.dataTransfer), targetDirectory);
   };
   // Right-clicking a row, pressing the context-menu key on it or using its ⋯ button opens the
   // tree's one menu for that row. Elsewhere in the tree the browser's own menu shows, as before.
@@ -687,6 +722,11 @@ function DesktopFilesView({
         ref={scrollRef}
         className="files-view virtual-scroll"
         hidden={!active}
+        data-takes-files=""
+        onDragEnter={handleFilesOver}
+        onDragOver={handleFilesOver}
+        onDragLeave={handleFilesLeave}
+        onDrop={handleFilesDrop}
         onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
       >
         {stickyScroll.headers.length > 0 && (
@@ -700,6 +740,7 @@ function DesktopFilesView({
                 type="button"
                 className="file-tree-row folder-row files-sticky-row"
                 aria-label={`Scroll to ${row.entry.path}`}
+                data-sticky-path={row.entry.path}
                 data-tone={inside}
                 style={{
                   top: index * rowHeight - (isDeepest ? stickyScroll.push : 0),
@@ -735,8 +776,8 @@ function DesktopFilesView({
           role="tree"
           aria-label="Files"
           data-list-root=""
-          className={`files-tree ${dropTargetPath === '' && draggedPaths.length > 0 ? 'root-drop-target' : ''}`}
-          data-dragging={draggedPaths.length > 0 || undefined}
+          className={`files-tree ${dropTargetPath === '' && (filesOver || draggedPaths.length > 0) ? 'root-drop-target' : ''}`}
+          data-dragging={filesOver || draggedPaths.length > 0 || undefined}
           style={{ height: virtualizer.getTotalSize() }}
           tabIndex={0}
           onKeyDown={handleKeyDown}
@@ -752,7 +793,7 @@ function DesktopFilesView({
           {virtualizer.getVirtualItems().map((virtualRow) => {
             const { entry, depth } = rows[virtualRow.index]!;
             const expanded = entry.type === 'directory' && expandedPaths.has(entry.path);
-            const dragging = draggedPaths.length > 0;
+            const dragging = filesOver || draggedPaths.length > 0;
             return (
               <div
                 key={virtualRow.key}

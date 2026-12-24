@@ -8,7 +8,7 @@ export const MAX_SNAPSHOT_BYTES = 50_000_000;
 
 type MoveHistoryEntry = { type: 'rename' | 'move'; label: string; sequence: number; bytes: 0; pairs: FileHistoryPathChange[] };
 type CreateHistoryEntry = { type: 'create'; label: string; sequence: number; bytes: 0; entries: { path: string; kind: 'file' | 'directory' }[] };
-type PasteHistoryEntry = { type: 'paste' | 'paste-image'; label: string; sequence: number; bytes: number; created: string[]; sources?: { source: string; destination: string }[]; snapshots?: FileSnapshot[] };
+type PasteHistoryEntry = { type: 'paste' | 'paste-image'; label: string; sequence: number; bytes: number; created: string[]; sources?: { source: string; destination: string }[]; snapshots?: FileSnapshot[]; replaced?: FileSnapshot[] };
 type DeleteHistoryEntry = { type: 'delete'; label: string; sequence: number; bytes: number; snapshots: FileSnapshot[] };
 type EditHistoryEntry = { type: 'edit'; label: string; sequence: number; bytes: number; before: FileSnapshot[]; after: FileSnapshot[] };
 type SystemTrashHistoryEntry = { type: 'system-trash-only'; label: string; sequence: number; bytes: 0; paths: string[] };
@@ -54,10 +54,11 @@ export class FileOperationHistory {
     if (entries.length) this.record(repositoryId, { type: 'create', label, entries, sequence: ++this.sequence, bytes: 0 });
   }
 
-  recordPaste(repositoryId: string, input: { label: string; created: string[]; sources?: { source: string; destination: string }[]; snapshots?: FileSnapshot[]; image?: boolean }): void {
+  /** `replaced` are files the pasted ones took the place of, which undoing puts back. */
+  recordPaste(repositoryId: string, input: { label: string; created: string[]; sources?: { source: string; destination: string }[]; snapshots?: FileSnapshot[]; replaced?: FileSnapshot[]; image?: boolean }): void {
     if (!input.created.length) return;
-    const bytes = input.snapshots?.reduce((total, item) => total + item.bytes.byteLength, 0) ?? 0;
-    this.record(repositoryId, { type: input.image ? 'paste-image' : 'paste', label: input.label, created: input.created, sequence: ++this.sequence, bytes, ...(input.sources ? { sources: input.sources } : {}), ...(input.snapshots ? { snapshots: input.snapshots } : {}) });
+    const bytes = [...input.snapshots ?? [], ...input.replaced ?? []].reduce((total, item) => total + item.bytes.byteLength, 0);
+    this.record(repositoryId, { type: input.image ? 'paste-image' : 'paste', label: input.label, created: input.created, sequence: ++this.sequence, bytes, ...(input.sources ? { sources: input.sources } : {}), ...(input.snapshots ? { snapshots: input.snapshots } : {}), ...(input.replaced ? { replaced: input.replaced } : {}) });
   }
 
   async prepareDelete(repositoryId: string, paths: string[]): Promise<PreparedDelete> {
@@ -122,14 +123,22 @@ export class FileOperationHistory {
       } else if (entry.type === 'paste' || entry.type === 'paste-image') {
         if (direction === 'undo') {
           await this.trashPaths(repositoryId, entry.created); removed.push(...entry.created);
-          if (entry.type === 'paste-image' && !entry.snapshots) keepForOppositeDirection = false;
+          if (entry.replaced) {
+            await this.files.restoreSnapshots(repositoryId, entry.replaced);
+            const back = new Set(entry.replaced.map((item) => item.path));
+            removed.splice(0, removed.length, ...removed.filter((item) => !back.has(item)));
+            restored.push(...back);
+          }
+          if (!entry.snapshots && !entry.sources) keepForOppositeDirection = false;
         }
-        else if (entry.snapshots) { await this.files.restoreSnapshots(repositoryId, entry.snapshots); restored.push(...entry.created); }
-        else if (entry.sources) {
-          if (!(await this.files.pathsAbsent(repositoryId, entry.created))) throw new Error('A destination already exists.');
-          await this.files.copyExactBatch(repositoryId, entry.sources);
+        else {
+          if (entry.replaced) {
+            if (!await this.files.snapshotsMatch(repositoryId, entry.replaced)) throw new Error('A restored file was changed.');
+            await this.trashPaths(repositoryId, entry.replaced.map((item) => item.path));
+          }
+          await this.pasteAgain(repositoryId, entry);
           restored.push(...entry.created);
-        } else throw new Error('This operation cannot be redone.');
+        }
       } else if (entry.type === 'delete') {
         if (direction === 'undo') { await this.files.restoreSnapshots(repositoryId, entry.snapshots); restored.push(...entry.snapshots.map((item) => item.path)); }
         else {
@@ -148,6 +157,13 @@ export class FileOperationHistory {
     } catch (error) {
       return { status: 'conflict', label: entry.label, message: error instanceof Error ? error.message : 'The operation conflicts with the current files.', state: this.state(repositoryId) };
     }
+  }
+
+  private async pasteAgain(repositoryId: string, entry: PasteHistoryEntry): Promise<void> {
+    if (entry.snapshots) return this.files.restoreSnapshots(repositoryId, entry.snapshots);
+    if (!entry.sources) throw new Error('This operation cannot be redone.');
+    if (!(await this.files.pathsAbsent(repositoryId, entry.created))) throw new Error('A destination already exists.');
+    await this.files.copyExactBatch(repositoryId, entry.sources);
   }
 
   private async trashPaths(repositoryId: string, paths: string[]): Promise<void> {

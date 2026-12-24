@@ -19,7 +19,7 @@ import { PendingCuts } from './PendingCuts';
 import type { OpenTigHost } from './OpenTigHost';
 import type { OpenTigRuntimeServices } from './OpenTigRuntime';
 import { aiString, booleanArg, branchDetailsArg, commentOnPullRequestArg, createPullRequestArg, createReleaseArg, deleteBranchArg, deleteDraftReleaseArg, deletePullRequestEntryArg, editPullRequestEntryArg, filesTreeStateArg, generateCommitMessageArg, generatePullRequestDraftArg, nullableProjectIdArg, oidArg, openFilesStateArg, prNumbersArg, pathsArg, prepareCommitGroupArg, prNumberArg, publishBranchArg, pullOptionsArg, projectIdArg, projectNameArg, publishReleaseArg, pullRequestActionArg, pullRequestFileArg, pullRequestFilesScopeArg, pullRequestRangeArg, pullRequestStatesArg, reviewPullRequestArg, runWorkflowArg, updatePullRequestArg, workflowPathArg, githubIdArg, runPageArg, removeWorktreeArg, repositoryKeyArg, searchOptionsArg, searchReplaceArg, stringArg, tagNameArg, textArg, updateReleaseArg, worktreeDetailsArg } from './validators';
-import { bootstrapRequestArg, createTrackingBranchArg, deleteRemoteBranchArg, fileVersionsBytesArg, fileVersionsRequestArg, orderingIndexArg } from './validators';
+import { bootstrapRequestArg, createTrackingBranchArg, deleteRemoteBranchArg, fileVersionsBytesArg, fileVersionsRequestArg, importAnswerArg, importSourceArg, orderingIndexArg } from './validators';
 
 export function registerServerCommands(
   registry: CommandRegistry,
@@ -327,6 +327,18 @@ export function registerServerCommands(
       return { status: 'empty', created: [] } as const;
     });
   });
+  handle(IPC.repositoryImportConflicts, 'import-conflicts', (id, targetDirectory, names) => services.imports.conflicts(
+    stringArg(id, 'import-conflicts', 64),
+    textArg(targetDirectory, 'import-conflicts', 32_768),
+    pathsArg(names, 'import-conflicts'),
+  ));
+  handleWithContext(IPC.repositoryImportEntries, 'import-entries', (context, id, targetDirectory, source, answer) => services.imports.import(
+    context.sessionId,
+    stringArg(id, 'import-entries', 64),
+    textArg(targetDirectory, 'import-entries', 32_768),
+    importSourceArg(source, 'import-entries'),
+    importAnswerArg(answer, 'import-entries'),
+  ));
   handle(IPC.repositoryMoveEntry, 'move-entry', async (id, filePath, targetDirectory) => {
     const repositoryId = stringArg(id, 'move-entry', 64);
     return services.fileHistory.serialize(repositoryId, async () => {

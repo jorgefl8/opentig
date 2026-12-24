@@ -120,6 +120,10 @@ So that starting OpenTig paints the repository at once instead of a loading mess
 - At most 12 repositories are kept, the most recently read; a file holds at most 4 MB, and a larger file tree is left out of it. Each part keeps the date it was read, and one read more than 30 days ago is not painted; without a recent status nothing is. A snapshot of a repository whose folder moved, damaged, edited outside OpenTig or written by another format version is deleted instead of painted, and so are leftovers of a write cut short. The folder is made private to the server's user if it is found looser. Forgetting a repository deletes its snapshot.
 - To clear them, stop the server and delete the `repository-snapshots` folder.
 
+### Files dropped from a browser
+
+Uploads need the same owner session and origin as every other operation. They go straight to disk, in `opentig-incoming` inside the repository's Git directory, where neither Git nor the file tree sees them, and are moved to the chosen folder once complete. Paths that leave that folder and any `.git` folder are refused. What a cancelled or failed upload left is deleted, at the latest an hour after its last activity or, if the server stopped meanwhile, the next time files are added a day later.
+
 ### Coding agents' sessions
 
 To mark the worktrees where agents work, the backend lists the running programs of its user and reads from Claude Code's and Codex's own session files only the process, the folder and whether a turn is under way. It opens those files read-only, never keeps or sends their contents, and the browser gets just the agents' names for each worktree of the open repository.

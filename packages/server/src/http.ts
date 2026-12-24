@@ -10,6 +10,7 @@ import { OpenTigSessionAuth } from './auth';
 import { isAllowedOrigin, requestOriginIsSecure } from './origin';
 import { HTML_PREVIEW_BODY_LIMIT, HTML_PREVIEW_CSP, htmlPreviewDocumentFromFormBody } from './html-preview';
 import { embedHtmlPreviewAssets } from './html-preview-assets';
+import { handleUpload } from './uploads';
 import { serveStatic, STATIC_SECURITY_HEADERS } from './static';
 import { isDirectLocalClient } from './client-locality';
 
@@ -163,6 +164,8 @@ async function handleRequest(context: OpenTigHttpContext, request: IncomingMessa
         return sendJson(response, 400, { error: error instanceof Error ? error.message : 'Could not change web access.' }, { Connection: 'close' });
       }
     }
+
+    if (rawPath === '/api/uploads' || rawPath.startsWith('/api/uploads/')) return handleUpload(context, request, response, rawPath);
 
     if (rawPath === '/api/html-preview') return handleHtmlPreview(context, request, response);
 
@@ -535,7 +538,7 @@ async function readLimitedText(request: IncomingMessage, response: ServerRespons
   return Buffer.concat(chunks).toString('utf8');
 }
 
-async function readJsonObject(request: IncomingMessage, response: ServerResponse): Promise<Record<string, unknown> | null> {
+export async function readJsonObject(request: IncomingMessage, response: ServerResponse): Promise<Record<string, unknown> | null> {
   const declaredLength = Number(request.headers['content-length'] ?? 0);
   if (!Number.isFinite(declaredLength) || declaredLength < 0 || declaredLength > AUTH_BODY_LIMIT) {
     sendJson(response, 413, { error: 'Request body is too large.' });

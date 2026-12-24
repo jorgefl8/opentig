@@ -26,9 +26,11 @@ export interface ServerFeatures {
   fileVersions: boolean;
   /** `refs.pull` with `fastForwardOnly`, which Pull all in the repository list needs. */
   fastForwardPull: boolean;
+  /** `repository.importEntries` and uploads: files dropped into Files from outside the app. */
+  fileImports: boolean;
 }
 
-export const NO_SERVER_FEATURES: ServerFeatures = { actionJobLogs: false, fileHistory: false, pullRequestFiles: false, repositoryPerClient: false, worktreeRepair: false, commitAuthorAvatars: false, fileVersions: false, fastForwardPull: false };
+export const NO_SERVER_FEATURES: ServerFeatures = { actionJobLogs: false, fileHistory: false, pullRequestFiles: false, repositoryPerClient: false, worktreeRepair: false, commitAuthorAvatars: false, fileVersions: false, fastForwardPull: false, fileImports: false };
 
 export function serverFeatures(identity: OpenTigServerIdentity | undefined): ServerFeatures {
   return {
@@ -40,6 +42,7 @@ export function serverFeatures(identity: OpenTigServerIdentity | undefined): Ser
     commitAuthorAvatars: identity?.commitAuthorAvatars === true,
     fileVersions: identity?.fileVersions === true,
     fastForwardPull: identity?.fastForwardPull === true,
+    fileImports: identity?.fileImports === true,
   };
 }
 
