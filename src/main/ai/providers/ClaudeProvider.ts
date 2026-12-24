@@ -7,9 +7,9 @@ import type { CliProcessRunner } from '../CliProcessRunner';
 import type { CliResolver } from '../CliResolver';
 import { DEFAULT_MODEL, type AiProvider, type ProviderGenerateInput } from '../types';
 import { claudeUsage } from '../usage';
-import { requireSuccess } from './provider-utils';
+import { requireSuccess, toClaudeSchema } from './provider-utils';
 
-const MODELS = [DEFAULT_MODEL, { id: 'sonnet', label: 'Sonnet' }, { id: 'opus', label: 'Opus' }, { id: 'haiku', label: 'Haiku' }];
+const MODELS = [DEFAULT_MODEL, { id: 'sonnet', label: 'Sonnet' }, { id: 'opus', label: 'Opus' }, { id: 'haiku', label: 'Haiku' }, { id: 'fable', label: 'Fable' }];
 
 export class ClaudeProvider implements AiProvider {
   readonly id = 'claude' as const;
@@ -27,14 +27,14 @@ export class ClaudeProvider implements AiProvider {
     return {
       ...detectionFields(detected), id: this.id, label: 'Claude Code', availability: loggedIn ? 'ready' : 'error', installed: true,
       authStatus: loggedIn ? 'authenticated' : 'unauthenticated', version: detected.version ?? '',
-      ...(!loggedIn ? { message: 'Run claude auth login.' } : {}), models: MODELS, checkedAt,
+      ...(!loggedIn ? { message: 'Not signed in.' } : {}), models: MODELS, checkedAt,
     };
   }
 
   async generate(input: ProviderGenerateInput) {
     const executable = requireCandidate(await selectCli(this.resolver, this.runner, 'claude', { runOptions: { signal: input.signal } }), this.id);
     return withGenerationEnvironment('claude', executable.env, async (options) => {
-      const args = ['-p', '--output-format', 'json', '--json-schema', JSON.stringify(input.schema), '--tools', '', '--no-session-persistence', '--safe-mode', '--setting-sources', '', '--settings', '{"disableAllHooks":true}', '--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}', '--disallowedTools', 'mcp__*'];
+      const args = ['-p', '--output-format', 'json', '--json-schema', JSON.stringify(toClaudeSchema(input.schema)), '--tools', '', '--no-session-persistence', '--safe-mode', '--setting-sources', '', '--settings', '{"disableAllHooks":true}', '--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}', '--disallowedTools', 'mcp__*'];
       if (input.model !== 'default') args.push('--model', input.model);
       const result = await runCandidate(this.runner, executable, args, { ...options, stdin: input.prompt, timeoutMs: AI_PROVIDER_TIMEOUT_MS, signal: input.signal, removeEnv: [...(options.removeEnv ?? []), 'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN'] });
       requireSuccess(result, this.id, 'claude-generate');

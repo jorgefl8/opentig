@@ -32,6 +32,11 @@ describe('requireSuccess', () => {
 });
 
 describe('cliDiagnostic', () => {
+  it('reads why Claude Code refused, which comes where the answer would', () => {
+    const stdout = JSON.stringify({ type: 'result', is_error: true, result: 'This model requires usage credits.' });
+    expect(cliDiagnostic({ exitCode: 1, stdout, stderr: '' })).toBe('This model requires usage credits.');
+  });
+
   it('prefers turn.failed over an earlier item warning', () => {
     const stdout = [
       '{"type":"item.completed","item":{"id":"item_0","type":"error","message":"Model metadata missing"}}',

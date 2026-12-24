@@ -75,7 +75,7 @@ export class CommitMessageService {
     }
     const provider = this.providers.get(input.harness);
     if (!provider) throw new AiOperationError({ code: 'AI_PROCESS_FAILED', operation: 'ai-generate', harness: input.harness, message: 'Invalid AI harness.' });
-    const status = await provider.status();
+    const status = await provider.status(false, true);
     if (!status.installed) throw new AiOperationError({ code: 'AI_CLI_NOT_FOUND', operation: 'ai-generate', harness: input.harness, message: `${status.label} is not installed.` });
     if (status.authStatus === 'unauthenticated') throw new AiOperationError({ code: 'AI_AUTH_REQUIRED', operation: 'ai-generate', harness: input.harness, message: `Sign in to ${status.label} to generate the message.` });
     throwIfCancelled(externalSignal, input.harness);

@@ -1,3 +1,4 @@
+import { sanitizeDiagnostic, withDetail } from './providers/provider-utils';
 import { cleanEnvironment } from './CliEnvironment';
 import { spawnSync, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -160,16 +161,18 @@ function throwIfV2Failed(status: number, payload: unknown, signal: AbortSignal):
   if (signal.aborted) throw new AiOperationError({ code: 'AI_CANCELLED', operation: 'opencode-generate', harness: 'opencode', message: 'Generation canceled.' });
   const message = payload && typeof payload === 'object' && 'message' in payload && typeof payload.message === 'string' ? payload.message : '';
   const raw = message.toLowerCase();
+  // What the provider answered, such as when its limit resets.
+  const detail = sanitizeDiagnostic(message);
   if (status === 401 || /not logged|login required|unauth|authentication|sign in/.test(raw)) {
-    throw new AiOperationError({ code: 'AI_AUTH_REQUIRED', operation: 'opencode-generate', harness: 'opencode', message: 'Sign in to OpenCode to generate the message.' });
+    throw new AiOperationError({ code: 'AI_AUTH_REQUIRED', operation: 'opencode-generate', harness: 'opencode', message: withDetail('Sign in to OpenCode to generate the message.', detail) });
   }
   if (status === 429 || /rate.?limit|quota|usage limit|too many requests|credit/.test(raw)) {
-    throw new AiOperationError({ code: 'AI_RATE_LIMITED', operation: 'opencode-generate', harness: 'opencode', message: 'OpenCode rejected the request because of a usage limit.', retryable: true });
+    throw new AiOperationError({ code: 'AI_RATE_LIMITED', operation: 'opencode-generate', harness: 'opencode', message: withDetail('OpenCode rejected the request because of a usage limit.', detail), retryable: true });
   }
   if (/model.*(not found|unavailable|invalid|access)|unknown model|no model specified/.test(raw)) {
-    throw new AiOperationError({ code: 'AI_MODEL_UNAVAILABLE', operation: 'opencode-generate', harness: 'opencode', message: 'The selected model is unavailable.' });
+    throw new AiOperationError({ code: 'AI_MODEL_UNAVAILABLE', operation: 'opencode-generate', harness: 'opencode', message: withDetail('The selected model is unavailable.', detail) });
   }
-  throw new AiOperationError({ code: 'AI_PROCESS_FAILED', operation: 'opencode-generate', harness: 'opencode', message: 'OpenCode could not generate the message.', retryable: true });
+  throw new AiOperationError({ code: 'AI_PROCESS_FAILED', operation: 'opencode-generate', harness: 'opencode', message: withDetail('OpenCode could not generate the message.', detail), retryable: true });
 }
 
 async function waitForListenUrl(subprocess: OpenCodeChild, timeoutMs: number, signal?: AbortSignal): Promise<string> {

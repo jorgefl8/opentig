@@ -5,7 +5,7 @@ import path from 'node:path';
 import type { AiHarnessStatus, AiModelOption } from '../../../shared/contracts';
 import { AI_PROVIDER_TIMEOUT_MS } from '../../../shared/ai-timeouts';
 import type { CliProcessRunner } from '../CliProcessRunner';
-import type { CliResolver } from '../CliResolver';
+import type { CliCandidate, CliResolver } from '../CliResolver';
 import { parseJsonPayload } from '../CommitMessagePrompt';
 import { DEFAULT_MODEL, type AiProvider, type ProviderGenerateInput } from '../types';
 import { codexUsage } from '../usage';
@@ -15,7 +15,7 @@ export class CodexProvider implements AiProvider {
   readonly id = 'codex' as const;
   constructor(private readonly resolver: CliResolver, private readonly runner: CliProcessRunner) {}
 
-  async status(forceRefresh = false): Promise<AiHarnessStatus> {
+  async status(forceRefresh = false, sessionOnly = false): Promise<AiHarnessStatus> {
     const checkedAt = new Date().toISOString();
     const detected = await selectCli(this.resolver, this.runner, 'codex', { forceRefresh });
     const failure = detectionFailure(detected, { id: this.id, label: 'Codex', models: [DEFAULT_MODEL], checkedAt });
@@ -23,14 +23,24 @@ export class CodexProvider implements AiProvider {
     const executable = requireCandidate(detected, this.id);
     const login = await runCandidate(this.runner, executable, ['login', 'status']);
     if (login.exitCode !== 0 || !/logged in/i.test(`${login.stdout}\n${login.stderr}`)) {
-      return { ...detectionFields(detected), id: this.id, label: 'Codex', availability: 'error', installed: true, authStatus: 'unauthenticated', version: detected.version ?? '', message: 'Run codex login.', models: [DEFAULT_MODEL], checkedAt };
+      return { ...detectionFields(detected), id: this.id, label: 'Codex', availability: 'error', installed: true, authStatus: 'unauthenticated', version: detected.version ?? '', message: 'Not signed in.', models: [DEFAULT_MODEL], checkedAt };
     }
-    const catalog = await runCandidate(this.runner, executable, ['debug', 'models', '--bundled']);
-    const models = catalog.exitCode === 0 ? parseCodexModels(catalog.stdout) : [DEFAULT_MODEL];
+    if (sessionOnly) return { ...detectionFields(detected), id: this.id, label: 'Codex', availability: 'ready', installed: true, authStatus: 'authenticated', version: detected.version ?? '', models: [DEFAULT_MODEL], checkedAt };
+    const models = await this.loadModels(executable);
     return {
       ...detectionFields(detected), id: this.id, label: 'Codex', availability: models.length > 1 ? 'ready' : 'warning', installed: true, authStatus: 'authenticated',
       version: detected.version ?? '', ...(models.length > 1 ? {} : { message: 'Available; the model catalog could not be verified.' }), models, checkedAt,
     };
+  }
+
+  /** The models this account has, or, when they can't be read, those the CLI ships with. */
+  private async loadModels(executable: CliCandidate): Promise<AiModelOption[]> {
+    for (const args of [['debug', 'models'], ['debug', 'models', '--bundled']]) {
+      const catalog = await runCandidate(this.runner, executable, args).catch(() => null);
+      const models = catalog?.exitCode === 0 ? parseCodexModels(catalog.stdout) : [DEFAULT_MODEL];
+      if (models.length > 1) return models;
+    }
+    return [DEFAULT_MODEL];
   }
 
   async generate(input: ProviderGenerateInput) {
@@ -56,7 +66,7 @@ export class CodexProvider implements AiProvider {
 function parseCodexModels(raw: string): AiModelOption[] {
   try {
     const parsed = JSON.parse(raw) as { models?: Array<{ slug?: unknown; display_name?: unknown; visibility?: unknown }> };
-    const options = (parsed.models ?? []).filter((item) => typeof item.slug === 'string' && item.visibility !== 'hidden').map((item) => ({ id: item.slug as string, label: typeof item.display_name === 'string' ? item.display_name : item.slug as string }));
+    const options = (parsed.models ?? []).filter((item) => typeof item.slug === 'string' && item.visibility !== 'hidden' && item.visibility !== 'hide').map((item) => ({ id: item.slug as string, label: typeof item.display_name === 'string' ? item.display_name : item.slug as string }));
     return [DEFAULT_MODEL, ...options];
   } catch { return [DEFAULT_MODEL]; }
 }
