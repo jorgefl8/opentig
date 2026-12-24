@@ -99,4 +99,9 @@ export interface OpenTigServerIdentity {
    * `/api/uploads`. Absent on servers older than them.
    */
   fileImports?: true;
+  /**
+   * Answers `ai:accounts`, `ai:executables` and the `ai:sign-in-*` commands, and keeps
+   * `aiAccountHomes` among the preferences. Absent on servers older than them.
+   */
+  aiAccounts?: true;
 }

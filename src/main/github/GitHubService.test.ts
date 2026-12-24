@@ -25,7 +25,7 @@ function fixture(reply: (args: string[]) => CliRunResult | Promise<CliRunResult>
     return args[0] === '--version' || args[0] === 'auth' ? ok('ready') : reply(args);
   });
   const service = new GitHubService(
-    { discover: async () => [{ executable: 'gh', alias: 'gh', source: 'process-path', env: { PATH: '/fixture/bin' } }], warning: async () => undefined } as unknown as CliResolver,
+    { accountHome: () => undefined, discover: async () => [{ executable: 'gh', alias: 'gh', source: 'process-path', env: { PATH: '/fixture/bin' } }], warning: async () => undefined } as unknown as CliResolver,
     { run } as unknown as CliProcessRunner,
     { onInvalidate: () => undefined, readScope: (cwd: string) => cwd, run: async (_cwd: string, args: string[], options?: { stdin?: string }) => {
       const custom = gitReply(args, options?.stdin);

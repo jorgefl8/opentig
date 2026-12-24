@@ -1,7 +1,8 @@
+import { AiAccounts } from '../ai/AiAccounts';
 import { RepositoryAiInstructions } from '../ai/RepositoryAiInstructions';
 import type { OpenTigPlatform, OpenTigRuntimeMode } from '../../shared/contracts';
 import path from 'node:path';
-import { aiExecutablePathsKey } from '../../shared/ai-status';
+import { aiSetupKey } from '../../shared/ai-status';
 import { CliProcessRunner } from '../ai/CliProcessRunner';
 import { CliResolver } from '../ai/CliResolver';
 import { CommitMessageService } from '../ai/CommitMessageService';
@@ -81,8 +82,9 @@ export async function createOpenTigRuntime(
   const aiInstructions = new RepositoryAiInstructions(repositories, settings);
   const ai = new CommitMessageService(operations, providers, aiLog, () => cliResolver.invalidate(), {
     store: new AiStatusStore(path.join(path.dirname(options.settingsPath), 'ai-statuses.json')),
-    key: () => aiExecutablePathsKey(settings.preferences.aiExecutablePaths),
+    key: () => aiSetupKey(settings.preferences),
   }, aiInstructions);
+  const aiAccounts = new AiAccounts(cliResolver, cliRunner, () => settings.preferences, () => ai.invalidateStatuses());
   const prDrafts = new PullRequestDraftService(operations, providers, aiLog, aiInstructions);
   let runtime: OpenTigRuntime | null = null;
   const githubAccounts = new GitHubAccountsService(cliResolver, cliRunner, git, settings,
@@ -135,6 +137,7 @@ export async function createOpenTigRuntime(
     watcher,
     clients,
     ai,
+    aiAccounts,
     aiInstructions,
     cliRunner,
     aiLog,

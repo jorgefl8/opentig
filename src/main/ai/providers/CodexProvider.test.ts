@@ -11,7 +11,7 @@ const temporaryDirectories: string[] = [];
 afterEach(async () => { await Promise.all(temporaryDirectories.splice(0).map(dir => rm(dir, { recursive: true, force: true }))); });
 
 function resolver(executable: string | null, codexHome: string): CliResolver {
-  return { discover: vi.fn(async () => executable ? [{ executable, alias: 'codex', source: 'process-path', env: { CODEX_HOME: codexHome } }] : []), warning: async () => undefined } as unknown as CliResolver;
+  return { accountHome: () => undefined, discover: vi.fn(async () => executable ? [{ executable, alias: 'codex', source: 'process-path', env: { CODEX_HOME: codexHome } }] : []), warning: async () => undefined } as unknown as CliResolver;
 }
 
 describe('CodexProvider.generate', () => {

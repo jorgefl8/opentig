@@ -8,7 +8,7 @@ vi.mock('../open-code-server', () => ({ startOpenCodeV2Server: vi.fn(), generate
 afterEach(() => vi.resetAllMocks());
 
 function fixture(candidates: string[], versions: Record<string, string> = {}) {
-  const resolver = { discover: vi.fn(async () => candidates.map((executable) => ({ executable, alias: 'opencode', source: 'process-path', env: { PATH: '/fixture/bin', XDG_DATA_HOME: '/nonexistent-opentig-unit-fixture' } }))), warning: async () => undefined } as unknown as CliResolver;
+  const resolver = { accountHome: () => undefined, discover: vi.fn(async () => candidates.map((executable) => ({ executable, alias: 'opencode', source: 'process-path', env: { PATH: '/fixture/bin', XDG_DATA_HOME: '/nonexistent-opentig-unit-fixture' } }))), warning: async () => undefined } as unknown as CliResolver;
   const run = vi.fn(async (executable: string, args: string[]) => ({
     exitCode: 0, stderr: '',
     stdout: args[0] === '--version' ? versions[executable] ?? '2.0.22'
@@ -74,10 +74,16 @@ describe('OpenCodeProvider', () => {
     expect(startOpenCodeV2Server).not.toHaveBeenCalled();
   });
 
+  it('does not wait for the model catalog before generating', async () => {
+    const { provider, run } = fixture(['/bin/opencode']);
+    expect(await provider.status(false, true)).toMatchObject({ installed: true, authStatus: 'unknown' });
+    expect(run.mock.calls.map((call) => call[1])).toEqual([['--version']]);
+  });
+
   it('reports an absent CLI and forwards refresh to the resolver', async () => {
     const { provider, resolver } = fixture([]);
     expect(await provider.status(true)).toMatchObject({ installed: false, availability: 'error' });
-    expect(resolver.discover).toHaveBeenCalledWith('opencode', true);
+    expect(resolver.discover).toHaveBeenCalledWith('opencode', true, undefined);
     await expect(provider.generate(input)).rejects.toMatchObject({ detail: { code: 'AI_CLI_NOT_FOUND' } });
   });
 

@@ -36,7 +36,7 @@ export class GrokProvider implements AiProvider {
         if (result.exitCode !== 0) return { ...installed, availability: 'warning', authStatus: 'unknown', message: 'Could not check Grok authentication or models. Check again or run grok models in a terminal.' };
         const { authStatus, models } = parseGrokModels(result.stdout);
         return { ...installed, models, authStatus, availability: authStatus === 'unauthenticated' ? 'error' : authStatus === 'authenticated' && models.length > 1 ? 'ready' : 'warning',
-          ...(authStatus === 'unauthenticated' ? { message: 'Run grok login, or provide XAI_API_KEY to the OpenTig process.' } : authStatus === 'unknown' ? { message: 'Could not confirm Grok authentication.' } : {}) };
+          ...(authStatus === 'unauthenticated' ? { message: 'Sign in, or provide XAI_API_KEY to the OpenTig process.' } : authStatus === 'unknown' ? { message: 'Could not confirm Grok authentication.' } : {}) };
       } catch (error) {
         return { ...installed, availability: 'error', authStatus: 'unknown', message: error instanceof AiOperationError ? error.message : 'Could not verify Grok execution controls.' };
       }
@@ -91,8 +91,9 @@ export class GrokProvider implements AiProvider {
 
   private async withEnvironment<T>(run: (options: CliRunOptions) => Promise<T>): Promise<T> {
     const temporary = await mkdtemp(path.join(os.tmpdir(), 'opentig-grok-'));
-    const userGrokHome = process.env.GROK_HOME || path.join(os.homedir(), '.grok');
-    const authPath = path.resolve(process.env.GROK_AUTH_PATH || path.join(userGrokHome, 'auth.json'));
+    const account = this.resolver.accountHome(this.id);
+    const userGrokHome = account ?? (process.env.GROK_HOME || path.join(os.homedir(), '.grok'));
+    const authPath = path.resolve(!account && process.env.GROK_AUTH_PATH || path.join(userGrokHome, 'auth.json'));
     const privateGrokHome = path.join(temporary, '.grok');
     try {
       await mkdir(privateGrokHome, { mode: 0o700 });

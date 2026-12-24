@@ -472,6 +472,40 @@ export interface AiHarnessStatus {
   checkedAt: string;
 }
 
+/** CLIs that keep one account per data folder. OpenCode signs in to each provider instead. */
+export type AiAccountHarnessId = Exclude<AiHarnessId, 'opencode'>;
+
+export interface AiAccount {
+  /** The CLI's data folder that holds it. */
+  home: string;
+  /** The same, short enough to show. */
+  folder: string;
+  isDefault: boolean;
+  selected: boolean;
+  /** `missing`: the chosen folder no longer exists. */
+  state: 'signed-in' | 'signed-out' | 'unknown' | 'missing';
+  /** Only Claude Code says whose it is. */
+  email?: string;
+  plan?: string;
+}
+
+export interface AiExecutable { path: string; source: NonNullable<AiHarnessStatus['executableSource']>; version?: string }
+
+export interface AiSignIn {
+  id: string;
+  harness: AiAccountHarnessId;
+  home: string;
+  /** `waiting` for the user on the provider's page; `checking` the code they pasted. */
+  state: 'starting' | 'waiting' | 'checking' | 'succeeded' | 'failed' | 'cancelled' | 'expired';
+  /** The provider's page, while it waits. */
+  url?: string;
+  /** To type on that page. */
+  code?: string;
+  /** The page gives a code to paste here instead. */
+  needsCode: boolean;
+  message?: string;
+}
+
 export interface GenerateCommitMessageInput {
   repositoryId: string;
   harness: AiHarnessId;
@@ -1013,6 +1047,8 @@ export interface Preferences {
   commitMessageHarness: AiHarnessId;
   commitMessageModels: Partial<Record<AiHarnessId, string>>;
   aiExecutablePaths: Partial<Record<AiHarnessId, string>>;
+  /** The data folder of the account each CLI uses; none for the CLI's own default. */
+  aiAccountHomes: Partial<Record<AiHarnessId, string>>;
   shortcutOverrides: ShortcutOverrides;
   doubleControlShortcutEnabled: boolean;
   /** Seconds between background `git fetch` checks. `0` disables periodic fetch. */
@@ -1286,6 +1322,14 @@ export interface OpenTigApi {
     repositoryInstructions(repositoryId: string): Promise<RepositoryAiInstructionsStatus>;
     setRepositoryInstructions(repositoryId: string, enabled: boolean): Promise<RepositoryAiInstructionsStatus>;
     statuses(forceRefresh?: boolean): Promise<AiHarnessStatus[]>;
+    /** These, up to `cancelSignIn`, only on a server with `aiAccounts`. */
+    accounts(harness: AiAccountHarnessId): Promise<AiAccount[]>;
+    executables(harness: AiHarnessId): Promise<AiExecutable[]>;
+    /** Runs the CLI's own sign-in; `signInStatus` says how it goes. */
+    startSignIn(harness: AiAccountHarnessId, home: string): Promise<AiSignIn>;
+    signInStatus(id: string): Promise<AiSignIn>;
+    submitSignInCode(id: string, code: string): Promise<AiSignIn>;
+    cancelSignIn(id: string): Promise<void>;
     generateCommitMessage(input: GenerateCommitMessageInput): Promise<GeneratedCommitMessage>;
     /** Local diagnostic history of AI runs. Metadata only; never prompts. */
     log(): Promise<AiLogEntry[]>;
@@ -1408,7 +1452,7 @@ export const IPC = {
   branchDelete: 'refs:delete-branch', worktreeRemove: 'refs:remove-worktree', worktreeRepair: 'refs:repair-worktree',
   remoteBranchDetails: 'refs:remote-branch-details', trackingBranchCreate: 'refs:create-tracking-branch', remoteBranchDelete: 'refs:delete-remote-branch', branchesFetch: 'refs:fetch-branches',
   aiRepositoryInstructions: 'ai:repository-instructions', aiSetRepositoryInstructions: 'ai:set-repository-instructions',
-  aiStatuses: 'ai:statuses', aiGenerateCommitMessage: 'ai:generate-commit-message', aiCancelGeneration: 'ai:cancel-generation', aiLog: 'ai:log', aiClearLog: 'ai:clear-log',
+  aiStatuses: 'ai:statuses', aiAccounts: 'ai:accounts', aiExecutables: 'ai:executables', aiSignInStart: 'ai:sign-in-start', aiSignInStatus: 'ai:sign-in-status', aiSignInCode: 'ai:sign-in-code', aiSignInCancel: 'ai:sign-in-cancel', aiGenerateCommitMessage: 'ai:generate-commit-message', aiCancelGeneration: 'ai:cancel-generation', aiLog: 'ai:log', aiClearLog: 'ai:clear-log',
   diagnosticsList: 'diagnostics:list', diagnosticsClear: 'diagnostics:clear', diagnosticsRecord: 'diagnostics:record',
   githubAccountsStatus: 'github:accounts-status', githubSetDefaultAccount: 'github:set-default-account', githubSetOrganizationAccount: 'github:set-organization-account', githubRepositoryAccount: 'github:repository-account', githubSetRepositoryAccount: 'github:set-repository-account',
   githubStatus: 'github:status', githubRepositoryInfo: 'github:repository-info', githubPrForBranch: 'github:pr-for-branch', githubPrList: 'github:pr-list', githubPrView: 'github:pr-view', githubPrLiveState: 'github:pr-live-state', githubPrConversation: 'github:pr-conversation', githubPrAction: 'github:pr-action', githubPrUpdate: 'github:pr-update', githubPrComment: 'github:pr-comment', githubPrReview: 'github:pr-review', githubPrEntryEdit: 'github:pr-entry-edit', githubPrEntryDelete: 'github:pr-entry-delete',

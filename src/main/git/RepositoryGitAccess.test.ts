@@ -41,7 +41,7 @@ async function fixture(external = false) {
     return result(JSON.stringify({ permissions: { push: true } }));
   });
   const runner = { run } as unknown as CliProcessRunner;
-  const resolver = { discover: async () => [{ executable: 'gh', alias: 'gh', source: 'process-path', env: {} }], warning: async () => undefined } as unknown as CliResolver;
+  const resolver = { accountHome: () => undefined, discover: async () => [{ executable: 'gh', alias: 'gh', source: 'process-path', env: {} }], warning: async () => undefined } as unknown as CliResolver;
   const accounts = new GitHubAccountsService(resolver, runner, process, f.settings);
   const service = new RepositoryGitAccess(process, f.repositories, accounts, runner); service.install();
   const operations = new GitRepositoryOperations(process, f.repositories, new FileService(process, f.repositories)); operations.access = service;

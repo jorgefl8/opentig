@@ -44,7 +44,7 @@ async function fixture(reply: (args: string[], options: CliRunOptions) => Promis
     if (args[0] === 'api' && args[1] === 'user') return result(options.env?.GH_TOKEN === token('bob') ? 'bob' : 'alice');
     return reply(args, options);
   });
-  const resolver = { discover: async () => [{ executable: 'gh', alias: 'gh', source: 'process-path', env: {} }], warning: async () => undefined } as unknown as CliResolver;
+  const resolver = { accountHome: () => undefined, discover: async () => [{ executable: 'gh', alias: 'gh', source: 'process-path', env: {} }], warning: async () => undefined } as unknown as CliResolver;
   const runner = { run } as unknown as CliProcessRunner;
   const accounts = new GitHubAccountsService(resolver, runner, git, settings);
   for (const repo of repos) await accounts.setSelection(repo, { mode: 'account', host: 'github.com', login: repo.id });

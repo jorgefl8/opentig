@@ -157,6 +157,12 @@ Partially staged files, staged renames, or other unreliable file inventories blo
 
 </details>
 
+### Accounts and sign-in
+
+To list accounts, OpenTig asks each CLI for its own status, once for every data folder it finds. It never opens their credentials. Claude Code's answer includes the account's email and plan, which are shown in Settings and not saved.
+
+Signing in runs the CLI's own command, which keeps the session in its own folder. OpenTig passes on the sign-in link and code, and the code you paste for Claude Code, only to the browser or window that started it; none of them is saved or logged, and they are forgotten when the sign-in ends. As with every operation, any paired browser can start one.
+
 ### Provider isolation and requirements
 
 Commit and PR generation runs in a temporary working directory outside the repository. Provider-specific controls limit what each CLI can load or execute. For setup and supported versions, see [AI assistance](ai-assistance.md#supported-clis).
@@ -180,7 +186,7 @@ Both temporary directories are removed on completion, error, and cancellation.
 
 Generation uses safe mode with no built-in or MCP tools, no user/project setting sources, disabled hooks, and no session persistence. **Administrator-managed Claude policy still applies.**
 
-**Only a `claude auth login` session or `CLAUDE_CODE_OAUTH_TOKEN` can authenticate generation.** OpenTig removes `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, and `CLAUDE_*` variables other than `CLAUDE_CONFIG_DIR` and `CLAUDE_CODE_OAUTH_TOKEN` from its environment, so API-key and Bedrock/Vertex configurations are not used.
+**Only a `claude auth login` session or `CLAUDE_CODE_OAUTH_TOKEN` can authenticate generation.** OpenTig removes `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, and `CLAUDE_*` variables other than `CLAUDE_CONFIG_DIR` and `CLAUDE_CODE_OAUTH_TOKEN` from its environment, and the token too when you chose an account that isn't the default, so API-key and Bedrock/Vertex configurations are not used.
 
 **OpenCode**
 

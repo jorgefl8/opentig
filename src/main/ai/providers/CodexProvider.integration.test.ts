@@ -39,7 +39,7 @@ describe.skipIf(!executable)('Codex isolated generation real CLI contract', () =
       const controlled = [...args.slice(0, -1), ...configs.flatMap(config => ['--config', config]), '-'];
       return runner.run(command, controlled, options);
     } } as unknown as CliProcessRunner;
-    const resolver = { discover: async () => [{ executable: executable!, alias: 'codex', source: 'configured', env: { CODEX_HOME: userHome } }], warning: async () => undefined } as unknown as CliResolver;
+    const resolver = { accountHome: () => undefined, discover: async () => [{ executable: executable!, alias: 'codex', source: 'configured', env: { CODEX_HOME: userHome } }], warning: async () => undefined } as unknown as CliResolver;
     try {
       await expect(new CodexProvider(resolver, isolatedRunner).generate({ repositoryPath: repository, prompt: 'Return a JSON subject and body.', schema: { type: 'object', properties: { subject: { type: 'string' }, body: { type: 'string' } }, required: ['subject', 'body'] }, model: 'default', signal: new AbortController().signal })).rejects.toMatchObject({ detail: { code: 'AI_PROCESS_FAILED' } });
       expect(requests.length).toBeGreaterThan(0);

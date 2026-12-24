@@ -37,7 +37,7 @@ function fixture({ reads, stack = ok({ data: { repository: { pr12: { stack: null
   });
   const accounts = { revisionFor: () => revision, authRevision: 1, onChange: () => () => undefined, context: () => ({ state: 'ready', login, revision }), authenticate: async () => ({ auth: { env: {} }, executable: { executable: 'gh', alias: 'gh', source: 'process-path', env: {} }, context: { login, revision } }) } as unknown as GitHubAccountsService;
   const service = new GitHubService(
-    { discover: async () => [], warning: async () => undefined } as unknown as CliResolver,
+    { accountHome: () => undefined, discover: async () => [], warning: async () => undefined } as unknown as CliResolver,
     { run } as unknown as CliProcessRunner,
     { onInvalidate: () => undefined, readScope: (cwd: string) => cwd, run: async () => ({ stdout: Buffer.from('https://github.com/example/demo.git') }) } as unknown as GitProcess,
     { get: () => ({ path: '.', commonDir: '.git', id: 'repo' }) } as unknown as RepositoryService,
