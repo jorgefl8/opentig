@@ -74,6 +74,8 @@ test('Pull all fast-forwards the repositories it can and says why it left the ot
     await repositoryPicker(page).click();
     await expect(row(page, 'diverged')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Pull diverged' })).toBeHidden();
+    // Reopening the list doesn't repeat a check still running, which would miss what is pushed next.
+    await expect(list(page).getByRole('img', { name: 'Checking for changes' })).toHaveCount(0, { timeout: 30_000 });
     await expect(pullAllButton(page)).toBeHidden();
     await page.keyboard.press('Escape');
 

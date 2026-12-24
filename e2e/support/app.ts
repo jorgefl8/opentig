@@ -49,7 +49,8 @@ export async function addRepository(page: Page, repository: { path: string; name
   await folderPath.press('Enter');
   await expect(dialog.getByText('This folder is a Git repository')).toBeVisible();
   await dialog.getByRole('button', { name: 'Add repository' }).click();
-  await expect(dialog).toBeHidden();
+  // It closes once the repository has been read, which can take several seconds on a busy machine.
+  await expect(dialog).toBeHidden({ timeout: 15_000 });
   await expect(repositoryPicker(page)).toContainText(repository.name);
 }
 
