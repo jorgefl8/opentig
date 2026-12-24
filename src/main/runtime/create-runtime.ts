@@ -23,6 +23,7 @@ import { RepositoryService } from '../git/RepositoryService';
 import { SearchService } from '../git/SearchService';
 import { GitHubAccountsService } from '../github/GitHubAccountsService';
 import { GitHubStatusStore } from '../persistence/GitHubStatusStore';
+import { GitHubSignIn } from '../github/GitHubSignIn';
 import { GitHubService } from '../github/GitHubService';
 import { GitHubReadCache } from '../github/GitHubReadCache';
 import { RepositorySnapshotStore } from '../persistence/RepositorySnapshotStore';
@@ -138,6 +139,7 @@ export async function createOpenTigRuntime(
     clients,
     ai,
     aiAccounts,
+    githubSignIn: new GitHubSignIn(githubAccounts, cliRunner),
     aiInstructions,
     cliRunner,
     aiLog,

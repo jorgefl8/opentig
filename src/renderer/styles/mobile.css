@@ -43,7 +43,7 @@
   html input:not([type="checkbox"]):not([type="range"]), html textarea, html select { font-size: 16px; }
   html [data-slot="button"] { min-height: 40px; }
   /* Phone shapes: fields are 44px with a softer corner and primary buttons are pills. List rows stay square. */
-  html .field-input, html .onboarding-input, html .onboarding-identity input, html .pairing-page input, html .local-refs-create-branch > input,
+  html .field-input, html .onboarding-input, html .pairing-page input, html .local-refs-create-branch > input,
   html .search-input, html [data-slot="textarea"],
   html button[role="combobox"]:not(.plain-select) { min-height: 44px; border-radius: 14px; }
   /* The one field above a list, on a soft surface instead of a border. */
@@ -158,9 +158,7 @@
   }
   html .image-preview-canvas[data-sizing="fit"] { padding-bottom: calc(24px + var(--mobile-nav-clearance)); }
   /* What docks at a list's end already sits above the bar, so the list needs no room of its own. */
-  html .sidebar:has(> .onboarding-checklist) :is(.changes-scroll, .mobile-files-scroll, .history-scroll, .search-results, .pulls-scroll),
   html .mobile-files-view:has(> .mobile-file-selection-actions) .mobile-files-scroll { padding-bottom: 8px; scroll-padding-bottom: 8px; }
-  html .onboarding-checklist { margin-bottom: var(--mobile-nav-clearance); }
   html [data-sileo-viewport][data-position^="bottom"] { bottom: var(--mobile-nav-clearance); }
   html[data-mobile-keyboard="true"] [data-sileo-viewport][data-position^="bottom"] { bottom: env(safe-area-inset-bottom); }
   /* A sheet would cover the corner toasts use, and hide why what it asked for failed. */
@@ -445,9 +443,8 @@
 
   html .welcome { height: 100%; justify-content: flex-start; overflow-y: auto; padding: max(40px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom)); }
   html .welcome::before, html .welcome::after { content: ''; flex: 1 0 0; }
-  html .welcome section { width: 100%; margin-top: 28px; }
+  html .welcome-repositories { width: 100%; margin-top: 28px; }
   html .welcome > * { flex-shrink: 0; }
-  html .welcome .shortcut { display: none; }
   html .pairing-page, html .access-page { height: 100%; min-height: 0; overflow-y: auto; align-items: safe center; padding: 20px; }
   html .pairing-page section, html .access-page section { min-width: 0; padding: 20px; overflow-wrap: anywhere; }
 }

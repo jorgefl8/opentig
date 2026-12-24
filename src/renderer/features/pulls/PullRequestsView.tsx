@@ -2,7 +2,7 @@ import type { GitHubRepositoryAccount } from '@shared/github-accounts';
 import { KeptReadNotice } from '@/components/KeptReadNotice';
 import { TimeAgo } from '@/components/TimeAgo';
 import { PullRequestStackMenu } from './PullRequestStackMenu';
-import { memo, Suspense, useEffect, useRef } from 'react';
+import { memo, Suspense, useEffect, useRef, useState } from 'react';
 import { lazyWithPreload } from '@/lib/lazy-with-retry';
 import { useQuery } from '@tanstack/react-query';
 import { useVirtualizer } from '@tanstack/react-virtual';
@@ -17,6 +17,8 @@ import { useMobileLayout } from '@/lib/use-mobile-layout';
 import { ViewerTabs, ViewerTabsList, ViewerTabsPanel } from '@/components/ui/viewer-tabs';
 import { openOnGitHub } from './gh-utils';
 import { GitHubAvatar } from './GitHubAvatar';
+import { GitHubSignInDialog } from './GitHubSignInDialog';
+import { useServerFeatures } from '@/lib/server-features';
 import { GitHubSectionMenu } from './GitHubSectionMenu';
 import { pullRequestLiveStateQueryOptions } from './pull-request-live-state-query';
 import { LazyPullRequestViewer } from './pull-request-viewer-chunks';
@@ -75,6 +77,7 @@ export const PullRequestsView = memo(function PullRequestsView(props: PullReques
       </PullsNotice>
     );
   }
+  if (props.account?.signInNeeded && props.ghStatus?.installed) return <ConnectGitHub onConnected={props.onRefresh} />;
   if (props.account?.state === 'error' || (props.error && props.ghStatus === null)) {
     return <PullsNotice icon={<IconBrandGithub />} title="GitHub account unavailable">
       {props.account?.message ?? props.error}
@@ -87,21 +90,10 @@ export const PullRequestsView = memo(function PullRequestsView(props: PullReques
   if (!props.ghStatus.installed) {
     return (
       <PullsNotice icon={<IconBrandGithub />} title="GitHub CLI is required">
-        OpenTig uses your local <code>gh</code> session to read and create pull requests. It does not copy or store credentials.
+        OpenTig uses the <code>gh</code> session {window.opentigDesktop ? 'on this computer' : 'on the computer where it runs'} to read and create pull requests. It does not copy or store credentials.
         <span className="pulls-notice-actions">
-          <Button variant="outline" size="sm" onClick={() => props.onCopyCommand('winget install GitHub.cli')}><IconCopy /> Copy install command</Button>
-          <Button variant="ghost" size="sm" onClick={props.onRefresh}><IconRefresh /> Check again</Button>
-        </span>
-        <small>Download from cli.github.com, then check again.</small>
-      </PullsNotice>
-    );
-  }
-  if (props.ghStatus.authStatus === 'unauthenticated') {
-    return (
-      <PullsNotice icon={<IconBrandGithub />} title="Sign in to GitHub CLI">
-        Run <code>gh auth login</code> in a terminal to authenticate, then check again.
-        <span className="pulls-notice-actions">
-          <Button variant="outline" size="sm" onClick={() => props.onCopyCommand('gh auth login')}><IconCopy /> Copy command</Button>
+          <Button variant="outline" size="sm" nativeButton={false} render={<a href="https://cli.github.com" target="_blank" rel="noopener noreferrer" />}><IconExternalLink /> Open install guide</Button>
+          {window.opentigDesktop && <Button variant="ghost" size="sm" onClick={() => props.onCopyCommand('winget install GitHub.cli')}><IconCopy /> Copy install command</Button>}
           <Button variant="ghost" size="sm" onClick={props.onRefresh}><IconRefresh /> Check again</Button>
         </span>
       </PullsNotice>
@@ -264,6 +256,23 @@ function stateLabel(state: PullRequestState): string {
 
 function isDefaultStateFilter(states: PullRequestState[]): boolean {
   return states.length === 1 && states[0] === 'OPEN';
+}
+
+/** GitHub CLI is there with no account: signing in to one is all that is missing. */
+function ConnectGitHub({ onConnected }: { onConnected(): void }) {
+  const canSignIn = useServerFeatures().githubSignIn;
+  const [signingIn, setSigningIn] = useState(false);
+  return <>
+    <PullsNotice icon={<IconBrandGithub />} title="See your pull requests here">
+      Connect GitHub to review, comment and merge without leaving OpenTig.
+      <span className="pulls-notice-actions">
+        {canSignIn ? <Button size="sm" onClick={() => setSigningIn(true)}>Connect GitHub</Button>
+          : <>Run gh auth login on the computer where OpenTig runs.</>}
+        <Button variant="ghost" size="sm" onClick={onConnected}><IconRefresh /> Check again</Button>
+      </span>
+    </PullsNotice>
+    {signingIn && <GitHubSignInDialog onClose={() => setSigningIn(false)} onSignedIn={onConnected} />}
+  </>;
 }
 
 function PullsNotice({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {

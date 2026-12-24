@@ -1,48 +1,54 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { IconExternalLink } from '@tabler/icons-react';
-import { sileo } from 'sileo';
-import type { AiAccount, AiAccountHarnessId, AiSignIn } from '@shared/contracts';
+import type { CliSignIn } from '@shared/contracts';
 import { Button } from '@/components/ui/button';
 import { CopyButton } from '@/components/ui/copy-button';
 import { Dialog, DialogBody, DialogDescription, DialogError, DialogFooter, DialogHeader, DialogPopup, DialogTitle } from '@/components/ui/dialog';
 import { ShimmeringText } from '@/components/ui/shimmering-text';
 import { Spinner } from '@/components/ui/spinner';
-import { harnessLabel } from '@/features/ai/harness-copy';
-import { opentig } from '@/lib/opentig-api';
 
 const CHECK_EVERY_MS = 1_500;
-const isActive = (state: AiSignIn['state'] | undefined) => state === 'starting' || state === 'waiting' || state === 'checking';
+const isActive = (state: CliSignIn['state'] | undefined) => state === 'starting' || state === 'waiting' || state === 'checking';
 
-/** Signs in with the CLI's own command, run by the server: the provider's page can be opened on any device. */
-export function AiSignInDialog({ harness, account, onClose, onSignedIn }: {
-  harness: AiAccountHarnessId;
-  account: AiAccount;
+/** How a provider's sign-in is asked of the server. The functions stay the same between renders. */
+export interface CliSignInApi {
+  start(): Promise<CliSignIn>;
+  status(id: string): Promise<CliSignIn>;
+  cancel(id: string): Promise<void>;
+  submitCode?(id: string, code: string): Promise<CliSignIn>;
+}
+
+/** Signs in with a CLI's own command, run by the server: the provider's page can be opened on any device. */
+export function CliSignInDialog({ api, title, description, onClose, onSignedIn }: {
+  api: CliSignInApi;
+  title: string;
+  description: ReactNode;
   onClose(): void;
+  /** Followed by `onClose`. */
   onSignedIn(): void;
 }) {
-  const label = harnessLabel(harness);
   const [code, setCode] = useState('');
   const running = useRef<string | null>(null);
   const closed = useRef(false);
   const start = useMutation({
-    mutationFn: () => opentig.ai.startSignIn(harness, account.home),
+    mutationFn: () => api.start(),
     onSuccess: (signIn) => {
       running.current = signIn.id;
       // Closed while it was starting.
-      if (closed.current) void opentig.ai.cancelSignIn(signIn.id).catch(() => undefined);
+      if (closed.current) void api.cancel(signIn.id).catch(() => undefined);
     },
   });
   const id = start.data?.id;
   const followed = useQuery({
-    queryKey: ['ai', 'sign-in', id],
-    queryFn: () => opentig.ai.signInStatus(id!),
+    queryKey: ['cli-sign-in', id],
+    queryFn: () => api.status(id!),
     enabled: id !== undefined,
     refetchInterval: (query) => isActive(query.state.data?.state ?? 'starting') && !query.state.error ? CHECK_EVERY_MS : false,
     refetchIntervalInBackground: true,
     gcTime: 0,
   });
-  const submit = useMutation({ mutationFn: () => opentig.ai.submitSignInCode(id!, code.trim()), onSuccess: () => { setCode(''); void followed.refetch(); } });
+  const submit = useMutation({ mutationFn: () => api.submitCode!(id!, code.trim()), onSuccess: () => { setCode(''); void followed.refetch(); } });
   const signIn = followed.data ?? start.data;
   const failure = start.error ?? followed.error ?? submit.error;
 
@@ -52,18 +58,12 @@ export function AiSignInDialog({ harness, account, onClose, onSignedIn }: {
     begin();
     return () => {
       closed.current = true;
-      if (running.current) void opentig.ai.cancelSignIn(running.current).catch(() => undefined);
+      if (running.current) void api.cancel(running.current).catch(() => undefined);
     };
-  }, [begin]);
+  }, [api, begin]);
   const succeeded = signIn?.state === 'succeeded';
   const finish = useRef(() => undefined as void);
-  useEffect(() => {
-    finish.current = () => {
-      sileo.success({ title: `Signed in to ${label}`, description: account.folder });
-      onSignedIn();
-      onClose();
-    };
-  });
+  useEffect(() => { finish.current = () => { onSignedIn(); onClose(); }; });
   useEffect(() => { if (succeeded) finish.current(); }, [succeeded]);
 
   const ended = failure || signIn && !isActive(signIn.state) && !succeeded;
@@ -75,10 +75,8 @@ export function AiSignInDialog({ harness, account, onClose, onSignedIn }: {
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogPopup size="form">
         <DialogHeader>
-          <DialogTitle>Sign in to {label}</DialogTitle>
-          <DialogDescription>
-            {label} signs in by itself and keeps the session in {account.folder} on the computer where OpenTig runs. OpenTig never sees your password.
-          </DialogDescription>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         <DialogBody>
           {ended ? <DialogError>{message}</DialogError>

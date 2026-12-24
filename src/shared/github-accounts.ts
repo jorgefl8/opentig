@@ -107,6 +107,8 @@ export interface GitHubRepositoryAccount {
   state: 'ready' | 'unchecked' | 'error';
   checkedAt: string | null;
   message?: string;
+  /** GitHub CLI has no account connected, so signing in to one solves the error. */
+  signInNeeded?: true;
   /** Changes invalidate pending reads in all clients of this backend. */
   revision: number;
   access?: import('./repository-access').RepositoryAccess;

@@ -138,7 +138,6 @@ export const opentig: OpenTigApi = {
     setTitleBarTheme: noop,
     gitStatus: async () => ({ state: "ready", platform: "other", version: "2.47.0" }),
     setGlobalGitIdentity: disabled,
-    completeOnboarding: async () => 1,
   },
   clipboard: { readFilePaths: async () => model.clipboardPaths(), readImagePng: async () => null },
   projects: group<OpenTigApi["projects"]>({}, "Organizing repositories into projects"),

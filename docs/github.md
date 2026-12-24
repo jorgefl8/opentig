@@ -55,7 +55,11 @@ Repositories that earlier used automatic selection, or followed the former share
 
 </details>
 
-### Add an account
+### Connect your first account
+
+With GitHub CLI installed and no account in it, choose **Connect GitHub** in the **GitHub** section, or **Settings → GitHub accounts → Add account** after **Refresh accounts**. OpenTig runs GitHub CLI's own sign-in on the backend host and shows its link and one-time code; open the link on any device. The account becomes the default and the pull requests load. A sign-in ends when you close its window or after 15 minutes, and Git's credentials and protocol stay as they are.
+
+### Add another account
 
 Open **Settings → GitHub accounts → Add account** for the [official GitHub CLI login instructions](https://cli.github.com/manual/gh_auth_login). Run the command in a terminal on the backend host:
 
@@ -65,7 +69,7 @@ gh auth login --hostname github.com --web --skip-ssh-key
 
 Keep the existing Git protocol and decline Git credential setup. Then return to OpenTig and choose **I have finished · check accounts**.
 
-**Login makes the newly added account globally active in `gh`**, while retaining saved accounts. Repositories in OpenTig keep their account; only other terminals and repositories that keep Git’s own credentials can be affected. The dialog can copy an optional command to restore the previously checked global account. OpenTig copies instructions; it does not execute login, logout, refresh, or global account switching.
+**Login makes the newly added account globally active in `gh`**, while retaining saved accounts. Repositories in OpenTig keep their account; only other terminals and repositories that keep Git’s own credentials can be affected. The dialog can copy an optional command to restore the previously checked global account. With an account already connected, OpenTig only copies these instructions; it never executes logout, refresh, or global account switching.
 
 Your CLI must support multi-account `auth token --user` and `auth status --json hosts`. If the JSON check is unsupported, OpenTig asks you to update `gh`.
 
@@ -404,7 +408,7 @@ Each operation uses a temporary helper and private loopback broker restricted to
 2. Review the current Git identity, then enter a name and commit email.
 3. Compare the before/after values and save.
 
-If Git rejects a commit because no name or email is configured, the error notification offers **Set identity**, which opens the same editor for that repository. The commit message and staged changes are kept, so you can commit again after saving.
+When Git has no name and email for a repository, or only one made up from the computer's name, committing asks **Who signs your commits?** first. Enter them for **All repositories** (global Git settings) or only that one, and choose **Save and commit**. Cancelling commits nothing and keeps the message and staged changes.
 
 The editor saves repository-local `user.name` and `user.email` atomically. Future commits from OpenTig and other Git tools use those settings, shared across worktrees. **GitHub account changes never change authorship automatically.**
 

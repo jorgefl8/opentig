@@ -104,4 +104,6 @@ export interface OpenTigServerIdentity {
    * `aiAccountHomes` among the preferences. Absent on servers older than them.
    */
   aiAccounts?: true;
+  /** Answers the `github:sign-in-*` commands. Absent on servers older than them. */
+  githubSignIn?: true;
 }

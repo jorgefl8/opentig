@@ -15,7 +15,7 @@ export const SETTING_ENTRIES: readonly SettingEntry[] = [
   { section: 'general', label: 'Wrap long lines', words: 'word wrap diff viewer' },
   { section: 'general', label: 'Show ignored files', words: 'gitignore hidden env' },
   { section: 'general', label: 'Check remotes every', words: 'fetch interval sync periodic background' },
-  { section: 'general', label: 'Onboarding', words: 'getting started checklist tour' },
+  { section: 'general', label: 'Onboarding', words: 'getting started start screen tour' },
   { section: 'appearance', label: 'Theme', words: 'dark light system colors' },
   { section: 'appearance', label: 'Interface font', words: 'typeface text' },
   { section: 'appearance', label: 'Code font', words: 'monospace typeface editor diff' },

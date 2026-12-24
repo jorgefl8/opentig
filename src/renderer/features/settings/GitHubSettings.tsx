@@ -17,6 +17,8 @@ import { RepositoryAccessStatus, CopyAccessDiagnostics } from './RepositoryAcces
 import { SettingGroup, SettingRow } from './SettingRows';
 import { CommitAuthorshipDialog } from './CommitAuthorshipDialog';
 import { authorshipSourceLabel } from './commit-authorship-copy';
+import { GitHubSignInDialog } from '@/features/pulls/GitHubSignInDialog';
+import { useServerFeatures } from '@/lib/server-features';
 import { externalDestinationReason, gitCredentialsLocation, gitHttpsModeLabel } from './github-access-copy';
 import { publicationDestination } from '@/features/refs/publication-context';
 import { Spinner } from '@/components/ui/spinner';
@@ -33,6 +35,8 @@ export function GitHubSettings({ repository, scope, onManageAccounts }: { reposi
   const [checking, setChecking] = useState(false);
   const [saving, setSaving] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const canSignIn = useServerFeatures().githubSignIn;
+  const [signingIn, setSigningIn] = useState(false);
   const [reconnectLogin, setReconnectLogin] = useState<string | null>(null);
   const [authorOpen, setAuthorOpen] = useState(false);
   useEffect(() => { setAuthorOpen(false); }, [repository?.id]);
@@ -53,6 +57,8 @@ export function GitHubSettings({ repository, scope, onManageAccounts }: { reposi
   const own = account?.selection.mode === 'account' && !(account.selection.detected && inherited) ? account.selection : null;
   const selection = own ? own.login : account?.selection.mode === 'git' ? 'git' : 'default';
   const accounts = status?.accounts ?? [];
+  // Another account would become GitHub CLI's active one, so those are added step by step.
+  const signsInHere = canSignIn && Boolean(status?.checkedAt) && !accounts.length && status?.installationStatus === 'available' && !status.message;
   const accountItems = accounts.map((item) => ({ value: item.login, label: `@${item.login}`,
     description: item.state === 'authenticated' ? item.login === defaultLogin ? 'Default account' : 'Connected account' : item.state === 'invalid' ? 'Reconnect this account' : 'Not checked',
     icon: <IconBrandGithub /> }));
@@ -222,7 +228,7 @@ export function GitHubSettings({ repository, scope, onManageAccounts }: { reposi
         <Button variant="ghost" size="sm" onClick={() => void check()} disabled={busy}>
           {checking ? <Spinner /> : <IconRefresh />}{checking ? <ShimmeringText text="Checking…" /> : 'Refresh accounts'}
         </Button>
-        <Button variant="ghost" size="sm" onClick={() => { setReconnectLogin(null); setAddOpen(true); }}><IconPlus />Add account</Button>
+        <Button variant="ghost" size="sm" onClick={() => { if (signsInHere) setSigningIn(true); else { setReconnectLogin(null); setAddOpen(true); } }}><IconPlus />Add account</Button>
       </SettingRow>
       {status?.message && <p className="settings-notice" role="status">{status.message}</p>}
       {inventory.error && <p className="settings-notice" role="alert">{messageOf(inventory.error)}</p>}
@@ -248,6 +254,7 @@ export function GitHubSettings({ repository, scope, onManageAccounts }: { reposi
     </>}
     <p className="settings-note github-checked-note">{status?.checkedAt ? `Last checked ${formatDateTime(status.checkedAt, { seconds: true })}` : 'Uses saved results until you refresh'}</p>
     {repository && <CommitAuthorshipDialog key={repository.id} repository={repository} open={authorOpen} onOpenChange={setAuthorOpen} />}
+    {signingIn && <GitHubSignInDialog onClose={() => setSigningIn(false)} onSignedIn={() => void check()} />}
     <AddGitHubAccountDialog reconnectLogin={reconnectLogin} open={addOpen} onOpenChange={setAddOpen} status={status} onCheck={() => check()} checking={checking} />
   </div>;
 }
@@ -287,7 +294,7 @@ function AddGitHubAccountDialog({ open, onOpenChange, status, onCheck, checking,
       <p className="settings-notice">Last checked active account: {status?.activeLogin ? `@${status.activeLogin}` : 'not available'}. Existing accounts and explicit repository selections are preserved.</p>
       {previous && previous !== status?.activeLogin && <><p>To restore the previous global account, run this command voluntarily in your terminal:</p>
         <div className="github-login-command"><code>gh auth switch --hostname github.com --user {previous}</code><Button variant="ghost" size="icon-sm" aria-label="Copy restore global account command" onClick={() => void copy(`gh auth switch --hostname github.com --user ${previous}`)}><IconCopy /></Button></div></>}
-      <p className="settings-note">These commands are only copied. OpenTig never executes login, logout or account switching.</p>
+      <p className="settings-note">These commands are only copied. OpenTig never logs an account out or switches GitHub CLI’s active one by itself.</p>
     </>}
     </DialogBody>
     <DialogFooter><Button variant="ghost" onClick={() => close(false)}>{step === 2 ? 'Done' : 'Cancel'}</Button>

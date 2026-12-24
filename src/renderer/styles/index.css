@@ -684,14 +684,14 @@ html[data-mono-font="departure"] :where(code, kbd, pre, textarea, .status-code, 
   .welcome-titlebar { position: fixed; top: 0; left: var(--window-controls-inset-left); right: var(--window-controls-inset); height: var(--toolbar-height); -webkit-app-region: drag; }
   .welcome h1 { margin-top: 18px; letter-spacing: -0.05em; }
   .welcome > p { margin: 2px 0 24px; color: var(--muted-foreground); }
-  .welcome section { width: min(540px, 80vw); margin-top: 36px; text-align: left; }
-  .welcome section h2 { margin-bottom: 8px; padding: 0 10px; color: var(--muted-foreground); font-size: var(--text-meta); font-weight: var(--weight-strong); }
-  .welcome section button { display: flex; width: 100%; align-items: center; gap: 12px; border-radius: var(--radius-lg); padding: 10px 12px; text-align: left; }
-  .welcome section .repo-select-favicon { width: 24px; height: 24px; }
-  .welcome section button span { display: grid; min-width: 0; flex: 1; gap: 2px; }
-  .welcome section strong { font-size: var(--text-body); }
-  .welcome section small { overflow: hidden; color: var(--muted-foreground); font-size: var(--text-meta); text-overflow: ellipsis; white-space: nowrap; }
-  .welcome section small.repository-missing { color: var(--warning); }
+  .welcome-repositories { width: min(540px, 80vw); margin-top: 36px; text-align: left; }
+  .welcome-repositories h2 { margin-bottom: 8px; padding: 0 10px; color: var(--muted-foreground); font-size: var(--text-meta); font-weight: var(--weight-strong); }
+  .welcome-repositories button { display: flex; width: 100%; align-items: center; gap: 12px; border-radius: var(--radius-lg); padding: 10px 12px; text-align: left; }
+  .welcome-repositories .repo-select-favicon { width: 24px; height: 24px; }
+  .welcome-repositories button span { display: grid; min-width: 0; flex: 1; gap: 2px; }
+  .welcome-repositories strong { font-size: var(--text-body); }
+  .welcome-repositories small { overflow: hidden; color: var(--muted-foreground); font-size: var(--text-meta); text-overflow: ellipsis; white-space: nowrap; }
+  .welcome-repositories small.repository-missing { color: var(--warning); }
 
   /* A saved repository whose folder is gone, and the moved repositories found next to it. */
   .welcome.repository-unavailable h1 { margin-top: 14px; font-size: var(--text-title); }
@@ -2192,7 +2192,7 @@ section[data-sileo-viewport] .sync-toast-offer { --_c: var(--sileo-state-info); 
   .welcome { background: var(--background); }
   .welcome h1 { margin-top: 0; font-size: var(--text-hero); font-weight: var(--weight-strong); letter-spacing: -.035em; }
   .welcome > p { max-width: 430px; margin: 6px 0 20px; font-size: var(--text-body); }
-  .welcome section button:hover { background: var(--row-hover); }
+  .welcome-repositories button:hover { background: var(--row-hover); }
 
   .operation-banner { border-bottom-color: var(--border); background: var(--muted); color: var(--muted-foreground); }
   .operation-banner { font-family: var(--font-sans); }

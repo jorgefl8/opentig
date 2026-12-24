@@ -1,7 +1,8 @@
-import { GettingStartedChecklist } from '@/features/onboarding/GettingStartedChecklist';
 import { useStableHandlers } from '@/lib/use-stable-handlers';
 import { parentFolderPath } from '@/features/repositories/directory-navigation';
-import { ONBOARDING_VERSION } from '../../shared/onboarding';
+import { CommitIdentityDialog } from '@/features/commit/CommitIdentityDialog';
+import { needsIdentity } from '@/features/onboarding/onboarding-model';
+import type { CommitAuthorship } from '../../shared/commit-authorship';
 import { lastCloneParent, resumeBackgroundClone } from '@/features/onboarding/clone-jobs';
 import { useGitHubAccount } from '@/features/pulls/useGitHubAccount';
 import { branchPullRequestQueryOptions, commitsAfterMergeQueryOptions } from '@/features/pulls/branch-pull-request-query';
@@ -121,7 +122,6 @@ import { aiModelLabel, harnessLabel } from '@/features/ai/harness-copy';
 import { DesktopUpdateIndicator } from '@/features/settings/UpdateSettings';
 import { updatesApi } from '@/features/settings/update-api';
 import type { SettingsSection } from '@/features/settings/settings-sections';
-import { CommitAuthorshipDialog } from '@/features/settings/CommitAuthorshipDialog';
 import { RepositoryLinksContext, repositoryLinkUrl, type RepositoryLinks } from '@/components/repository-links';
 import { Spinner } from '@/components/ui/spinner';
 import type { PaletteActions, PaletteMode, PaletteRequest, PaletteState } from '@/features/palette/palette-types';
@@ -306,9 +306,8 @@ export default function App({ initialView, initialSelection, pullRequestCreation
 
   const [refreshVersion, setRefreshVersion] = useState(0);
   const [searchRevision, setSearchRevision] = useState(0);
-  // Replaying onboarding shows the start screen over the workspace, then the checklist.
+  // Replaying onboarding shows the start screen over the workspace.
   const [welcomeReplay, setWelcomeReplay] = useState(false);
-  const [checklistReplay, setChecklistReplay] = useState(false);
   const [cloneOpen, setCloneOpen] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -324,8 +323,10 @@ export default function App({ initialView, initialSelection, pullRequestCreation
   const githubScreenRef = useRef({ section: pullRequestsSection, phonePane: mobile ? mobilePane : null as 'list' | 'viewer' | null });
   useLayoutEffect(() => { githubScreenRef.current = { section: pullRequestsSection, phonePane: mobile ? mobilePane : null }; }, [mobile, mobilePane, pullRequestsSection]);
   const [createPrOpen, setCreatePrOpen] = useState(false);
-  // Repository whose commit authorship editor is open, so a stale toast cannot open it for another repository.
-  const [authorshipRepositoryId, setAuthorshipRepositoryId] = useState<string | null>(null);
+  // The commit waiting for a name and email, with what Git has now.
+  const [identityRequest, setIdentityRequest] = useState<{ repositoryId: string; authorship: CommitAuthorship; options: { push?: boolean } | undefined } | null>(null);
+  // Repositories known to have both, so later commits don't ask again.
+  const identifiedRepositories = useRef(new Set<string>());
   /** The command palette while it is open, and the mode it was opened in. */
   const [palette, setPalette] = useState<PaletteRequest | null>(null);
   const openPalette = useCallback((mode: PaletteMode) => setPalette((current) => ({ mode, id: (current?.id ?? 0) + 1 })), []);
@@ -2708,6 +2709,15 @@ export default function App({ initialView, initialSelection, pullRequestCreation
     const planStep = commitPlan.stepToCommit();
     if (planStep === false) return;
     setBusy('commit');
+    const repositoryId = repository.id;
+    const askIdentity = async (): Promise<boolean> => {
+      const authorship = await opentig.commits.authorship(repositoryId);
+      if (!needsIdentity(authorship)) { identifiedRepositories.current.add(repositoryId); return false; }
+      setIdentityRequest({ repositoryId, authorship, options });
+      return true;
+    };
+    // Git may commit with an email made up from the computer's name, so the first commit asks before it does.
+    if (!identifiedRepositories.current.has(repositoryId) && await askIdentity().catch(() => false)) { setBusy(null); return; }
     let committed = false;
     try {
       const result = await opentig.commits.create(repository.id, message);
@@ -2723,15 +2733,9 @@ export default function App({ initialView, initialSelection, pullRequestCreation
       await refresh({ background: true });
       committed = true;
     } catch (reason) {
-      if (serializedErrorFromReason(reason)?.code === 'IDENTITY_UNKNOWN') {
-        const repositoryId = repository.id;
-        sileo.error({
-          title: 'Set your commit identity',
-          description: 'Git needs a name and email before it can create commits in this repository. Your message and staged changes are kept.',
-          duration: 10_000,
-          button: { title: 'Set identity', onClick: () => setAuthorshipRepositoryId(repositoryId) },
-        });
-      } else {
+      // The identity was removed since it was last checked.
+      const asked = serializedErrorFromReason(reason)?.code === 'IDENTITY_UNKNOWN' && await askIdentity().catch(() => false);
+      if (!asked) {
         reportError('Could not create the commit', reason);
         refreshAfterUnconfirmedResult(reason);
       }
@@ -3522,13 +3526,7 @@ export default function App({ initialView, initialSelection, pullRequestCreation
     if (bootstrapped) void resumeBackgroundClone(repository => void addPreparedRepositoryRef.current(repository));
   }, [bootstrapped]);
   const openSettings = (section: SettingsSection) => { setSettingsSection(section); setSettingsOpen(true); };
-  const showOnboarding = () => { setSettingsOpen(false); setWelcomeReplay(true); setChecklistReplay(true); };
-  const dismissChecklist = () => {
-    setChecklistReplay(false);
-    if (bootstrap?.onboardingVersion !== 0) return;
-    setBootstrap(current => current ? { ...current, onboardingVersion: ONBOARDING_VERSION } : current);
-    void opentig.app.completeOnboarding().catch(reason => reportError('Could not save onboarding progress', reason));
-  };
+  const showOnboarding = () => { setSettingsOpen(false); setWelcomeReplay(true); };
   // Every way in (open, clone, find) uses the account the regular Open dialog would.
   const addRepositoryPath = async (path: string) => addPreparedRepository(await opentig.repository.preparePath(path));
   async function addPreparedRepository(prepared: RepositoryInfo) {
@@ -3778,8 +3776,6 @@ export default function App({ initialView, initialSelection, pullRequestCreation
     onExpand: () => setSidebarLayout({ sidebarCollapsed: false }),
     onCollapse: () => setSidebarLayout({ sidebarCollapsed: true }),
     onResize: (width: number) => setSidebarLayout({ sidebarWidth: width }),
-    onDismissChecklist: dismissChecklist,
-    onSettings: openSettings,
   });
   // What the memoized parts show, worked out when it changes rather than built anew on every render.
   // Changes marks the row of what the viewer shows; a file that is not among the changes marks none, so
@@ -3852,14 +3848,14 @@ export default function App({ initialView, initialSelection, pullRequestCreation
   }
   if (!repository) {
     return (
-      <TooltipProvider>
+      <ServerFeaturesContext.Provider value={features}><TooltipProvider>
         {browserRepositoryDialog}
         {relocationDialogs}
         {onboardingDialogs}
         {settingsOpen && <Suspense fallback={null}><WelcomeSettings preferences={settingsPreferences} onPreference={updateSettingsPreference} open onOpenChange={setSettingsOpen} section={settingsSection} onSectionChange={setSettingsSection} onOnboarding={showOnboarding} /></Suspense>}
         <div className="fixed right-4 top-4 z-40"><DesktopUpdateIndicator /></div>
         {welcome}
-      </TooltipProvider>
+      </TooltipProvider></ServerFeaturesContext.Provider>
     );
   }
 
@@ -4027,8 +4023,9 @@ export default function App({ initialView, initialSelection, pullRequestCreation
           />
         </Suspense>
       )}
-      {authorshipRepositoryId === repository.id && (
-        <CommitAuthorshipDialog key={repository.id} repository={repository} open onOpenChange={(open) => { if (!open) setAuthorshipRepositoryId(null); }} />
+      {identityRequest?.repositoryId === repository.id && (
+        <CommitIdentityDialog repository={repository} authorship={identityRequest.authorship} onClose={() => setIdentityRequest(null)}
+          onSaved={() => { identifiedRepositories.current.add(repository.id); setIdentityRequest(null); void createCommit(identityRequest.options); }} />
       )}
       {branchPush.remoteChoice && <PublishRemoteDialog key={branchPush.remoteChoice.id} choice={branchPush.remoteChoice} onSelect={branchPush.selectRemote} />}
       {branchPush.newBranchChoice && <PublishNewBranchDialog key={branchPush.newBranchChoice.id} choice={branchPush.newBranchChoice} onConfirm={branchPush.confirmNewBranch} />}
@@ -4235,7 +4232,6 @@ export default function App({ initialView, initialSelection, pullRequestCreation
             </div>
             <FileImportBar progress={fileImport.progress} />
             {!mobile && commitComposer}
-            {!welcomeReplay && (bootstrap.onboardingVersion === 0 || checklistReplay) && <GettingStartedChecklist key={repository.id} repository={repository} onDismiss={sidebarHandlers.onDismissChecklist} onSettings={sidebarHandlers.onSettings} />}
           </aside>
           {!mobile && !sidebarCollapsed && (
             <SidebarResizeHandle

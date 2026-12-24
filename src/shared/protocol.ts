@@ -51,7 +51,6 @@ export interface OpenTigServerCommandDefinition {
 export const OPEN_TIG_SERVER_COMMANDS = {
   'app.gitStatus': command(IPC.gitStatus, 'git-status', false),
   'app.setGlobalGitIdentity': command(IPC.gitSetGlobalIdentity, 'git-identity-set', true),
-  'app.completeOnboarding': command(IPC.completeOnboarding, 'complete-onboarding', true),
   'repository.clone': command(IPC.repositoryClone, 'clone-repository', true),
   'repository.cloneStatus': command(IPC.repositoryCloneStatus, 'clone-status', false),
   'repository.cancelClone': command(IPC.repositoryCancelClone, 'cancel-clone', true),
@@ -165,6 +164,9 @@ export const OPEN_TIG_SERVER_COMMANDS = {
   'ai.cancelGeneration': command(IPC.aiCancelGeneration, 'ai-cancel-generation', true),
 
   'github.accountsStatus': command(IPC.githubAccountsStatus, 'gh-accounts-status', false, { timeoutMs: 90_000 }),
+  'github.startSignIn': command(IPC.githubSignInStart, 'gh-sign-in-start', true),
+  'github.signInStatus': command(IPC.githubSignInStatus, 'gh-sign-in-status', false),
+  'github.cancelSignIn': command(IPC.githubSignInCancel, 'gh-sign-in-cancel', true),
   'github.repositoryAccount': command(IPC.githubRepositoryAccount, 'gh-repository-account', false, { timeoutMs: 60_000 }),
   'github.setDefaultAccount': command(IPC.githubSetDefaultAccount, 'gh-set-default-account', true),
   'github.setOrganizationAccount': command(IPC.githubSetOrganizationAccount, 'gh-set-organization-account', true),

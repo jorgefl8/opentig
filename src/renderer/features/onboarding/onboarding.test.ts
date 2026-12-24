@@ -6,15 +6,12 @@ import type { ServerDirectoryListing } from '@shared/contracts';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Welcome } from '@/features/repositories/Welcome';
 import { CloneRepositoryDialog } from './CloneRepositoryDialog';
-import { GettingStartedChecklist } from './GettingStartedChecklist';
 import { findRepositories } from './find-repositories';
-import { joinFolder, needsIdentity } from './onboarding-model';
+import { assistantStep, joinFolder, needsIdentity } from './onboarding-model';
 
 const api = vi.hoisted(() => ({
-  app: { gitStatus: vi.fn(), setGlobalGitIdentity: vi.fn() },
+  app: { gitStatus: vi.fn() },
   ai: { statuses: vi.fn() },
-  github: { status: vi.fn() },
-  commits: { authorship: vi.fn(), setAuthorship: vi.fn() },
   repository: { clone: vi.fn(), cloneStatus: vi.fn(), cancelClone: vi.fn(), browseDirectories: vi.fn(), favicon: vi.fn() },
 }));
 vi.mock('@/lib/opentig-api', () => ({ opentig: api }));
@@ -41,7 +38,6 @@ beforeEach(() => {
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   container = document.createElement('div'); document.body.append(container); root = createRoot(container);
   api.app.gitStatus.mockResolvedValue({ state: 'ready', platform: 'linux', version: '2.47.0' });
-  api.github.status.mockResolvedValue({ installed: true, availability: 'ready', authStatus: 'authenticated' });
   api.ai.statuses.mockResolvedValue([{ id: 'claude', installed: true, authStatus: 'authenticated', availability: 'ready' }, { id: 'codex', installed: false, authStatus: 'unknown', availability: 'error' }]);
   sessionStorage.clear(); localStorage.clear();
 });
@@ -50,22 +46,39 @@ afterEach(async () => { await act(async () => root.unmount()); container.remove(
 describe('start screen', () => {
   const props = { recent: [], preferences, onPreference: vi.fn(), onOpen: vi.fn(), onClone: vi.fn(), onFind: vi.fn(), onRecent: vi.fn(), onSettings: vi.fn() };
 
-  it('offers open, clone and find once Git is ready, with optional tools on one line', async () => {
+  const tile = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('.assistant-tiles button')].find((node) => node.textContent?.startsWith(name))!;
+
+  it('says what each assistant needs and uses the one chosen', async () => {
+    api.ai.statuses.mockResolvedValue([
+      { id: 'claude', installed: true, authStatus: 'authenticated', availability: 'ready' },
+      { id: 'codex', installed: true, authStatus: 'authenticated', availability: 'ready' },
+      { id: 'opencode', installed: true, authStatus: 'unauthenticated', availability: 'error' },
+    ]);
     await render(Welcome, props); await settle();
-    expect(button('Open a folder').disabled).toBe(false);
-    await click('Clone from URL');
-    expect(props.onClone).toHaveBeenCalled();
-    expect(text()).toContain('2.47.0');
-    expect(text()).toContain('signed in');
-    expect(text()).toContain('Claude Code');
+    expect(['Claude Code', 'Codex', 'OpenCode', 'Grok Build'].map((name) => tile(name).textContent)).toEqual(['Claude CodeReady', 'CodexUse', 'OpenCodeSet up', 'Grok BuildInstall']);
+    await click('Codex');
+    expect(props.onPreference).toHaveBeenCalledWith({ commitMessageHarness: 'codex' });
+    await click('OpenCode');
+    expect(props.onSettings).toHaveBeenCalledWith('ai');
   });
 
-  it('lists every AI assistant with what was detected', async () => {
-    await render(Welcome, props); await settle();
-    const trigger = document.querySelector<HTMLElement>('[aria-label="AI assistant"]')!;
-    await act(async () => { trigger.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true })); trigger.click(); });
-    const items = [...document.querySelectorAll('[data-slot="select-item"]')].map(node => [node.textContent, node.hasAttribute('data-disabled')]);
-    expect(items).toEqual([['CodexNot installed', true], ['Claude CodeDetected', false], ['OpenCodeNot checked', true], ['Grok BuildNot checked', true]]);
+  it('starts with the assistant that is ready when the one set is not on this computer', async () => {
+    await render(Welcome, { ...props, preferences: { commitMessageHarness: 'codex' } as never }); await settle();
+    expect(props.onPreference).toHaveBeenCalledWith({ commitMessageHarness: 'claude' });
+  });
+
+  it('keeps the assistant set when it is only failing', async () => {
+    api.ai.statuses.mockResolvedValue([{ id: 'claude', installed: true, authStatus: 'authenticated', availability: 'ready' }, { id: 'codex', installed: true, authStatus: 'unknown', availability: 'error' }]);
+    await render(Welcome, { ...props, preferences: { commitMessageHarness: 'codex' } as never }); await settle();
+    expect(props.onPreference).not.toHaveBeenCalled();
+  });
+
+  it('leaves the assistants out for someone returning to their repositories', async () => {
+    const recent = [{ id: 'r', name: 'payments', repositoryName: 'payments', path: '/p', commonDir: '/p/.git', lastOpenedAt: '2026-01-01' }] as never;
+    await render(Welcome, { ...props, recent }); await settle();
+    expect(document.querySelector('.assistant-tiles')).toBeNull();
+    await render(Welcome, { ...props, recent, onBack: vi.fn() }); await settle();
+    expect(document.querySelector('.assistant-tiles')).not.toBeNull();
   });
 
   it('replaces the actions with install help when Git is missing and recovers on recheck', async () => {
@@ -78,17 +91,6 @@ describe('start screen', () => {
     expect(text()).toContain('sudo dnf install git');
     await click('Check again'); await settle();
     expect(button('Open a folder').disabled).toBe(false);
-  });
-
-  it('never blocks on optional tools and links them to settings', async () => {
-    api.github.status.mockResolvedValue({ installed: false, availability: 'error', authStatus: 'unknown' });
-    api.ai.statuses.mockResolvedValue([]);
-    await render(Welcome, props); await settle();
-    expect(button('Open a folder').disabled).toBe(false);
-    expect(text()).toContain('not installed');
-    expect(text()).toContain('none found');
-    await click('Set up');
-    expect(props.onSettings).toHaveBeenCalledWith('github');
   });
 });
 
@@ -142,40 +144,6 @@ describe('clone dialog', () => {
   });
 });
 
-describe('getting started checklist', () => {
-  const repository = { id: 'r', name: 'payments', repositoryName: 'payments', path: '/p', commonDir: '/p/.git' };
-  const unset = { author: null, committer: null, source: 'unset', editable: true, blockers: [], revision: 'a'.repeat(64) };
-  const mount = async (props = {}) => {
-    const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
-    const client = new QueryClient();
-    await act(async () => root.render(createElement(QueryClientProvider, { client }, createElement(GettingStartedChecklist, { repository, onDismiss: vi.fn(), onSettings: vi.fn(), ...props }))));
-    await settle();
-  };
-
-  it('sets a global identity when none exists', async () => {
-    api.commits.authorship.mockResolvedValueOnce(unset).mockResolvedValueOnce({ ...unset, author: { name: 'Ana', email: 'ana@acme.dev' }, committer: { name: 'Ana', email: 'ana@acme.dev' }, source: 'global' });
-    await mount();
-    expect(text()).toContain('2 of 3');
-    await input(document.querySelector('input[aria-label="Name"]')!, 'Ana');
-    await input(document.querySelector('input[aria-label="Email"]')!, 'ana@acme.dev');
-    await click('All repositories'); await settle();
-    expect(api.app.setGlobalGitIdentity).toHaveBeenCalledWith({ name: 'Ana', email: 'ana@acme.dev' });
-    expect(text()).toContain('3 of 3');
-    expect(text()).toContain('You’re ready to commit');
-  });
-
-  it('lets GitHub be skipped and dismisses when done', async () => {
-    const onDismiss = vi.fn();
-    api.commits.authorship.mockResolvedValue({ ...unset, author: { name: 'A', email: 'a@b.c' }, committer: { name: 'A', email: 'a@b.c' }, source: 'global' });
-    api.github.status.mockResolvedValue({ installed: true, availability: 'ready', authStatus: 'unauthenticated' });
-    await mount({ onDismiss });
-    expect(text()).toContain('gh auth login');
-    await click('Skip');
-    await click('Done');
-    expect(onDismiss).toHaveBeenCalled();
-  });
-});
-
 describe('onboarding helpers', () => {
   it('finds repositories in common folders and skips known ones', async () => {
     const tree: Record<string, ServerDirectoryListing> = {
@@ -199,6 +167,11 @@ describe('onboarding helpers', () => {
     expect(found.map(item => item.path)).toEqual(['/home/me/clients/billing']);
     expect(browse).not.toHaveBeenCalledWith('/tmp/scratch');
     expect(browse).not.toHaveBeenCalledWith('/home/me/.cache/checkouts/payments');
+  });
+
+  it('leaves to Settings an assistant that is there but can\'t run', () => {
+    const status = { id: 'claude', installed: false, authStatus: 'unknown', availability: 'error', installationStatus: 'not-executable' } as never;
+    expect(assistantStep(status, true)).toBe('set-up');
   });
 
   it('treats a guessed identity as missing and joins server paths', () => {

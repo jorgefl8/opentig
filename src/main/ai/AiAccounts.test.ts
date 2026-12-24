@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AiAccountHarnessId, AiSignIn, Preferences } from '../../shared/contracts';
+import type { AiAccountHarnessId, CliSignIn, Preferences } from '../../shared/contracts';
 import { AiAccounts } from './AiAccounts';
 import { CliEnvironment } from './CliEnvironment';
 import { CliProcessRunner } from './CliProcessRunner';
@@ -62,7 +62,7 @@ async function setup() {
     await writeFile(path.join(home, folder, email ? '.credentials.json' : '.claude.json'), JSON.stringify(email ? { email, subscriptionType: 'pro' } : {}));
     return path.join(home, folder);
   };
-  const until = async (id: string, state: AiSignIn['state']) => {
+  const until = async (id: string, state: CliSignIn['state']) => {
     await vi.waitFor(() => expect(accounts.signIn('a', id).state).toBe(state), { timeout: 10_000 });
     return accounts.signIn('a', id);
   };

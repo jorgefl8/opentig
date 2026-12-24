@@ -76,7 +76,6 @@ export function registerServerCommands(
   );
 
   handle(IPC.gitStatus, 'git-status', () => services.git.status());
-  handle(IPC.completeOnboarding, 'complete-onboarding', () => services.settings.completeOnboarding());
   handle(IPC.gitSetGlobalIdentity, 'git-identity-set', (input) => setGlobalGitIdentity(services.git, input));
   // Resolved per clone: GitHub services are optional for this command set.
   const clones = new CloneJobs(services.git, (destination) => services.repositories.preparePath(destination), {
@@ -120,7 +119,6 @@ export function registerServerCommands(
       ...(Object.keys(relocatedRepositoryIds).length > 0 ? { relocatedRepositoryIds } : {}),
       unavailableRepositoryIds,
       unavailableActiveRepositoryId: !activeRepository && missingId ? missingId : null,
-      onboardingVersion: services.settings.onboardingVersion,
       ...(activeRepositoryWatch ? { activeRepositoryWatch } : {}),
       recentRepositories: services.repositories.recents(),
       repositoryProjects: services.settings.repositoryProjects,
@@ -630,6 +628,9 @@ export function registerServerCommands(
     services.ai.cancel(aiString(requestId, 'ai-cancel-generation', 100, true));
   });
   handle(IPC.githubAccountsStatus, 'gh-accounts-status', (forceRefresh) => services.github.accounts.status(booleanArg(forceRefresh, 'gh-accounts-status')));
+  handleWithContext(IPC.githubSignInStart, 'gh-sign-in-start', (context) => services.githubSignIn.start(context.sessionId));
+  handleWithContext(IPC.githubSignInStatus, 'gh-sign-in-status', (context, id) => services.githubSignIn.status(context.sessionId, stringArg(id, 'gh-sign-in-status', 64)));
+  handleWithContext(IPC.githubSignInCancel, 'gh-sign-in-cancel', (context, id) => services.githubSignIn.cancel(context.sessionId, stringArg(id, 'gh-sign-in-cancel', 64)));
   handle(IPC.githubSetOrganizationAccount, 'gh-set-organization-account', (owner, login) => services.github.accounts.setOrganizationAccount(
     stringArg(owner, 'gh-set-organization-account', 39), login === null ? null : stringArg(login, 'gh-set-organization-account', 39)));
   handle(IPC.githubSetDefaultAccount, 'gh-set-default-account', (login) => services.github.accounts.setDefaultAccount(stringArg(login, 'gh-set-default-account', 39)));

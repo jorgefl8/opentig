@@ -6,7 +6,6 @@ export interface OpenTigServerApi {
     | 'bootstrap'
     | 'gitStatus'
     | 'setGlobalGitIdentity'
-    | 'completeOnboarding'
     | 'capabilities'
     | 'setPreferences'
     | 'setFilesTreeExpandedPaths'

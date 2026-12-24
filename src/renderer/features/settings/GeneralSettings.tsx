@@ -180,6 +180,6 @@ export function GeneralSettings({ preferences, onPreference, showRepositoryOptio
         <p id={`${id}-interval-range`} className={intervalError ? 'settings-error' : 'settings-note'} role={intervalError ? 'alert' : undefined}>Choose 5–300 seconds, in steps of 5.</p>
       </form>}
     </SettingGroup>}
-    {onOnboarding && <SettingGroup title="Start"><SettingRow label="Onboarding" description="The start screen and the first-commit checklist."><Button variant="ghost" size="sm" onClick={onOnboarding}>Show again</Button></SettingRow></SettingGroup>}
+    {onOnboarding && <SettingGroup title="Start"><SettingRow label="Onboarding" description="The start screen, where you choose an AI assistant."><Button variant="ghost" size="sm" onClick={onOnboarding}>Show again</Button></SettingRow></SettingGroup>}
   </div>;
 }

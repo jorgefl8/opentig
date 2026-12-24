@@ -41,6 +41,8 @@ export interface StandInPullRequest {
 /** What the stand-in GitHub CLI answers with: the signed-in account, the repository and its open pull requests. */
 export interface GitHubWorld {
   login: string;
+  /** `login` isn't connected yet: signing in to it waits for the file `approve-sign-in` in the server's home. */
+  signedOut?: boolean;
   /** Other accounts connected in GitHub CLI, besides the active `login`. */
   otherLogins?: string[];
   nameWithOwner: string;
