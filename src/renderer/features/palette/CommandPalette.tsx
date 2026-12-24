@@ -116,7 +116,7 @@ export function CommandPalette({ request, state, actions, onClose }: CommandPale
           if (state.pullsError) return empty('Pull requests couldn’t be read', state.pullsError);
           return state.pullsLoading || state.githubReady
             ? { groups: [], notice: { kind: 'loading', text: 'Loading pull requests…' }, help: false }
-            : empty('GitHub isn’t set up', 'Connect GitHub in Settings → GitHub to list pull requests.');
+            : empty('GitHub isn’t set up', 'Connect GitHub in Settings → GitHub accounts to list pull requests.');
         }
         if (state.pulls.length === 0) return empty('No pull requests', 'The GitHub section’s filter lists none.');
         const pulls = rankBy(state.pulls, query, (pull) => [`#${pull.number} ${pull.title}`, String(pull.number), pull.headRefName, pull.author], LIST_LIMIT);
@@ -124,7 +124,7 @@ export function CommandPalette({ request, state, actions, onClose }: CommandPale
       }
       case 'runs': {
         if (!state.github) return empty('This repository isn’t on GitHub', 'Workflow runs show for repositories whose remote is on GitHub.');
-        if (!state.githubReady) return empty('GitHub isn’t set up', 'Connect GitHub in Settings → GitHub to list workflow runs.');
+        if (!state.githubReady) return empty('GitHub isn’t set up', 'Connect GitHub in Settings → GitHub accounts to list workflow runs.');
         if (runsQuery.error && !runsQuery.data) return empty('Workflow runs couldn’t be read', runsQuery.error instanceof Error ? runsQuery.error.message : 'GitHub didn’t answer.');
         if (!runsQuery.data) return { groups: [], notice: { kind: 'loading', text: 'Loading workflow runs…' }, help: false };
         const runs = runsOfPages(runsQuery.data.pages);

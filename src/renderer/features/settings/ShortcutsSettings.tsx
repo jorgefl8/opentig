@@ -72,6 +72,7 @@ export function ShortcutsSettings({ preferences, onPreference }: ShortcutsSettin
 
   return (
     <div className="settings-shortcuts">
+      <SettingGroup>
       {!inBrowser && <SettingRow label="Show and focus from anywhere" description="Double-tap Control to bring OpenTig to the front, even while another app is focused.">
         <button
           type="button"
@@ -92,10 +93,11 @@ export function ShortcutsSettings({ preferences, onPreference }: ShortcutsSettin
           ><IconRestore /> Reset all to defaults</Button>
         )}
       </SettingRow>
+      </SettingGroup>
       {categories.map(({ category, definitions }) => (
         <SettingGroup title={category} key={category}>
           {definitions.map((def) => (
-            <div className="settings-row shortcuts-row" key={def.id}>
+            <div className="settings-row shortcuts-row" data-setting={def.label} key={def.id}>
               <div className="settings-field-label">
                 <strong>{def.label}</strong>
                 {def.description && <span>{def.description}</span>}
@@ -116,7 +118,7 @@ export function ShortcutsSettings({ preferences, onPreference }: ShortcutsSettin
         </SettingGroup>
       ))}
 
-      <div className="settings-field-label shortcuts-fixed-heading">
+      <div className="settings-lead shortcuts-fixed-heading">
         <strong>Fixed shortcuts</strong>
         <span>These follow platform and file-manager conventions and cannot be changed.</span>
       </div>

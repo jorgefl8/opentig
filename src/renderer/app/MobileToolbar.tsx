@@ -132,7 +132,7 @@ export function MobileToolbar({ props, branchCleanUp, onBranchCleanUp, repositor
               {pill.action !== 'publish' && <span>{pill.count}</span>}
             </button>
           )}
-          <Button variant="ghost" size="icon" className="mobile-bar-button" aria-label="Settings" onClick={() => props.onSettingsOpen(true)}><IconSettings /></Button>
+          <Button variant="ghost" size="icon" className="mobile-bar-button" aria-label="Settings" onClick={() => { props.onSettingsSection('home'); props.onSettingsOpen(true); }}><IconSettings /></Button>
         </div>
         {loadIndicator}
       </header>

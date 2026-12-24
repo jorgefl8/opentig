@@ -7,7 +7,7 @@ import { Kbd } from '@/components/ui/kbd';
 import { EnvironmentStrip } from '@/features/onboarding/EnvironmentStrip';
 import { GitMissingPanel } from '@/features/onboarding/GitMissingPanel';
 import { useToolChecks } from '@/features/onboarding/useToolChecks';
-import type { SettingsSection } from '@/features/settings/SettingsDialog';
+import type { SettingsSection } from '@/features/settings/settings-sections';
 import { RepositoryFaviconImage } from './RepositoryFavicon';
 import { useRepositoryFavicons } from './useRepositoryFavicons';
 import { groupRecentRepositories } from './repository-select-model';

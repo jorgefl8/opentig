@@ -71,7 +71,7 @@ Desktop prefers port `6767`, but the displayed actual port takes precedence if i
 **Connect through a trusted LAN or VPN**
 
 1. Enable **Web access** and accept the owner-authority warning.
-2. Enable **LAN access**.
+2. Open **Network details** and enable **LAN access**.
 3. Choose **LAN** and select a listed interface address.
 
 The existing listener rebinds to `0.0.0.0`; no second runtime starts. Browser changes require confirmation because disabling LAN can disconnect a browser using that address. Raw non-loopback HTTP is unencrypted: use only trusted networks and restrict the port with the host firewall.
@@ -113,7 +113,7 @@ Forwarded hosts are accepted only when the immediate TCP peer is loopback, preve
 
 ### Configure access from a browser
 
-Every paired browser can change **Web access**, **LAN access**, and the saved pairing domain. Under **Connection details**, it can also edit **Listening address** and **Port**. These are server settings shared with all clients, including desktop. Saved values survive restarts and override the CLI startup address and port until reset.
+Every paired browser can change **Web access**, **LAN access**, and the saved pairing domain. Under **Network details**, it can also edit **Listening address** and **Port**. These are server settings shared with all clients, including desktop. Saved values survive restarts and override the CLI startup address and port until reset.
 
 | Listening address | Use |
 | --- | --- |

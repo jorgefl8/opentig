@@ -14,7 +14,7 @@ The start screen is the onboarding. Choose **Open a folder**, **Clone from URL**
 
 If Git is missing, OpenTig shows the install command for the detected system instead of the actions. Install it, then choose **Check again**; no restart is needed.
 
-After the first repository opens, a **Ready to commit** checklist in the sidebar sets your Git name and email (for all repositories, or only this one) and connects GitHub CLI for pull requests. Skip or dismiss it at any time. Existing installations are not shown the checklist after an update. **Settings → General → Repeat onboarding** shows the start screen and checklist again without changing repositories or preferences.
+After the first repository opens, a **Ready to commit** checklist in the sidebar sets your Git name and email (for all repositories, or only this one) and connects GitHub CLI for pull requests. Skip or dismiss it at any time. Existing installations are not shown the checklist after an update. **Settings → General → Onboarding → Show again** shows the start screen and checklist again without changing repositories or preferences.
 
 ## Requirements
 
@@ -50,7 +50,7 @@ Zero detections is not a guarantee of safety. VirusTotal analysis does not sign 
 
 ### Update the desktop app
 
-Open **Settings → Updates** to check for a new stable version, see download progress, and read release notes. The update icon beside Settings, or on the welcome screen, also lets you download an update and choose **Restart and install**.
+Open **Settings → About** to check for a new stable version, see download progress, and read release notes. The update icon beside Settings, or on the welcome screen, also lets you download an update and choose **Restart and install**.
 
 Downloading an update does not install it when you close the app normally. **Restart and install** first lets you handle edited files, then shuts down the backend and settings safely.
 
@@ -67,9 +67,9 @@ The update icon shows:
 - A spinner while installing.
 - A warning icon when a download or installation failed. Its hover card names the version and the reason; select the icon to try again.
 
-Hover or focus the icon to see the version, status, and up to eight release-note entries, with a link to the rest on GitHub. **Settings → Updates** links to the release notes for both the installed stable version and any offered update. Update availability appears in the icon and Settings, without toast notifications.
+Hover or focus the icon to see the version, status, and up to eight release-note entries, with a link to the rest on GitHub. **Settings → About** links to the release notes for both the installed stable version and any offered update. Update availability appears in the icon and Settings, without toast notifications.
 
-An automatic check that fails, for example without a connection, shows nothing and runs again at the next interval. **Check for updates** in Settings does say why it could not finish. The cause of any failed check, download, or installation is kept in Settings → Diagnostics → **Problem history**.
+An automatic check that fails, for example without a connection, shows nothing and runs again at the next interval. **Check for updates** in Settings does say why it could not finish. The cause of any failed check, download, or installation is kept in Settings → About → **Problem history**.
 
 </details>
 
@@ -338,7 +338,7 @@ Errors from `npm install -g` happen before OpenTig runs and are reported by npm.
 
 Managed CLI services on Linux, macOS, and Windows can be updated from a paired browser. If your installation predates managed updates, upgrade once from the terminal and run `opentig service install` first:
 
-1. Use the update icon or open **Settings → Updates**.
+1. Use the update icon or open **Settings → About**.
 2. Download the offered update. The current server keeps running during preparation.
 3. Choose **Restart and install** when ready.
 
@@ -347,7 +347,7 @@ Managed CLI services on Linux, macOS, and Windows can be updated from a paired b
 <details>
 <summary>Update checks, verification, and recovery</summary>
 
-The server checks every ten minutes and offers a stable GitHub release once the matching CLI version is available on npm. Checks and downloads always use the GitHub API and the public npm registry (`registry.npmjs.org`), not a custom npm registry or mirror. A failed automatic check shows nothing and runs again at the next interval; its cause is kept in Settings → Diagnostics → **Problem history**.
+The server checks every ten minutes and offers a stable GitHub release once the matching CLI version is available on npm. Checks and downloads always use the GitHub API and the public npm registry (`registry.npmjs.org`), not a custom npm registry or mirror. A failed automatic check shows nothing and runs again at the next interval; its cause is kept in Settings → About → **Problem history**.
 
 Downloading verifies the npm package's SHA-512 integrity and prepares dependencies. **Restart and install** switches the managed runtime through a separate supervisor job, preserving the address and private home. If the new version fails its readiness check, the previous version is restored. Keep the previous runtime for recovery.
 

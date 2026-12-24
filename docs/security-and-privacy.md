@@ -87,7 +87,7 @@ The one-use desktop bootstrap secret crosses the private parent/utility message 
 
 Connected CLIs manage their own authentication. OpenTig obtains the selected account's token from `gh` and verifies the user's identity. Only backend child commands receive the token in their environment.
 
-To avoid starting `gh` before every read, the backend keeps an account's token in its own memory for up to five minutes. It drops the token as soon as the repository's account, the default account, or the saved accounts change, and when GitHub rejects it. Every change OpenTig makes on GitHub, such as merging or commenting, asks `gh` for the token again, and so does every Git fetch and push. A repository that follows `gh`'s own active account instead of a chosen one also asks every time, because `gh auth switch` can change that account outside OpenTig. Signing an account out with `gh auth logout` can therefore take up to five minutes to stop OpenTig's reads; **Settings → GitHub → Refresh accounts** applies it at once.
+To avoid starting `gh` before every read, the backend keeps an account's token in its own memory for up to five minutes. It drops the token as soon as the repository's account, the default account, or the saved accounts change, and when GitHub rejects it. Every change OpenTig makes on GitHub, such as merging or commenting, asks `gh` for the token again, and so does every Git fetch and push. A repository that follows `gh`'s own active account instead of a chosen one also asks every time, because `gh auth switch` can change that account outside OpenTig. Signing an account out with `gh auth logout` can therefore take up to five minutes to stop OpenTig's reads; **Settings → GitHub accounts → Refresh accounts** applies it at once.
 
 Tokens never travel to renderers/browsers, command arguments, settings, status files, or logs. Credential-command output is discarded, and operation errors redact the token. OpenTig does not read or persist AI API tokens.
 
@@ -109,7 +109,7 @@ To show pull requests, lists and workflow runs at once, the backend keeps what G
 - The file is readable only by the user running the server (mode `0600` where the platform has file modes), and each profile has its own: Dev and production never share it.
 - It holds at most 8 MB of the most recently used answers; an answer larger than 512 KB, such as a very long conversation, is kept in memory only. In memory the backend keeps at most 600 answers and 32 MB. Answers older than 14 days are not shown, except finished workflow runs.
 - Changing an account or the account choice, and credentials GitHub rejects, drop what was read with them. A file that is damaged, edited outside OpenTig or written by another format version is deleted and not read.
-- To clear it, stop the server and delete `github-cache.json` from the data folder. **Settings → GitHub → Refresh accounts** also empties it.
+- To clear it, stop the server and delete `github-cache.json` from the data folder. **Settings → GitHub accounts → Refresh accounts** also empties it.
 - Job logs are never in it. A log holds whatever a workflow printed, and GitHub masks only the secrets it knows, so the backend reads a log each time it is opened and keeps no copy; the browser keeps the one on screen and lets it go a minute after it leaves the screen.
 
 ### Last repository state on disk
@@ -204,7 +204,7 @@ Prompt files and temporary sessions are removed after generation, errors, and ca
 
 ### Repository writing conventions
 
-Repository instructions are **off by default**. Enable them in **Settings → AI assistance → This repository** to supply writing conventions. The preference is saved per Git common directory and shared by worktrees and clients.
+Repository instructions are **off by default**. Enable them in **Settings → This repository** to supply writing conventions. The preference is saved per Git common directory and shared by worktrees and clients.
 
 | Setting | What happens |
 | --- | --- |

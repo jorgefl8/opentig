@@ -36,7 +36,7 @@ export function AiAccountSettings({ harness, preferences, onPreference, onSigned
     finally { setSaving(false); }
   };
   return (
-    <SettingGroup title={`${harnessLabel(harness)} account`}>
+    <SettingGroup title={`${harnessLabel(harness)} account`} setting="AI account">
       {accounts.isPending && <p role="status" className="settings-note"><ShimmeringText text="Looking for accounts…" /></p>}
       {accounts.error && <p role="alert" className="settings-notice">{accounts.error instanceof Error ? accounts.error.message : 'Could not look for accounts.'}</p>}
       {accounts.data && <div className="ai-harness-list" role="radiogroup" aria-label={`${harnessLabel(harness)} account`}>

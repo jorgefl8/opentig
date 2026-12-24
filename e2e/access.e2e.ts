@@ -8,7 +8,7 @@ const REJECTED = 'This code is invalid, expired, or already used. Create a new o
 async function openWebAccessSettings(page: Page) {
   await page.getByRole('button', { name: 'Settings' }).click();
   const settings = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'Close settings' }) });
-  await settings.getByRole('button', { name: 'Web access' }).click();
+  await settings.getByRole('button', { name: 'Web access', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Web access', level: 2 })).toBeVisible();
   return page.getByRole('dialog', { name: 'Web access' });
 }
@@ -93,7 +93,7 @@ test('a link created in Settings pairs another browser, which then appears in th
 
   const phone = await pairNewBrowser(browser, link, 'E2E Phone', repository.name);
 
-  const sessions = settings.getByRole('region', { name: 'Owner sessions' });
+  const sessions = settings.getByRole('region', { name: 'Paired browsers' });
   await expect(sessions.getByRole('button', { name: 'Revoke E2E Phone session' })).toBeVisible();
   await expect(sessions.getByText('This session')).toHaveCount(1);
   await phone.context().close();
@@ -102,7 +102,7 @@ test('a link created in Settings pairs another browser, which then appears in th
 test('a paired browser can be renamed from Settings', async ({ pairedPage: page, repository }) => {
   await openRepository(page, repository);
   const settings = await openWebAccessSettings(page);
-  const sessions = settings.getByRole('region', { name: 'Owner sessions' });
+  const sessions = settings.getByRole('region', { name: 'Paired browsers' });
   const current = sessions.getByRole('button', { name: /^Rename / });
   await current.click();
 
@@ -114,7 +114,7 @@ test('a paired browser can be renamed from Settings', async ({ pairedPage: page,
   await expect(sessions.getByRole('button', { name: 'Rename Work laptop' })).toBeVisible();
   await page.reload();
   const reopened = await openWebAccessSettings(page);
-  await expect(reopened.getByRole('region', { name: 'Owner sessions' }).getByRole('button', { name: 'Rename Work laptop' })).toBeVisible();
+  await expect(reopened.getByRole('region', { name: 'Paired browsers' }).getByRole('button', { name: 'Rename Work laptop' })).toBeVisible();
 });
 
 test('revoking a browser from Settings signs only that browser out', async ({ pairedPage: page, repository, browser }) => {
@@ -122,7 +122,7 @@ test('revoking a browser from Settings signs only that browser out', async ({ pa
   const settings = await openWebAccessSettings(page);
   const phone = await pairNewBrowser(browser, await createPairingLink(settings), 'E2E Phone', repository.name);
 
-  const sessions = settings.getByRole('region', { name: 'Owner sessions' });
+  const sessions = settings.getByRole('region', { name: 'Paired browsers' });
   await sessions.getByRole('button', { name: 'Revoke E2E Phone session' }).click();
   const confirm = page.getByRole('dialog', { name: /Revoke/ });
   await confirm.getByRole('button', { name: 'Revoke', exact: true }).click();

@@ -7,7 +7,7 @@ import { summarizeUpdateReleaseNotes } from './update-release-notes';
 import { Button } from '@/components/ui/button';
 import { ShimmeringText } from '@/components/ui/shimmering-text';
 import { appDisplayName, isDevProfile } from '@/lib/app-identity';
-import { SettingRow } from './SettingRows';
+import { SettingGroup, SettingRow } from './SettingRows';
 import { updatesApi } from './update-api';
 import { Spinner } from '@/components/ui/spinner';
 
@@ -62,14 +62,14 @@ export function UpdateSettings() {
   const description = isDevProfile ? 'Development build. Automatic updates to stable releases are disabled.' : status.phase === 'unavailable' ? 'This build does not check for automatic updates.' : window.opentigDesktop
     ? 'Stable releases are checked at startup, every 10 minutes, and when returning to the app if a check is due. Download and restart when you are ready.'
     : 'The server checks for stable releases at startup and every 10 minutes. Download and restart when you are ready.';
-  return <div className="settings-update">
-    <SettingRow label={label} description={description}>
+  return <SettingGroup title="Version" className="settings-update">
+    <SettingRow setting="Version" label={label} description={description}>
       {['idle', 'error', 'checking'].includes(status.phase) && <Button variant="ghost" size="sm" disabled={busy} onClick={() => void run('check')}>{status.phase === 'checking' ? <ShimmeringText text="Checking…" /> : 'Check for updates'}</Button>}
       {status.phase === 'available' && <Button size="sm" disabled={busy} onClick={() => void run('download')}>Download {status.availableVersion}</Button>}
       {status.phase === 'error' && status.availableVersion && <Button size="sm" disabled={busy} onClick={() => void run('download')}>Try again</Button>}
       {status.phase === 'ready' && <Button size="sm" disabled={busy} onClick={() => void run('install')}>{status.reloadRequired ? 'Reload app' : 'Restart and install'}</Button>}
     </SettingRow>
-    <p className="settings-update-status" role="status" aria-live="polite">{!error && busy ? <ShimmeringText text={liveCopy} /> : liveCopy}</p>
+    {liveCopy !== description && <p className="settings-update-status" role="status" aria-live="polite">{!error && busy ? <ShimmeringText text={liveCopy} /> : liveCopy}</p>}
     {status.phase === 'downloading' && <progress className="w-full" aria-label="Update download" max={100} value={status.progress ?? 0} />}
     {(installedReleaseUrl || status.releaseUrl) && <p className="settings-update-links">
       {installedReleaseUrl && <a href={installedReleaseUrl} target="_blank" rel="noreferrer">Release notes · {status.currentVersion} (installed)</a>}
@@ -77,7 +77,7 @@ export function UpdateSettings() {
     </p>}
     {status.checkedAt && <p className="settings-note">Last checked: {formatDateTime(status.checkedAt, { seconds: true })}</p>}
     {status.phase === 'ready' && !status.reloadRequired && <p className="settings-note">Save your edits and finish Git operations before restarting. Closing normally will not install the update.</p>}
-  </div>;
+  </SettingGroup>;
 }
 
 /** Update status and actions live in the toolbar, without floating notices. */

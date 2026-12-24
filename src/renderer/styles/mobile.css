@@ -394,18 +394,24 @@
   html .settings-sheet .settings-row { min-height: 48px; gap: 4px 12px; }
   html .settings-sheet .settings-row > .settings-field-label { flex-basis: 110px; }
   html .settings-sheet .settings-zoom-control input { width: 110px; }
-  /* Everyday settings first, as the rest of the sheet leads with them. */
-  html .settings-sheet .settings-general { display: flex; flex-direction: column; }
-  html .settings-sheet .settings-general > .settings-group { margin-top: 16px; }
-  html .settings-sheet .settings-general > .settings-group:first-child:not(.settings-group-onboarding), html .settings-sheet .settings-group-onboarding + .settings-group { margin-top: 0; }
-  html .settings-sheet .settings-group-onboarding { order: 1; }
-  html .settings-sheet-sections { margin: 8px -10px 0; border-top: 1px solid var(--border); padding-top: 6px; }
+  html .settings-sheet { gap: 16px; padding: 0 6px 12px; }
+  html .settings-sheet .settings-group { margin-top: 0; }
+  html .settings-sheet > :not(nav), html .settings-sheet nav { min-width: 0; }
+  html .settings-sheet nav, html .settings-sheet > div:not([class]), html .github-access-card, html .settings-sheet > :is(.settings-general, .settings-appearance, .settings-shortcuts) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  html .settings-sheet .settings-search { height: 44px; border-radius: 12px; padding: 0 12px; }
+  html .settings-sheet .settings-search button { width: 44px; height: 44px; margin-right: -12px; }
+  html .settings-sheet .settings-nav-item { min-height: 50px; gap: 12px; border-radius: 0; padding: 0 13px; color: var(--foreground); font-size: var(--text-body); }
+  html .settings-sheet .settings-nav-item + .settings-nav-item { border-top: 1px solid var(--border); }
+  html .settings-sheet .settings-nav-item > svg { width: 20px; height: 20px; color: var(--muted-foreground); }
+  html .settings-sheet .settings-nav-item > span { flex: 1; }
+  html .settings-sheet .settings-nav-item > small { flex: none; color: var(--muted-foreground); font-size: var(--text-ui); }
+  html .settings-sheet .github-checked-note { margin-top: 0; }
+  html .settings-sheet .settings-lead { margin: 0 2px; font-size: var(--text-ui); }
+  html .settings-sheet .settings-field-label > span { font-size: var(--text-ui); }
   html .settings-switch { width: 44px; height: 28px; }
   html .settings-switch span { width: 24px; height: 24px; }
   html .settings-switch[aria-checked="true"] span { transform: translateX(16px); }
 
-  html .github-scope-tabs { --tab-height: 40px; }
-  html .settings-row { padding-block: 8px; }
   html .plain-option { min-height: 40px; }
   html .plain-select { min-height: 40px; }
   html .web-access-pairing { grid-template-columns: minmax(0, 1fr); }

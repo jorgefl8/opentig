@@ -4,7 +4,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { AiProviderIcon } from '@/features/ai/AiProviderIcon';
 import { harnessLabel } from '@/features/ai/harness-copy';
-import type { SettingsSection } from '@/features/settings/SettingsDialog';
+import type { SettingsSection } from '@/features/settings/settings-sections';
 import type { ToolChecks } from './useToolChecks';
 import { Spinner } from '@/components/ui/spinner';
 

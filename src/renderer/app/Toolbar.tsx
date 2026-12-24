@@ -28,7 +28,7 @@ import { joinsPullAll, pullAllRowNote, type PullAllRun } from '@/features/reposi
 import { PullAllControl, PullAllRowChip } from '@/features/repositories/PullAllControls';
 import { useServerFeatures } from '@/lib/server-features';
 import { DesktopUpdateIndicator } from '@/features/settings/UpdateSettings';
-import type { SettingsSection } from '@/features/settings/SettingsDialog';
+import type { SettingsSection } from '@/features/settings/settings-sections';
 import { normalizeRepositoryKey } from '../../shared/repository-projects';
 import { opentig } from '@/lib/opentig-api';
 import { inBackground } from '@/lib/websocket-transport';

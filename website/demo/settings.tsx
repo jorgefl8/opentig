@@ -8,22 +8,17 @@ import {
   DialogDescription,
   DialogClose,
 } from "@/components/ui/dialog";
-import { GeneralSettings } from "@/features/settings/GeneralSettings";
+import type { SettingsSection } from "@/features/settings/settings-sections";
+import { AppearanceSettings, GeneralSettings } from "@/features/settings/GeneralSettings";
 import { ShortcutsSettings } from "@/features/settings/ShortcutsSettings";
 import { Button } from "@/components/ui/button";
 import { MobileSheet } from "@/components/MobileSheet";
 import { useMobileLayout } from "@/lib/use-mobile-layout";
-export type SettingsSection =
-  | "general"
-  | "updates"
-  | "shortcuts"
-  | "github"
-  | "ai"
-  | "diagnostics"
-  | "webAccess";
+export type { SettingsSection } from "@/features/settings/settings-sections";
 /** The sections the sample can answer: appearance and the viewer, and the keys, which work here as installed. */
 const sections = [
   { id: "general", label: "General" },
+  { id: "appearance", label: "Appearance" },
   { id: "shortcuts", label: "Shortcuts" },
 ] as const;
 export function SettingsDialog({
@@ -47,12 +42,13 @@ export function SettingsDialog({
     return (
       <MobileSheet open={open} onOpenChange={onOpenChange} title="Settings" tall>
         <div className="settings-sheet">
+          <AppearanceSettings preferences={preferences} onPreference={onPreference} />
           <GeneralSettings preferences={preferences} onPreference={onPreference} showRepositoryOptions={false} />
         </div>
       </MobileSheet>
     );
   }
-  const section = requested === "shortcuts" ? "shortcuts" : "general";
+  const section = sections.find(({ id }) => id === requested)?.id ?? "general";
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogPopup className="settings-dialog demo-settings" style={{
@@ -70,9 +66,9 @@ export function SettingsDialog({
           <section className="settings-panel">
             <header className="settings-panel-header">
               <div>
-                <DialogTitle>{section === "shortcuts" ? "Shortcuts" : "General"}</DialogTitle>
+                <DialogTitle>{sections.find(({ id }) => id === section)?.label}</DialogTitle>
                 <DialogDescription className="sr-only">
-                  {section === "shortcuts" ? "Keyboard shortcuts, which work in this demo as in the installed app." : "Appearance and file viewer preferences."}
+                  {section === "shortcuts" ? "Keyboard shortcuts, which work in this demo as in the installed app." : "Appearance, lists and file viewer preferences."}
                 </DialogDescription>
               </div>
               <DialogClose render={<Button variant="ghost" size="icon-sm" aria-label="Close settings" />}>
@@ -83,6 +79,7 @@ export function SettingsDialog({
               <div className="settings-panel-section">
                 {section === "shortcuts"
                   ? <ShortcutsSettings preferences={preferences} onPreference={onPreference} />
+                  : section === "appearance" ? <AppearanceSettings preferences={preferences} onPreference={onPreference} />
                   : <GeneralSettings preferences={preferences} onPreference={onPreference} showRepositoryOptions={false} />}
               </div>
             </div>
