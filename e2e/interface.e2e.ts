@@ -345,7 +345,7 @@ test('on a phone Settings opens as a sheet that drills into sections and hides S
 test('the loading screen stays until the app can show something, with no blank frame in between', async ({ pairedPage: page }) => {
   // Routing turns the browser cache off, so the app's code is downloaded again, slowly.
   let held = 0;
-  await page.route(/\/assets\/App-[^/]+\.js$/, async (route) => {
+  await page.route(/\/assets\/app-parts-[^/]+\.js$/, async (route) => {
     held++;
     await new Promise((resolve) => setTimeout(resolve, 2_000));
     await route.continue();
