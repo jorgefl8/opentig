@@ -108,7 +108,7 @@ test('a paired browser can be renamed from Settings', async ({ pairedPage: page,
 
   const rename = page.getByRole('dialog', { name: 'Rename paired device' });
   await rename.getByRole('textbox', { name: 'Device name' }).fill('Work laptop');
-  await rename.getByRole('button', { name: 'Save' }).click();
+  await rename.getByRole('button', { name: 'Rename' }).click();
   await expect(rename).toBeHidden();
 
   await expect(sessions.getByRole('button', { name: 'Rename Work laptop' })).toBeVisible();

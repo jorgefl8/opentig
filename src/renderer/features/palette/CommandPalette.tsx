@@ -167,8 +167,8 @@ export function CommandPalette({ request, state, actions, onClose }: CommandPale
   // Each row's place in the whole list, which the keyboard moves through across groups.
   const offsets = view.groups.map((_, groupIndex) => view.groups.slice(0, groupIndex).reduce((sum, group) => sum + group.items.length, 0));
   return (
-    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogPopup className="quick-open-dialog command-palette top-[max(64px,12vh)] w-[min(640px,calc(100vw-2.5rem))] -translate-y-0">
+    <Dialog open sheet={false} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogPopup className="quick-open-dialog command-palette top-[max(64px,12vh)] -translate-y-0">
         <DialogTitle className="sr-only">Command palette</DialogTitle>
         <DialogDescription className="sr-only">Search files, commands, branches, commits, pull requests, workflow runs and repositories. Press Tab, or type a tab’s sign first, to change what you search.</DialogDescription>
         <Autocomplete.Root

@@ -275,6 +275,23 @@ test('on a phone the bar switches repository, branch or worktree from its two li
   await expect(repositories).toBeHidden();
 });
 
+test('on a phone a dialog is a sheet that drags down to close and keeps its buttons at the bottom', async ({ pairedPage: page, repository }) => {
+  await openRepository(page, repository);
+  await page.setViewportSize(PHONE);
+  await page.getByRole('button', { name: /^Repository: / }).click();
+  await page.getByRole('dialog', { name: 'Repositories' }).getByRole('button', { name: 'Open another repository' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Open a repository' });
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeInViewport({ ratio: 1 });
+  await expect.poll(async () => { const box = (await dialog.boundingBox())!; return Math.round(box.y + box.height); }).toBe(PHONE.height);
+
+  const box = (await dialog.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + 420, { steps: 8 });
+  await page.mouse.up();
+  await expect(dialog).toBeHidden();
+});
+
 test('on a phone Settings opens as a sheet that drills into sections and hides Shortcuts', async ({ pairedPage: page, repository }) => {
   await openRepository(page, repository);
   await page.setViewportSize(PHONE);

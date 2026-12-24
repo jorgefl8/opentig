@@ -23,6 +23,7 @@ const pairingLink = (lifetimeMs = 300_000): OpenTigPairingLink => ({ url: linkUr
 async function mount(value: OpenTigWebAccessStatus, createPairingLink: (endpoint: string) => Promise<OpenTigPairingLink>, save?: (origin: string) => Promise<OpenTigWebAccessStatus>) {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   const setPublicOrigin = vi.fn(save ?? (async (origin: string) => {
     value.publicOrigin = origin || null;
     value.pairingEndpoints = [value.localEndpoint!, ...(value.listeningOnLan ? value.networkEndpoints : []), ...(origin ? [origin] : [])];
@@ -40,6 +41,7 @@ async function mount(value: OpenTigWebAccessStatus, createPairingLink: (endpoint
 async function mountBrowser(value: OpenTigBrowserWebAccessStatus, create: () => Promise<OpenTigPairingLink>) {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   delete window.opentigDesktop;
   const fetch = vi.fn(async (url: string, options?: RequestInit) => {
     if (url === '/api/auth/web-access' && options?.method === 'POST') {
@@ -154,7 +156,7 @@ describe('Web access settings display', () => {
       });
       await act(async () => button(view.container, 'Apply listener').click());
       const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
-      expect(dialog.textContent).toContain('may need its origin updated');
+      expect(dialog.textContent).toContain('a tunnel its origin updated');
       view.fetch.mockImplementationOnce(async () => ({ ok: false, json: async () => ({ error: 'Previous listener restored.' }) }));
       await act(async () => button(dialog, 'Change listener').click());
       expect(view.container.querySelector('[role="alert"]')?.textContent).toBe('Previous listener restored.');

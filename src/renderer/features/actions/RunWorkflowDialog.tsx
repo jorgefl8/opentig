@@ -6,7 +6,7 @@ import { formatTimeAgo } from '@shared/date-format';
 import type { ActionRunSummary, RunnableWorkflow, WorkflowInput, WorkflowTriggers } from '../../../shared/contracts';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Dialog, DialogDescription, DialogPopup, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogPopup, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ShimmeringText } from '@/components/ui/shimmering-text';
 import { SearchablePicker } from '@/components/SearchablePicker';
@@ -147,12 +147,12 @@ export function RunWorkflowDialog({ repositoryId, initialWorkflowId = null, onOp
   return (
     // While the question is open, closing only withdraws it.
     <Dialog open onOpenChange={(next) => { if (!next && !busy) { if (confirming) setConfirming(null); else onClose(); } }}>
-      <DialogPopup className="run-workflow-dialog">
-        <header className="run-workflow-head">
+      <DialogPopup size="list" className="run-workflow-dialog" locked={busy}>
+        <DialogHeader>
           <DialogTitle>Run a workflow</DialogTitle>
           <DialogDescription className="sr-only">Choose a workflow that can run manually, its branch and inputs, then run it.</DialogDescription>
-        </header>
-        <div className="run-workflow-body">
+        </DialogHeader>
+        <DialogBody flush className="run-workflow-body">
           <nav className="run-workflow-list" aria-label="Workflows">
             <label className="run-workflow-search">
               <IconSearch aria-hidden="true" />
@@ -254,9 +254,9 @@ export function RunWorkflowDialog({ repositoryId, initialWorkflowId = null, onOp
               </ContentFade>
             )}
           </section>
-        </div>
-        <footer className="run-workflow-foot">
-          <span className="run-workflow-as">{account?.login ? <>as <strong>@{account.login}</strong></> : null}</span>
+        </DialogBody>
+        <DialogFooter>
+          <span className="dialog-footer-start run-workflow-as">{account?.login ? <>as <strong>@{account.login}</strong></> : null}</span>
           <Button variant="ghost" disabled={busy} onClick={onClose}>Cancel</Button>
           <Tooltip>
             <TooltipTrigger render={<Button disabled={Boolean(blocked) || busy} focusableWhenDisabled onClick={(event) => setConfirming(event.currentTarget)} />}>
@@ -264,7 +264,7 @@ export function RunWorkflowDialog({ repositoryId, initialWorkflowId = null, onOp
             </TooltipTrigger>
             {blocked && <TooltipContent>{blocked}</TooltipContent>}
           </Tooltip>
-        </footer>
+        </DialogFooter>
         {confirming && workflow && branch && <ConfirmPopover
           anchor={confirming}
           label="Confirm the run"

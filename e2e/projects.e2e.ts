@@ -170,7 +170,7 @@ test('repositories can be grouped into a project', async ({ pairedPage: page, re
     await page.getByRole('option', { name: 'Work' }).click();
     await expect(dialog.getByRole('combobox', { name: 'Project for sample-project' })).toContainText('Work');
     await expect(dialog.getByText('1 repository')).toBeVisible();
-    await dialog.getByRole('button', { name: 'Done' }).click();
+    await dialog.getByRole('button', { name: 'Close project management' }).click();
     await expect(dialog).toBeHidden();
 
     await repositoryPicker(page).click();
@@ -194,7 +194,7 @@ test('removing a repository from OpenTig keeps its folder on disk', async ({ pai
     await dialog.getByRole('button', { name: 'Remove', exact: true }).click();
     await expect(dialog.getByRole('region', { name: 'Repositories 1' })).toBeVisible();
     await expect(dialog.getByText('sample-project', { exact: true })).toBeHidden();
-    await dialog.getByRole('button', { name: 'Done' }).click();
+    await dialog.getByRole('button', { name: 'Close project management' }).click();
 
     await repositoryPicker(page).click();
     const options = page.getByRole('listbox', { name: 'Select project or repository' });
@@ -242,7 +242,7 @@ test('a repository located again stays in its project, on the page that located 
     await dialog.getByRole('combobox', { name: 'Project for sample-project' }).click();
     await page.getByRole('option', { name: 'Work' }).click();
     await expect(dialog.getByRole('combobox', { name: 'Project for sample-project' })).toContainText('Work');
-    await dialog.getByRole('button', { name: 'Done' }).click();
+    await dialog.getByRole('button', { name: 'Close project management' }).click();
     await expect(dialog).toBeHidden();
     // Another page on the second repository, which has sample-project in its list.
     await expect(page).toHaveURL(/\/r\/[A-Za-z0-9_-]+\//);

@@ -10,7 +10,7 @@ import type { BranchDetails, LocalRefsSnapshot, RemoteBranchDetails, WorktreeAge
 import { StatusWord } from '@/components/StatusWord';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Dialog, DialogClose, DialogPopup, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogHeader, DialogPopup, DialogTitle } from '@/components/ui/dialog';
 import { ShimmeringText } from '@/components/ui/shimmering-text';
 import { opentig } from '@/lib/opentig-api';
 import { UNCONFIRMED_RESULT_MESSAGE, isUnconfirmedResult } from '@/lib/websocket-transport';
@@ -323,12 +323,11 @@ export function LocalRefsDialog(props: LocalRefsDialogProps) {
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!busy) props.onOpenChange(next); }}>
-      <DialogPopup className="local-refs-dialog">
+      <DialogPopup size="list" className="local-refs-dialog" locked={Boolean(busy)}>
         <p className="sr-only" role="status" aria-live="polite">{announcement}</p>
-        <header className="local-refs-header">
+        <DialogHeader close="Close branches and worktrees" closeDisabled={Boolean(busy)}>
           <DialogTitle>Branches and worktrees</DialogTitle>
-          <DialogClose render={<Button variant="ghost" size="icon-sm" aria-label="Close the refs manager" disabled={Boolean(busy)} />}><IconX /></DialogClose>
-        </header>
+        </DialogHeader>
 
         <div className="local-refs-toolbar">
           <div className="tab-list local-refs-tabs" role="tablist" aria-label="Branches and worktrees">
@@ -503,11 +502,6 @@ export function LocalRefsDialog(props: LocalRefsDialogProps) {
             )}
           </div>
         </div>
-
-        <footer className="local-refs-footer">
-          <small>Deleting a remote branch keeps local branches and worktrees. Removing a worktree deletes its branch only when explicitly selected.</small>
-          <DialogClose render={<Button size="sm" disabled={Boolean(busy)} />}>Done</DialogClose>
-        </footer>
       </DialogPopup>
     </Dialog>
   );

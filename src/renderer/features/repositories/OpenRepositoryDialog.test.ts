@@ -112,7 +112,7 @@ describe('repository selection and asynchronous navigation', () => {
     onOpen.mockReturnValue(new Promise<void>(resolve => { finish = resolve; }));
     await click('Open repository');
     expect(onOpen).toHaveBeenCalledExactlyOnceWith('/workspace/atlas');
-    expect(button('Close dialog').disabled).toBe(true);
+    expect(button('Cancel').disabled).toBe(true);
     await click('Cancel'); expect(onOpenChange).not.toHaveBeenCalled();
     await act(async () => finish()); expect(onOpenChange).toHaveBeenCalledWith(false);
   });

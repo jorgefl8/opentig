@@ -1,6 +1,6 @@
 import type { ImportConflict, ImportConflictAnswer } from '@shared/contracts';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogDescription, DialogPopup, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogPopup, DialogTitle } from '@/components/ui/dialog';
 
 export interface ImportQuestion {
   folder: string;
@@ -26,20 +26,22 @@ export function ImportConflictDialog({ open, question }: { open: boolean; questi
   const folders = conflicts.some((conflict) => conflict.directory);
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) question.answer(null); }}>
-      <DialogPopup className="undo-commit-dialog">
-        <div className="undo-commit-content">
+      <DialogPopup size="small">
+        <DialogHeader>
           <DialogTitle>{only ? `${only.name} already exists in ${folder}` : `${conflicts.length} items already exist in ${folder}`}</DialogTitle>
           <DialogDescription>
             Keep both adds the new {only ? 'one' : 'ones'} under another name. Replace moves the existing {only ? (only.directory ? 'folder' : 'file') : 'ones'} to the Trash{folders ? ', with everything inside' : ''}.
           </DialogDescription>
-          {!only && <div className="destructive-confirmation-detail">{conflicts.map((conflict) => conflict.directory ? `${conflict.name}/` : conflict.name).join('\n')}</div>}
-        </div>
-        <div className="undo-commit-actions">
+        </DialogHeader>
+        <DialogBody>
+          {!only && <div className="dialog-subject dialog-paths">{conflicts.map((conflict) => conflict.directory ? `${conflict.name}/` : conflict.name).join('\n')}</div>}
+        </DialogBody>
+        <DialogFooter>
           <Button variant="ghost" onClick={() => question.answer(null)}>Cancel</Button>
           {others && <Button variant="ghost" onClick={() => question.answer('skip')}>Skip {only ? 'it' : 'them'}</Button>}
           <Button variant="outline" onClick={() => question.answer('replace')}>Replace</Button>
           <Button onClick={() => question.answer('keep-both')}>Keep both</Button>
-        </div>
+        </DialogFooter>
       </DialogPopup>
     </Dialog>
   );

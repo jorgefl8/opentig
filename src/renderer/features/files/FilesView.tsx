@@ -93,8 +93,8 @@ export interface FilesViewProps {
   onDropFiles?: ((items: DroppedItem[], targetDirectory: string) => void) | undefined;
   onDeleteEntries(entries: FileTreeEntry[]): Promise<void>;
   onReveal(entry: FileTreeEntry): Promise<void>;
-  onRename(entry: FileTreeEntry, newName: string): Promise<void>;
-  onCreate(targetDirectory: string, name: string, kind: EntryKind): Promise<void>;
+  onRename(entry: FileTreeEntry, newName: string): Promise<string | null>;
+  onCreate(targetDirectory: string, name: string, kind: EntryKind): Promise<string | null>;
 }
 
 interface VisibleFileRow {

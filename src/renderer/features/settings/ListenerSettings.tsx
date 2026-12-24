@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { OpenTigWebAccessStatus } from '@shared/desktop-api';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogDescription, DialogPopup, DialogTitle } from '@/components/ui/dialog';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { updateBrowserWebAccess } from './browser-web-access';
 import { canRestartForUpdate } from './update-api';
 
@@ -48,19 +48,18 @@ export function ListenerSettings({ status, disabled, onChange }: {
       {error && <p className="settings-error" role="alert">{error}</p>}
       <div className="settings-actions"><Button type="submit" variant="ghost" size="sm" disabled={disabled || pending || !changed}>Apply listener</Button></div>
     </form>
-    <Dialog open={confirmation !== null} onOpenChange={(open) => { if (!open && !pending) setConfirmation(null); }}>
-      <DialogPopup className="undo-commit-dialog">
-        <div className="undo-commit-content">
-          <DialogTitle>Change listening address?</DialogTitle>
-          <DialogDescription>This changes the listener for every client. Save edits on connected clients first. Direct connections may need the new address and port; a tunnel may need its origin updated. Paired devices stay saved. If the new address or port cannot be used, OpenTig restores the previous listener.</DialogDescription>
-          <p className="settings-note"><code>{confirmation?.listenerHost}:{confirmation?.listenerPort}</code></p>
-          {status.recoveryCommand && <p className="settings-note">If you lose access, run <code>{status.recoveryCommand}</code> on the server and restart this instance.</p>}
-        </div>
-        <div className="undo-commit-actions">
-          <Button variant="ghost" disabled={pending} onClick={() => setConfirmation(null)}>Cancel</Button>
-          <Button disabled={pending} onClick={() => void apply()}>{pending ? 'Applying…' : 'Change listener'}</Button>
-        </div>
-      </DialogPopup>
-    </Dialog>
+    <ConfirmDialog
+      open={confirmation !== null}
+      title="Change listening address?"
+      description="This changes the listener for every client, so save edits on connected ones first. Direct connections may need the new address and port, and a tunnel its origin updated. Paired devices stay saved. If the new address can't be used, OpenTig restores the previous one."
+      confirmLabel="Change listener"
+      busy={pending}
+      busyLabel="Applying…"
+      onConfirm={() => void apply()}
+      onCancel={() => setConfirmation(null)}
+    >
+      <div className="dialog-subject"><code>{confirmation?.listenerHost}:{confirmation?.listenerPort}</code></div>
+      {status.recoveryCommand && <p className="settings-note">If you lose access, run <code>{status.recoveryCommand}</code> on the server and restart this instance.</p>}
+    </ConfirmDialog>
   </details>;
 }

@@ -27,7 +27,7 @@ describe('destructive file actions', () => {
     ]);
 
     expect(destructiveActionCopy(action)).toEqual({
-      title: 'Discard changes',
+      title: 'Discard changes in main.ts?',
       message: 'These local changes will be lost.',
       detail: 'src/main.ts',
       confirmLabel: 'Discard',
@@ -41,7 +41,7 @@ describe('destructive file actions', () => {
     ]);
 
     expect(destructiveActionCopy(action)).toEqual({
-      title: 'Discard changes',
+      title: 'Discard changes in 2 files?',
       message: 'Untracked files will be moved to system Trash. Other local changes will be lost.',
       detail: 'new.txt\ntracked.txt',
       confirmLabel: 'Discard',
@@ -52,8 +52,8 @@ describe('destructive file actions', () => {
     const action = createDeleteAction('repo', [entry('one.txt'), entry('folder/two.txt')]);
 
     expect(destructiveActionCopy(action)).toEqual({
-      title: 'Delete 2 items',
-      message: 'Move 2 items to system Trash?',
+      title: 'Delete 2 items?',
+      message: 'They go to the system Trash, where they can be restored.',
       detail: 'one.txt\nfolder/two.txt',
       confirmLabel: 'Move to Trash',
     });

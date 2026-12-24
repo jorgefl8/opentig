@@ -3,7 +3,7 @@ import { IconCheck, IconFolder } from '@tabler/icons-react';
 import type { RepositoryInfo, ServerDirectoryListing } from '@shared/contracts';
 import { cloneFolderName, cloneInputError, cloneSource, type CloneJob } from '@shared/onboarding';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogDescription, DialogPopup, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogBody, DialogDescription, DialogError, DialogFooter, DialogHeader, DialogPopup, DialogTitle } from '@/components/ui/dialog';
 import { OpenRepositoryDialog } from '@/features/repositories/OpenRepositoryDialog';
 import { opentig } from '@/lib/opentig-api';
 import { joinFolder } from './onboarding-model';
@@ -86,10 +86,13 @@ export function CloneRepositoryDialog({ open, onOpenChange, defaultParent, onBro
   const activeStep = job ? STEPS.findIndex(step => step.phases.includes(job.phase)) : -1;
   return <>
     <Dialog open={open && !picking} onOpenChange={value => { if (!value) close(); }}>
-      <DialogPopup className="onboarding-clone-dialog" initialFocus={urlInput}>
+      <DialogPopup size="form" locked={starting} initialFocus={urlInput}>
         {running && job ? <>
-          <DialogTitle>Cloning {job.name}</DialogTitle>
-          <DialogDescription className="onboarding-mono">{job.destination}</DialogDescription>
+          <DialogHeader>
+            <DialogTitle>Cloning {job.name}</DialogTitle>
+            <DialogDescription className="onboarding-mono">{job.destination}</DialogDescription>
+          </DialogHeader>
+          <DialogBody>
           <div className="onboarding-progress" role="progressbar" aria-label="Clone progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={job.percent ?? undefined} data-indeterminate={job.percent === null || undefined}>
             <i style={job.percent === null ? undefined : { width: `${job.percent}%` }} />
           </div>
@@ -97,13 +100,18 @@ export function CloneRepositoryDialog({ open, onOpenChange, defaultParent, onBro
             {index < activeStep && <IconCheck aria-hidden="true" />}{step.label}{index === activeStep && job.percent !== null && index === 1 ? ` ${Math.round(job.percent / 0.8)}%` : ''}{index === activeStep && job.received ? ` · ${job.received}` : ''}
           </li>)}</ol>
           <p className="onboarding-hint" role="status">{job.phase}. Keeps running if you close this window or the connection drops.</p>
-          <div className="onboarding-dialog-actions">
+          <DialogError>{error}</DialogError>
+          </DialogBody>
+          <DialogFooter>
             <Button variant="ghost" onClick={close}>Run in background</Button>
             <Button variant="outline" onClick={() => void opentig.repository.cancelClone(job.id).catch(reason => setError(reason instanceof Error ? reason.message : 'Could not cancel the clone.'))}>Cancel clone</Button>
-          </div>
+          </DialogFooter>
         </> : <form onSubmit={event => { event.preventDefault(); if (!starting) void start(); }}>
-          <DialogTitle>Clone a repository</DialogTitle>
-          <DialogDescription>Copy a repository from GitHub, GitLab, or any Git host {window.opentigDesktop ? 'to this computer' : 'to your server'}.</DialogDescription>
+          <DialogHeader>
+            <DialogTitle>Clone a repository</DialogTitle>
+            <DialogDescription>Copy a repository from GitHub, GitLab, or any Git host {window.opentigDesktop ? 'to this computer' : 'to your server'}.</DialogDescription>
+          </DialogHeader>
+          <DialogBody className="onboarding-clone-fields">
           <label htmlFor="clone-url">Repository URL</label>
           <div className="onboarding-input">
             <input ref={urlInput} id="clone-url" value={url} spellCheck={false} autoComplete="off" placeholder="https://github.com/owner/repository.git" disabled={starting}
@@ -121,11 +129,12 @@ export function CloneRepositoryDialog({ open, onOpenChange, defaultParent, onBro
               : <><span>{destination ? <>Creates <code>{destination}</code></> : 'Enter a URL and a folder to see where it will be cloned.'}</span>{name && <button type="button" disabled={starting} onClick={() => setRenaming(true)}>Rename</button>}</>}
           </div>
           <p className="onboarding-hint">Private repositories use your existing Git HTTPS or SSH credentials.</p>
-          {error && <p className="onboarding-error" role="alert">{error}</p>}
-          <div className="onboarding-dialog-actions">
+          <DialogError>{error}</DialogError>
+          </DialogBody>
+          <DialogFooter>
             <Button type="button" variant="ghost" disabled={starting} onClick={close}>Cancel</Button>
             <Button type="submit" disabled={starting || !url.trim() || !parent.trim() || !name}>{starting && <Spinner />}Clone</Button>
-          </div>
+          </DialogFooter>
         </form>}
       </DialogPopup>
     </Dialog>

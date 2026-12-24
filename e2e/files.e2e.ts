@@ -174,7 +174,13 @@ test('a file is renamed from the Files context menu', async ({ pairedPage: page,
   const dialog = page.getByRole('dialog', { name: 'Rename' });
   const name = dialog.getByRole('textbox', { name: 'New name' });
   await expect(name).toHaveValue('notes.txt');
+  // A name that's taken is said in the dialog, which keeps what was typed.
+  await name.fill('README.md');
+  await name.press('Enter');
+  await expect(dialog.getByRole('alert')).toContainText('README.md already exists');
+  await expect(name).toHaveValue('README.md');
   await name.fill('journal.txt');
+  await expect(dialog.getByRole('alert')).toBeHidden();
   await dialog.getByRole('button', { name: 'Rename' }).click();
 
   await expect(fileTree(page).getByRole('treeitem', { name: 'journal.txt' })).toBeVisible();
@@ -190,8 +196,7 @@ test('a file is deleted after confirmation and the deletion can be undone', asyn
   const tree = fileTree(page);
   await tree.getByRole('treeitem', { name: 'notes.txt' }).click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Delete Del' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Delete item' });
-  await expect(dialog.getByText('notes.txt')).toBeVisible();
+  const dialog = page.getByRole('dialog', { name: 'Delete notes.txt?' });
   await dialog.getByRole('button', { name: 'Move to Trash' }).click();
 
   await expect(tree.getByRole('treeitem', { name: 'notes.txt' })).toBeHidden();

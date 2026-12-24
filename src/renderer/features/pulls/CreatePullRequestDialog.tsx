@@ -9,7 +9,7 @@ import type { BranchInfo, RepositoryStatus } from '../../../shared/git-types';
 import type { SerializedAiError } from '../../../shared/errors';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Dialog, DialogDescription, DialogPopup, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogPopup, DialogTitle } from '@/components/ui/dialog';
 import { SearchablePicker } from '@/components/SearchablePicker';
 import { ShimmeringText } from '@/components/ui/shimmering-text';
 import { opentig } from '@/lib/opentig-api';
@@ -130,12 +130,14 @@ export function CreatePullRequestDialog(props: CreatePullRequestDialogProps) {
 
   return (
     <Dialog open={props.open} onOpenChange={(next) => { if (!creating) props.onOpenChange(next); }}>
-      <DialogPopup className="create-pr-dialog">
-        <div className="create-pr-content">
+      <DialogPopup size="list" className="create-pr-dialog" locked={creating}>
+        <DialogHeader>
           <DialogTitle>Create pull request</DialogTitle>
           <DialogDescription>
             {currentBranch ? <>From <code>{currentBranch}</code> into the selected base branch on GitHub.</> : 'Check out a branch to create a pull request.'}
           </DialogDescription>
+        </DialogHeader>
+        <DialogBody className="create-pr-content">
           <div className="github-operation-account"><div><strong>{account?.state === 'ready' ? `Publish as @${account.login}` : accountQuery.isFetching ? <ShimmeringText text="Checking GitHub identity…" /> : 'GitHub account needs attention'}</strong><small>{account?.message ?? accountSourceLabel(account?.source ?? null)}{accountQuery.error ? ' · Could not check the account.' : ''}</small></div><Button variant="ghost" size="sm" onClick={props.onOpenGitHubSettings} disabled={creating}>Change</Button></div>
           {needsPublish && (
             <div className="create-pr-notice">
@@ -204,11 +206,11 @@ export function CreatePullRequestDialog(props: CreatePullRequestDialogProps) {
             disabled={blocked || creating || Boolean(generating)}
             onChange={setBody}
           />
-        </div>
-        <div className="create-pr-actions">
+        </DialogBody>
+        <DialogFooter>
           <Button
             variant="ghost"
-            className="create-pr-generate commit-composer-generate"
+            className="dialog-footer-start create-pr-generate commit-composer-generate"
             disabled={blocked || creating}
             aria-label={generating ? 'Cancel generation' : undefined}
             onClick={() => generating ? void cancelGeneration() : void generateDraft()}
@@ -218,13 +220,11 @@ export function CreatePullRequestDialog(props: CreatePullRequestDialogProps) {
               ? <ShimmeringText text="Generating draft…" />
               : <span className="commit-composer-provider">Generate with <span className="commit-composer-harness">{harnessLabel(harness)}</span><span aria-hidden="true">·</span><span className="commit-composer-model">{modelLabel}</span></span>}
           </Button>
-          <div className="create-pr-submit-actions">
             <Button variant="ghost" onClick={() => props.onOpenChange(false)} disabled={creating}>Cancel</Button>
             <Button onClick={() => void create()} disabled={blocked || creating || Boolean(generating) || !title.trim() || !base || account?.state !== 'ready' || accountQuery.isFetching}>
               {creating ? <Spinner /> : <IconGitPullRequest />} {creating ? <ShimmeringText text="Creating…" /> : 'Create pull request'}
             </Button>
-          </div>
-        </div>
+        </DialogFooter>
       </DialogPopup>
     </Dialog>
   );

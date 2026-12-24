@@ -9,7 +9,8 @@ import type { OpenTigPairingLink, OpenTigWebAccessStatus } from '@shared/desktop
 import type { OpenTigOwnerSession } from '@shared/server-protocol';
 import { StatusWord, type StatusTone } from '@/components/StatusWord';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogClose, DialogDescription, DialogPopup, DialogTitle } from '@/components/ui/dialog';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { Dialog, DialogBody, DialogDescription, DialogError, DialogFooter, DialogHeader, DialogPopup, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { writeClipboardText } from '@/lib/browser-capabilities';
@@ -63,6 +64,8 @@ export function WebAccessSettings() {
   const [lanConfirmation, setLanConfirmation] = useState<boolean | null>(null);
   const [revokeTarget, setRevokeTarget] = useState<OpenTigOwnerSession | 'all' | null>(null);
   const [renameTarget, setRenameTarget] = useState<OpenTigOwnerSession | null>(null);
+  /** What went wrong in the open dialog, which stays so it can be tried again. */
+  const [dialogError, setDialogError] = useState<string | null>(null);
   const [renameInput, setRenameInput] = useState('');
   const lanEndpoints = status?.webAccessEnabled && status.listeningOnLan
     ? status.networkEndpoints.filter((endpoint) => status.pairingEndpoints.includes(endpoint)) : [];
@@ -154,17 +157,18 @@ export function WebAccessSettings() {
 
   const changeExposure = async (enabled: boolean) => {
     setAction('toggle');
+    setDialogError(null);
     dismissPairing();
     try {
       if (isBrowser && !enabled && !canRestartForUpdate()) throw new Error('Save your edited files and finish running operations before pausing web access.');
       setStatus(await accessApi.setEnabled(enabled));
+      setExposureConfirmation(null);
       sileo.success({ title: enabled ? 'Web access enabled' : 'Web access paused; paired devices saved' });
     } catch (error) {
-      sileo.error({ title: 'Could not change web access', description: messageOf(error) });
+      setDialogError(messageOf(error));
       await loadState(false);
     } finally {
       setAction(null);
-      setExposureConfirmation(null);
     }
   };
 
@@ -255,17 +259,20 @@ export function WebAccessSettings() {
     } catch (error) { sileo.error({ title: 'Could not copy pairing code', description: messageOf(error) }); }
   };
 
+  const renaming = action?.startsWith('rename:') === true;
+  const closeRename = () => { setRenameTarget(null); setDialogError(null); };
   const renameConfirmed = async () => {
     const target = renameTarget;
     const name = renameInput.trim();
     if (!target || !name || name.length > 64) return;
     setAction(`rename:${target.id}`);
+    setDialogError(null);
     try {
       await renameOwnerSession(target.id, name);
       sileo.success({ title: 'Device renamed' });
       await loadState(false);
       setRenameTarget(null);
-    } catch (error) { sileo.error({ title: 'Could not rename device', description: messageOf(error) }); }
+    } catch (error) { setDialogError(messageOf(error)); }
     finally { setAction(null); }
   };
 
@@ -274,18 +281,17 @@ export function WebAccessSettings() {
     if (!target) return;
     const nextAction: Action = target === 'all' ? 'revoke-all' : `revoke:${target.id}`;
     setAction(nextAction);
+    setDialogError(null);
     try {
       const count = target === 'all'
         ? await revokeAllBrowserSessions()
         : await revokeOwnerSession(target.id);
       setPairing(null);
+      setRevokeTarget(null);
       sileo.success({ title: `${count} browser ${count === 1 ? 'session' : 'sessions'} revoked` });
       await loadState(false);
-    } catch (error) { sileo.error({ title: 'Could not revoke session', description: messageOf(error) }); }
-    finally {
-      setAction(null);
-      setRevokeTarget(null);
-    }
+    } catch (error) { setDialogError(messageOf(error)); }
+    finally { setAction(null); }
   };
 
   const ready = status?.serverState === 'ready';
@@ -445,63 +451,60 @@ export function WebAccessSettings() {
         </div>
       </SettingGroup>
 
-      <Dialog open={lanConfirmation !== null} onOpenChange={(open) => { if (!open) setLanConfirmation(null); }}>
-        <DialogPopup className="undo-commit-dialog">
-          <div className="undo-commit-content">
-            <DialogTitle>{lanConfirmation ? 'Enable LAN access?' : 'Disable LAN access?'}</DialogTitle>
-            <DialogDescription>{lanConfirmation ? 'Other devices on the server’s network will be able to reach OpenTig. They still need pairing. Use a trusted LAN or VPN.' : 'Direct LAN connections will stop. If you use a LAN address, this browser will disconnect. A tunnel on the same server can still connect.'} Paired devices are preserved.</DialogDescription>
-          </div>
-          <div className="undo-commit-actions">
-            <Button variant="ghost" onClick={() => setLanConfirmation(null)}>Cancel</Button>
-            <Button onClick={() => { const enabled = lanConfirmation!; setLanConfirmation(null); void changeLan(enabled); }}>{lanConfirmation ? 'Enable LAN access' : 'Disable LAN access'}</Button>
-          </div>
-        </DialogPopup>
-      </Dialog>
-      <Dialog open={exposureConfirmation !== null} onOpenChange={(open) => { if (!open) setExposureConfirmation(null); }}>
-        <DialogPopup className="undo-commit-dialog">
-          <div className="undo-commit-content">
-            <DialogTitle>{exposureConfirmation === 'disable' ? 'Disable Web access?' : 'Enable browser access?'}</DialogTitle>
-            <DialogDescription>{exposureConfirmation === 'disable'
-              ? `Connected browsers will disconnect and cannot access OpenTig until Web access is enabled again. Paired devices stay saved and can reconnect with their valid sessions. ${!isBrowser ? 'The desktop stays connected.'
-                : recoveryCommand ? 'You will lose access from this browser. The paused page explains how to restore it.' : 'You will lose access from this browser. Restore it from the desktop app.'}`
-              : 'Paired browsers can edit or delete files and act with your OS user permissions. Saved paired devices can reconnect. Use only devices you trust. LAN exposure is configured separately.'}</DialogDescription>
-          </div>
-          <div className="undo-commit-actions">
-            <DialogClose render={<Button variant="ghost" />}>Cancel</DialogClose>
-            <Button variant={exposureConfirmation === 'disable' ? 'destructive' : 'default'} onClick={() => void changeExposure(exposureConfirmation === 'enable')} disabled={action !== null || !ready}>
-              {exposureConfirmation === 'disable' ? 'Disable Web access' : 'Enable Web access'}
-            </Button>
-          </div>
-        </DialogPopup>
-      </Dialog>
+      <ConfirmDialog
+        open={lanConfirmation !== null}
+        title={lanConfirmation ? 'Enable LAN access?' : 'Disable LAN access?'}
+        description={`${lanConfirmation ? 'Other devices on the server’s network will be able to reach OpenTig. They still need pairing. Use a trusted LAN or VPN.' : 'Direct LAN connections will stop. If you use a LAN address, this browser will disconnect. A tunnel on the same server can still connect.'} Paired devices are preserved.`}
+        confirmLabel={lanConfirmation ? 'Enable LAN access' : 'Disable LAN access'}
+        onConfirm={() => { const enabled = lanConfirmation!; setLanConfirmation(null); void changeLan(enabled); }}
+        onCancel={() => setLanConfirmation(null)}
+      />
+      <ConfirmDialog
+        open={exposureConfirmation !== null}
+        title={exposureConfirmation === 'disable' ? 'Disable Web access?' : 'Enable browser access?'}
+        description={exposureConfirmation === 'disable'
+          ? `Connected browsers will disconnect and cannot access OpenTig until Web access is enabled again. Paired devices stay saved and can reconnect with their valid sessions. ${!isBrowser ? 'The desktop stays connected.'
+            : recoveryCommand ? 'You will lose access from this browser. The paused page explains how to restore it.' : 'You will lose access from this browser. Restore it from the desktop app.'}`
+          : 'Paired browsers can edit or delete files and act with your OS user permissions. Saved paired devices can reconnect. Use only devices you trust. LAN exposure is configured separately.'}
+        destructive={exposureConfirmation === 'disable'}
+        confirmLabel={exposureConfirmation === 'disable' ? 'Disable Web access' : 'Enable Web access'}
+        busy={action === 'toggle'}
+        disabled={action !== null || !ready}
+        error={dialogError}
+        onConfirm={() => void changeExposure(exposureConfirmation === 'enable')}
+        onCancel={() => { setExposureConfirmation(null); setDialogError(null); }}
+      />
+      <ConfirmDialog
+        open={revokeTarget !== null}
+        title={revokeTarget === 'all' ? 'Revoke all browser sessions?' : 'Revoke this browser session?'}
+        description={revokeTarget === 'all' ? 'Every paired browser disconnects immediately. The private desktop session remains signed in.' : revokeTarget?.current ? 'This browser will disconnect immediately and require a new pairing link.' : 'That browser disconnects immediately and will require a new pairing link.'}
+        destructive
+        confirmLabel="Revoke"
+        busy={action?.startsWith('revoke') === true}
+        disabled={action !== null}
+        error={dialogError}
+        onConfirm={() => void revokeConfirmed()}
+        onCancel={() => { setRevokeTarget(null); setDialogError(null); }}
+      >
+        {revokeTarget && revokeTarget !== 'all' && <div className="dialog-subject"><span>{revokeTarget.clientName}</span></div>}
+      </ConfirmDialog>
 
-      <Dialog open={revokeTarget !== null} onOpenChange={(open) => { if (!open) setRevokeTarget(null); }}>
-        <DialogPopup className="undo-commit-dialog">
-          <div className="undo-commit-content">
-            <DialogTitle>{revokeTarget === 'all' ? 'Revoke all browser sessions?' : 'Revoke this browser session?'}</DialogTitle>
-            <DialogDescription>{revokeTarget === 'all' ? 'Every paired browser disconnects immediately. The private desktop session remains signed in.' : revokeTarget?.current ? 'This browser will disconnect immediately and require a new pairing link.' : 'That browser disconnects immediately and will require a new pairing link.'}</DialogDescription>
-            {revokeTarget && revokeTarget !== 'all' && (
-              <div className="undo-commit-summary"><strong>{revokeTarget.clientName}</strong></div>
-            )}
-          </div>
-          <div className="undo-commit-actions">
-            <DialogClose render={<Button variant="ghost" />}>Cancel</DialogClose>
-            <Button variant="destructive" onClick={() => void revokeConfirmed()} disabled={action !== null}>Revoke</Button>
-          </div>
-        </DialogPopup>
-      </Dialog>
-
-      <Dialog open={renameTarget !== null} onOpenChange={(open) => { if (!open) setRenameTarget(null); }}>
-        <DialogPopup className="undo-commit-dialog">
-          <div className="undo-commit-content">
-            <DialogTitle>Rename paired device</DialogTitle>
-            <DialogDescription>Use a name that makes this browser easy to identify later.</DialogDescription>
-            <input className="field-input" value={renameInput} onChange={(event) => setRenameInput(event.target.value)} maxLength={64} aria-label="Device name" autoComplete="off" />
-          </div>
-          <div className="undo-commit-actions">
-            <DialogClose render={<Button variant="ghost" />}>Cancel</DialogClose>
-            <Button onClick={() => void renameConfirmed()} disabled={action !== null || !renameInput.trim()}>Save</Button>
-          </div>
+      <Dialog open={renameTarget !== null} onOpenChange={(open) => { if (!open && !renaming) closeRename(); }}>
+        <DialogPopup size="small" locked={renaming}>
+          <form onSubmit={(event) => { event.preventDefault(); void renameConfirmed(); }}>
+            <DialogHeader>
+              <DialogTitle>Rename paired device</DialogTitle>
+              <DialogDescription>Use a name that makes this browser easy to identify later.</DialogDescription>
+            </DialogHeader>
+            <DialogBody>
+              <input className="field-input" value={renameInput} onChange={(event) => { setRenameInput(event.target.value); setDialogError(null); }} maxLength={64} aria-label="Device name" autoComplete="off" />
+              <DialogError>{dialogError}</DialogError>
+            </DialogBody>
+            <DialogFooter>
+              <Button type="button" variant="ghost" disabled={renaming} onClick={closeRename}>Cancel</Button>
+              <Button type="submit" disabled={action !== null || !renameInput.trim()}>{renaming && <Spinner />}Rename</Button>
+            </DialogFooter>
+          </form>
         </DialogPopup>
       </Dialog>
     </div>

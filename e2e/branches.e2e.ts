@@ -129,7 +129,7 @@ test('switching with local changes that Git would overwrite moves them to the de
   const dialog = page.getByRole('dialog', { name: 'Move local changes to feature?' });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText('README.md')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Move changes to feature' }).click();
+  await dialog.getByRole('button', { name: 'Move changes' }).click();
 
   await expect(page.getByText('Switched to feature')).toBeVisible();
   await expect(dialog).toBeHidden();
@@ -443,7 +443,7 @@ test.describe('coding agents in worktrees', () => {
     expect(await currentBranch(repository)).toBe('main');
 
     await selectBranch(page, 'feature');
-    await dialog.getByRole('button', { name: 'Switch to feature anyway' }).click();
+    await dialog.getByRole('button', { name: 'Switch anyway' }).click();
 
     await expect(dialog).toBeHidden();
     await expect(branchPicker(page)).toContainText('feature');

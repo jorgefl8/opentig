@@ -71,7 +71,7 @@ test('a notification fits its title and names a repository of any length in full
   // A title can still carry a name, such as the branch switched to: it is cut inside the shape.
   await toolbar(page).getByRole('combobox', { name: 'Select branch' }).click();
   await page.getByRole('option', { name: branch }).click();
-  await page.getByRole('button', { name: `Move changes to ${branch}` }).click();
+  await page.getByRole('button', { name: 'Move changes' }).click();
   const switched = notice(page, `Switched to ${branch}`);
   await expect(switched).toBeVisible();
   await fits(switched);

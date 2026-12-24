@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { PublicationContext } from '@shared/repository-access';
 import { opentig } from '@/lib/opentig-api';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogDescription, DialogPopup, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogPopup, DialogTitle } from '@/components/ui/dialog';
 import type { RemoteChoice } from './useBranchPush';
 import { publicationDestination } from './publication-context';
 import { gitCredentialsLocation, gitHttpsModeLabel } from '@/features/settings/github-access-copy';
@@ -18,10 +18,12 @@ export function PublishRemoteDialog({ choice, onSelect }: { choice: RemoteChoice
   const context = destinations[choice.result.remotes.indexOf(remote)];
   const publishing = !(context?.data?.hasUpstream ?? choice.hasUpstream);
   return <Dialog open onOpenChange={open => { if (!open) onSelect(null); }}>
-    <DialogPopup className="undo-commit-dialog">
-      <div className="undo-commit-content">
+    <DialogPopup size="form">
+      <DialogHeader>
         <DialogTitle>Where do you want to push?</DialogTitle>
         <DialogDescription>{choice.label} has more than one remote and no push destination for <strong>{choice.result.branch}</strong>. Choose the repository to receive your commits.</DialogDescription>
+      </DialogHeader>
+      <DialogBody>
         <fieldset className="github-destination-options"><legend className="sr-only">Push destination</legend>
           {choice.result.remotes.map((name, index) => {
             const query = destinations[index]!;
@@ -39,11 +41,11 @@ export function PublishRemoteDialog({ choice, onSelect }: { choice: RemoteChoice
           {publishing && <p className="settings-note">Publishing sets a tracking branch in Git on the server, shared by all connected clients.</p>}
         </div>}
         {destinations.some(query => query.isError) && <Button variant="ghost" onClick={() => void Promise.all(destinations.map(query => query.refetch()))}>Retry destinations</Button>}
-      </div>
-      <div className="undo-commit-actions">
+      </DialogBody>
+      <DialogFooter>
         <Button variant="ghost" onClick={() => onSelect(null)}>Cancel</Button>
         <Button disabled={!context?.data || !!context.data.blocked || context.isFetching} onClick={() => onSelect(context?.data ?? null)}>{publishing ? 'Publish branch' : 'Push commits'}</Button>
-      </div>
+      </DialogFooter>
     </DialogPopup>
   </Dialog>;
 }

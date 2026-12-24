@@ -1,7 +1,5 @@
-import { Button } from '@/components/ui/button';
-import { Dialog, DialogDescription, DialogPopup, DialogTitle } from '@/components/ui/dialog';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import type { NewBranchChoice } from './useBranchPush';
-import { Spinner } from '@/components/ui/spinner';
 
 /**
  * Confirms publishing a branch under its own name when it tracks a branch with
@@ -13,30 +11,26 @@ export function PublishNewBranchDialog({ choice, onConfirm }: { choice: NewBranc
   const destination = `${choice.remote}/${choice.branch}`;
   const { ahead } = choice.upstream;
   const commits = ahead === null ? null : `${ahead} ${ahead === 1 ? 'commit' : 'commits'}`;
-  return <Dialog open onOpenChange={open => { if (!open) onConfirm(false); }}>
-    <DialogPopup className="undo-commit-dialog">
-      <div className="undo-commit-content">
-        <DialogTitle>Publish as a new branch?</DialogTitle>
-        <DialogDescription>
-          This branch tracks <code>{upstream}</code>. Pushing there would add {ahead === 1 || ahead === null ? 'your commit' : 'your commits'} directly
-          to <code>{choice.upstream.branch}</code>, so OpenTig publishes it under its own name instead.
-        </DialogDescription>
-        <dl className="publish-new-branch-summary">
-          <dt>Commit</dt><dd>{commits && <>{commits} · </>}<code>{choice.oid.slice(0, 7)}</code></dd>
-          <dt>Destination</dt><dd><code>{destination}</code></dd>
-          <dt>Upstream</dt><dd><code><s>{upstream}</s></code> → <code>{destination}</code></dd>
-        </dl>
-        <details className="settings-disclosure publish-new-branch-command">
-          <summary>Equivalent Git command</summary>
-          <code>git push -u {choice.remote} HEAD:refs/heads/{choice.branch}</code>
-        </details>
-      </div>
-      <div className="undo-commit-actions">
-        <Button variant="ghost" disabled={choice.publishing} onClick={() => onConfirm(false)}>Cancel</Button>
-        <Button disabled={choice.publishing} onClick={() => onConfirm(true)}>
-          {choice.publishing ? <><Spinner />Publishing…</> : 'Publish branch'}
-        </Button>
-      </div>
-    </DialogPopup>
-  </Dialog>;
+  return <ConfirmDialog
+    title="Publish as a new branch?"
+    description={<>
+      This branch tracks <code>{upstream}</code>. Pushing there would add {ahead === 1 || ahead === null ? 'your commit' : 'your commits'} directly
+      to <code>{choice.upstream.branch}</code>, so OpenTig publishes it under its own name instead.
+    </>}
+    confirmLabel="Publish branch"
+    busy={choice.publishing === true}
+    busyLabel="Publishing…"
+    onConfirm={() => onConfirm(true)}
+    onCancel={() => onConfirm(false)}
+  >
+    <dl className="publish-new-branch-summary">
+      <dt>Commit</dt><dd>{commits && <>{commits} · </>}<code>{choice.oid.slice(0, 7)}</code></dd>
+      <dt>Destination</dt><dd><code>{destination}</code></dd>
+      <dt>Upstream</dt><dd><code><s>{upstream}</s></code> → <code>{destination}</code></dd>
+    </dl>
+    <details className="settings-disclosure publish-new-branch-command">
+      <summary>Equivalent Git command</summary>
+      <code>git push -u {choice.remote} HEAD:refs/heads/{choice.branch}</code>
+    </details>
+  </ConfirmDialog>;
 }

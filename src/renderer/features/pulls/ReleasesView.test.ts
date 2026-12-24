@@ -14,7 +14,8 @@ vi.mock('@/lib/browser-capabilities', async (original) => ({ ...await original<o
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
 vi.mock('@/lib/opentig-api', () => ({ opentig: { github: api } }));
 vi.mock('sileo', () => ({ sileo: toast }));
-vi.mock('@/components/ui/dialog', () => ({
+vi.mock('@/components/ui/dialog', async (importOriginal) => ({
+  ...await importOriginal<object>(),
   Dialog: ({ children }: { children: ReactNode }) => children,
   DialogPopup: ({ children }: { children: ReactNode }) => createElement('div', { role: 'dialog' }, children),
   DialogTitle: ({ children }: { children: ReactNode }) => createElement('h2', null, children),
