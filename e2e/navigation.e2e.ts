@@ -92,12 +92,11 @@ test('resting the pointer on a file or a commit reads it, so the click has nothi
 
 test('the page names the app\'s files, few enough for a browser on another device to get in one go', async ({ pairedPage: page, repository }) => {
   await openRepository(page, repository);
-  await page.reload();
+  // As the server sends it: the page adds more of these itself, for what it downloads while idle.
+  const html = await (await page.reload())!.text();
+  const named = [...html.matchAll(/<link rel="modulepreload"[^>]* href="([^"]+)"/g)].map((match) => match[1]);
   await expect(section(page, 'History')).toBeVisible();
-  const { named, app } = await page.evaluate(() => ({
-    named: [...document.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]')].map((link) => link.href),
-    app: performance.getEntriesByType('resource').map((entry) => entry.name).filter((name) => /\/assets\/app-parts-[^/]+\.js$/.test(name)),
-  }));
+  const app = await page.evaluate(() => performance.getEntriesByType('resource').map((entry) => new URL(entry.name).pathname).filter((name) => /\/assets\/app-parts-[^/]+\.js$/.test(name)));
   expect(app).toHaveLength(1);
   expect(named).toContain(app[0]);
   // It was over ninety when each icon and small module had a file of its own.
