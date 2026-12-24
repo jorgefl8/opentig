@@ -204,6 +204,8 @@ export function SourceCodeEditor({ path, cacheKey, value, themeType, wrapLines, 
         metrics={metrics}
         editorOptions={editorOptions}
         edit={editing}
+        // The workers color the whole file before any of it shows, so a long one would be painted plain first.
+        disableWorkerPool={editing}
       />
     </>
   );
