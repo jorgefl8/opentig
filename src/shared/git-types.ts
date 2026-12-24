@@ -136,10 +136,13 @@ export interface WorktreeInfo {
   main: boolean;
 }
 
-/** Coding agents found working in a worktree, by display name. */
+/** Coding agents and a worktree, by display name. */
 export interface WorktreeAgents {
   path: string;
+  /** Those working in it now. */
   agents: string[];
+  /** The agent that made this worktree, whether or not it works there now. */
+  createdBy?: string;
 }
 
 /**

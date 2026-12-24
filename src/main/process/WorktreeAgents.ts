@@ -1,19 +1,26 @@
 import { execFile } from 'node:child_process';
 import { readdir, readFile, readlink, realpath } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import type { WorktreeAgents } from '../../shared/git-types';
+import { activeCodexFolders, claudeSessions, windowsPrograms, worktreeCreator, type AgentHomes } from './AgentSessions';
 
 /**
  * Finds coding agents working in a repository's worktrees, so OpenTig can say
  * where they are and warn before switching the branch under one of them.
  *
- * Two independent signals:
+ * Independent signals:
  * - A running agent process whose working directory is inside the worktree.
  *   Linux reads /proc and macOS asks `ps` and `lsof`; Windows offers no
  *   supported way to read another process's working directory.
  * - Claude Code's lock on a worktree it created, whose reason names its
  *   process (`claude agent … (pid 123 …)`). That works on every platform while
  *   the process is still alive.
+ * - The sessions Claude Code and Codex keep on disk (see `AgentSessions.ts`),
+ *   which name their folder on every platform.
+ *
+ * A worktree in the folder where an agent makes its own is known to be the
+ * agent's also when nobody works there.
  */
 
 interface AgentSignature {
@@ -28,16 +35,19 @@ const AGENTS: AgentSignature[] = [
   { name: 'Claude Code', command: /^claude$/, packages: ['@anthropic-ai/claude-code'] },
   // npm's launcher starts a native binary named after its target triple.
   { name: 'Codex', command: /^codex(?:-(?:x86_64|aarch64)-.*)?$/, packages: ['@openai/codex'] },
-  { name: 'OpenCode', command: /^\.?opencode$/, packages: ['opencode-ai'] },
+  { name: 'OpenCode', command: /^\.?opencode2?$/, packages: ['opencode-ai'] },
   { name: 'Grok Build', command: /^grok$/, packages: [] },
   { name: 'Gemini CLI', command: /^gemini$/, packages: ['@google/gemini-cli'] },
   { name: 'Copilot CLI', command: /^copilot$/, packages: ['@github/copilot'] },
   { name: 'Cursor Agent', command: /^cursor-agent$/, packages: [] },
+  { name: 'Antigravity', command: /^agy$/, packages: [] },
   { name: 'Aider', command: /^aider$/, packages: [] },
 ];
 
 const INTERPRETER = /^(?:node|nodejs|bun|deno|python(?:\d+(?:\.\d+)*)?)$/;
 const CLAUDE_LOCK = /^claude\s.*\(pid (\d+)(?: start [^)]*)?\)\s*$/;
+/** What Claude Code runs as on Windows: its own program, or an interpreter. */
+const CLAUDE_PROGRAM = /^(?:claude|node|bun)\.exe$/;
 /** Several windows and the switch check may ask at once; one scan serves them. */
 const SCAN_REUSE_MS = 1_500;
 
@@ -56,6 +66,9 @@ export interface AgentProcess {
   cwd: string | null;
 }
 
+/** An agent and the folder it works in, or null when that is unknown. */
+type WorkingAgent = Pick<AgentProcess, 'name' | 'cwd'>;
+
 export interface WorktreeAgentsOptions {
   platform?: NodeJS.Platform;
   /** OpenTig's own process: agents it starts itself, such as for commit messages, don't count. */
@@ -66,6 +79,10 @@ export interface WorktreeAgentsOptions {
    */
   scan?: () => Promise<AgentProcess[] | null>;
   isAlive?: (pid: number) => boolean;
+  /** Where the agents' own data is; the user's home by default. */
+  homes?: AgentHomes;
+  /** The program each process runs, asked for on Windows. */
+  programs?: () => Promise<Map<number, string>>;
 }
 
 /** The agent a process runs, judged only from its name and arguments. */
@@ -121,6 +138,10 @@ export class WorktreeAgentsDetector {
   private readonly ownPid: number;
   private readonly scanProcesses: () => Promise<AgentProcess[] | null>;
   private readonly isAlive: (pid: number) => boolean;
+  private readonly homes: AgentHomes;
+  private readonly programs: () => Promise<Map<number, string>>;
+  private readonly codexFolders = new Map<string, string>();
+  private lastSessions: { at: number; result: Promise<WorkingAgent[]> } | null = null;
   private lastScan: { at: number; result: Promise<AgentProcess[] | null> } | null = null;
 
   constructor(options: WorktreeAgentsOptions = {}) {
@@ -128,10 +149,15 @@ export class WorktreeAgentsDetector {
     this.ownPid = options.ownPid ?? process.pid;
     this.scanProcesses = options.scan ?? (() => this.scanSystem());
     this.isAlive = options.isAlive ?? processAlive;
+    this.homes = options.homes ?? { home: os.homedir(), env: process.env };
+    this.programs = options.programs ?? windowsPrograms;
   }
 
-  /** Agents in each worktree that has any; a process counts only for the innermost worktree holding it. */
-  async find(worktrees: ReadonlyArray<{ path: string; locked: string | null }>): Promise<WorktreeAgents[]> {
+  /**
+   * Worktrees where agents work, or that one made; an agent counts only for the innermost worktree
+   * holding its folder. The main worktree is the user's, wherever its folder is.
+   */
+  async find(worktrees: ReadonlyArray<{ path: string; locked: string | null; main?: boolean }>): Promise<WorktreeAgents[]> {
     const roots = await Promise.all(worktrees.map(async (worktree) => ({ path: worktree.path, key: await this.canonical(worktree.path) })));
     const found = new Map<string, Set<string>>();
     const add = (worktreePath: string, name: string) => {
@@ -146,7 +172,7 @@ export class WorktreeAgentsDetector {
       // A lock outlives a session that crashed, and its process id may since belong to another program.
       if (pid !== null && pid !== this.ownPid && this.isAlive(pid) && (!agentPids || agentPids.has(pid))) add(worktree.path, 'Claude Code');
     }
-    for (const agent of processes ?? []) {
+    for (const agent of [...processes ?? [], ...await this.sessions(agentPids)]) {
       if (!agent.cwd) continue;
       const cwd = this.comparable(agent.cwd);
       let owner: { path: string; key: string } | null = null;
@@ -156,8 +182,31 @@ export class WorktreeAgentsDetector {
       }
       if (owner) add(owner.path, agent.name);
     }
-    return worktrees.filter((worktree) => found.has(worktree.path))
-      .map((worktree) => ({ path: worktree.path, agents: [...found.get(worktree.path)!].sort() }));
+    return worktrees.flatMap((worktree) => {
+      const agents = [...found.get(worktree.path) ?? []].sort();
+      // Claude Code's lock names it also in worktrees kept elsewhere.
+      const createdBy = worktree.main ? null : claudeLockPid(worktree.locked) !== null ? 'Claude Code' : worktreeCreator(worktree.path);
+      return agents.length > 0 || createdBy ? [{ path: worktree.path, agents, ...(createdBy ? { createdBy } : {}) }] : [];
+    });
+  }
+
+  /** Agents at work according to their own session files; `agentPids` are the agents running, where the system can list them. */
+  private sessions(agentPids: ReadonlySet<number> | null): Promise<WorkingAgent[]> {
+    const now = Date.now();
+    if (!this.lastSessions || now - this.lastSessions.at > SCAN_REUSE_MS) {
+      const read = async (): Promise<WorkingAgent[]> => {
+        const [claude, codex] = await Promise.all([claudeSessions(this.homes), activeCodexFolders(this.homes, now, this.codexFolders)]);
+        const running = claude.filter(({ pid }) => pid !== this.ownPid && (agentPids ? agentPids.has(pid) : this.isAlive(pid)));
+        // A crashed session leaves its file, and its process id may since belong to another program.
+        const programs = this.platform === 'win32' && running.length > 0 ? await this.programs().catch(() => null) : null;
+        return [
+          ...running.filter(({ pid }) => !programs || CLAUDE_PROGRAM.test(programs.get(pid) ?? '')).map(({ cwd }) => ({ name: 'Claude Code', cwd })),
+          ...codex.map((cwd) => ({ name: 'Codex', cwd })),
+        ];
+      };
+      this.lastSessions = { at: now, result: read().catch(() => []) };
+    }
+    return this.lastSessions.result;
   }
 
   private processes(): Promise<AgentProcess[] | null> {

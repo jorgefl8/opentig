@@ -16,7 +16,7 @@ import { opentig } from '@/lib/opentig-api';
 import { UNCONFIRMED_RESULT_MESSAGE, isUnconfirmedResult } from '@/lib/websocket-transport';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import {
-  agentsAt, samePath, branchBadges, branchDeleteEligibility, branchDetailBadges, branchKey, brokenLinkExplanation, filterBranches, filterWorktrees, unreachableHeadNote,
+  agentsAt, creatorOf, samePath, branchBadges, branchDeleteEligibility, branchDetailBadges, branchKey, brokenLinkExplanation, filterBranches, filterWorktrees, unreachableHeadNote,
   localChangeSummary, mergedPullRequestTip, nextSelectionKey, removingWorktreeBadges, worktreeBadges, worktreeKey, worktreeName, worktreeRemoveEligibility,
   normalizeWorktreePath, type LocalRefsFocus, type LocalRefsTab, type RefBadge,
 } from './local-refs-model';
@@ -46,7 +46,7 @@ interface LocalRefsDialogProps {
   /** True while a destructive manager operation is pending anywhere in the app. */
   onOpenChange(open: boolean): void;
   onTabChange(tab: LocalRefsTab): void;
-  /** Worktrees in which coding agents are working. */
+  /** Worktrees in which coding agents work, or that one made. */
   worktreeAgents?: readonly WorktreeAgents[] | undefined;
   /** Reuses the toolbar's existing worktree switching flow. */
   onOpenWorktree(path: string): void;
@@ -437,7 +437,7 @@ export function LocalRefsDialog(props: LocalRefsDialogProps) {
                   <span className="local-refs-row-head">
                     <strong>{worktreeName(item.path)}</strong>
                     <RefStates states={removingPaths.has(item.path) ? removingWorktreeBadges() : worktreeBadges(item)} />
-                    <AgentLabel agents={agentsAt(props.worktreeAgents, item.path)} compact />
+                    <AgentLabel agents={agentsAt(props.worktreeAgents, item.path)} createdBy={creatorOf(props.worktreeAgents, item.path)} compact />
                   </span>
                   <small className="local-refs-row-meta">
                     <span className="local-refs-row-branch">{item.branch ?? detachedHeadLabel(item.oid, snapshot?.branches ?? [])}</span>
@@ -474,6 +474,7 @@ export function LocalRefsDialog(props: LocalRefsDialogProps) {
                 details={worktreeDetails}
                 shortOid={worktreeDetails.oid ? shortCommitId(worktreeDetails.oid, snapshot?.branches ?? [], worktreeDetails.lastCommit?.shortOid) : null}
                 agents={agentsAt(props.worktreeAgents, worktreeDetails.path)}
+                createdBy={creatorOf(props.worktreeAgents, worktreeDetails.path)}
                 deleteBranchByDefault={Boolean(props.focus?.worktree && samePath(props.focus.worktree, worktreeDetails.path))}
                 removing={removingPaths.has(worktreeDetails.path)}
                 repairing={repairingPath !== null && samePath(repairingPath, worktreeDetails.path)}
@@ -561,11 +562,11 @@ function BranchDetailPanel({ details, pullRequest, busy, anyBusy, confirming, ac
   );
 }
 
-function WorktreeDetailPanel({ details, shortOid, agents, deleteBranchByDefault, removing, repairing, repaired, anyBusy, focusWanted, confirming, actionError, copied, onConfirm, onCancel, onRemove, onRepair, onCopyPath, onOpen, onShowBranch }: {
+function WorktreeDetailPanel({ details, shortOid, agents, createdBy, deleteBranchByDefault, removing, repairing, repaired, anyBusy, focusWanted, confirming, actionError, copied, onConfirm, onCancel, onRemove, onRepair, onCopyPath, onOpen, onShowBranch }: {
   details: WorktreeDetails;
   /** HEAD's commit, shortened as Git abbreviates it (see `shortCommitId`). */
   shortOid: string | null;
-  agents: string[]; deleteBranchByDefault: boolean; removing: boolean; repairing: boolean; repaired: boolean; anyBusy: boolean; focusWanted: { current: boolean }; confirming: boolean; actionError: string | null; copied: boolean;
+  agents: string[]; createdBy: string | undefined; deleteBranchByDefault: boolean; removing: boolean; repairing: boolean; repaired: boolean; anyBusy: boolean; focusWanted: { current: boolean }; confirming: boolean; actionError: string | null; copied: boolean;
   onConfirm(): void; onCancel(): void; onRemove(force: boolean, deleteBranch: boolean, cleanupOnly: boolean): void; onRepair(): void; onCopyPath(): void; onOpen(): void; onShowBranch(): void;
 }) {
   const [deleteBranch, setDeleteBranch] = useState(deleteBranchByDefault);
@@ -619,6 +620,7 @@ function WorktreeDetailPanel({ details, shortOid, agents, deleteBranchByDefault,
         <Fact label="Folder"><span className="local-refs-path local-refs-selectable">{details.path}</span></Fact>
         <Fact label="Branch">{details.branch ?? 'Detached HEAD'}</Fact>
         {agents.length > 0 && <Fact label="Agents"><AgentLabel agents={agents} /></Fact>}
+        {createdBy && <Fact label="Created by">{createdBy}</Fact>}
         <Fact label="HEAD">
           {details.lastCommit
             ? <><code>{details.lastCommit.shortOid}</code> {details.lastCommit.subject}</>

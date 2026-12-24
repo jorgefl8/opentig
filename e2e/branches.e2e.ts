@@ -468,4 +468,26 @@ test.describe('coding agents in worktrees', () => {
     await expect(page.getByRole('dialog', { name: /working in this folder/ })).toHaveCount(0);
     expect(await repository.git('-C', worktreePath, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('agent-work');
   });
+
+  test('a worktree an agent made keeps its name, and opens and switches without a warning', async ({ pairedPage: page, repository }) => {
+    await repository.git('branch', 'feature');
+    await repository.git('worktree', 'add', '-q', '-b', 'agent-work', path.join(repository.path, '.claude', 'worktrees', 'task'));
+    await openRepository(page, repository);
+
+    await page.getByRole('combobox', { name: /^Select worktree/ }).click();
+    const task = page.getByRole('listbox', { name: /^Select worktree/ }).getByRole('option', { name: /^task/ });
+    await expect(task).toContainText('Created by Claude Code');
+    await expect(task).not.toContainText('working');
+    await task.click();
+    await expect(branchPicker(page)).toContainText('agent-work');
+
+    await selectBranch(page, 'feature');
+    await expect(branchPicker(page)).toContainText('feature');
+    await expect(page.getByRole('dialog', { name: /working in this folder/ })).toHaveCount(0);
+
+    const manager = await openBranchManager(page);
+    await manager.getByRole('tab', { name: /^Worktrees/ }).click();
+    await manager.getByRole('listbox', { name: 'Worktrees' }).getByRole('option', { name: /^task/ }).click();
+    await expect(manager.getByText('Created by', { exact: true })).toBeVisible();
+  });
 });
