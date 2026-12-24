@@ -1,0 +1,15 @@
+---
+import StarIcon from '@tabler/icons/filled/star.svg';
+import { builtStars, formatStars } from '@/lib/github-stars';
+---
+
+<span data-github-stars hidden={builtStars === null} class="ml-0.5 inline-flex items-center gap-1 text-muted-foreground tabular-nums">
+  <StarIcon width={13} height={13} class="size-[13px]" aria-hidden="true" />
+  <span class="sr-only">GitHub stars:</span>
+  <span data-star-count>{builtStars === null ? '' : formatStars(builtStars)}</span>
+</span>
+
+<script>
+  import { latestStars, showStars } from '@/lib/github-stars';
+  void latestStars().then(count => showStars(document, count));
+</script>

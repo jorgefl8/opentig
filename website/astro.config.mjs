@@ -6,6 +6,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { fileURLToPath } from 'node:url';
 import { loadEnv } from 'vite';
 import { validateBuild } from './scripts/validate-build.mjs';
+import { buildStars } from './scripts/github-stars.mjs';
 import { buildDownload } from './scripts/release-download.mjs';
 
 let buildSite;
@@ -36,13 +37,24 @@ const releaseDownload = {
   },
 };
 
+const githubStars = {
+  name: 'opentig-github-stars',
+  hooks: {
+    'astro:config:setup': async ({ command, updateConfig, logger }) => {
+      if (command !== 'build') return;
+      const stars = await buildStars({ repositoryFile: process.env.WEBSITE_REPOSITORY_FILE, warn: message => logger.warn(message) });
+      updateConfig({ vite: { define: { __OPENTIG_BUILD_STARS__: JSON.stringify(stars) } } });
+    },
+  },
+};
+
 export default defineConfig({
   output: 'static',
   trailingSlash: 'always',
   site: process.env.WEBSITE_URL || 'https://opentig.com',
   compressHTML: true,
   devToolbar: { enabled: false },
-  integrations: [react(), releaseDownload, seoValidation],
+  integrations: [react(), releaseDownload, githubStars, seoValidation],
   markdown: { processor: unified({ smartypants: false, remarkPlugins: [guideMarkdown], rehypePlugins: [guideTables] }) },
   vite: {
     plugins: [tailwindcss(), {

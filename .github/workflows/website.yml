@@ -46,8 +46,15 @@ jobs:
         run: gh api "repos/$GITHUB_REPOSITORY/releases/latest" > "$RUNNER_TEMP/latest-release.json"
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: Record the repository's stars for the build
+        # The page only leaves the number out without them.
+        continue-on-error: true
+        run: gh api "repos/$GITHUB_REPOSITORY" > "$RUNNER_TEMP/repository.json"
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: pnpm run build:website
         env:
+          WEBSITE_REPOSITORY_FILE: ${{ runner.temp }}/repository.json
           WEBSITE_RELEASE_FILE: ${{ runner.temp }}/latest-release.json
       - name: Deploy the validated build with the pinned Wrangler CLI
         working-directory: website
