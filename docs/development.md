@@ -242,7 +242,7 @@ The one-click installer installs for the current user, creates desktop/Start men
 
 ### Start-up verification
 
-`pnpm run verify:packaged-startup` opens the packaged app four times and prints how long each start takes to request its page, paint, and show its interface. It fails if the interface never shows. Pass `--dev` for a Dev package. On Windows the app always opens the real application data, so there it runs only on a disposable GitHub runner, as part of the manual desktop workflows. On Linux it uses temporary data and needs a display, such as `xvfb-run`.
+`pnpm run verify:packaged-startup` opens the packaged app four times and prints how long each start takes to request its page, paint, and show its interface. It fails if the interface never shows. Pass `--dev` for a Dev package. On Windows the app always opens the real application data, so there it runs only on a disposable GitHub runner, as part of the manual desktop and release workflows. On Linux it uses temporary data and needs a display, such as `xvfb-run`.
 
 ### Native clipboard verification
 
