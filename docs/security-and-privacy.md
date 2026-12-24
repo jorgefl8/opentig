@@ -120,6 +120,10 @@ So that starting OpenTig paints the repository at once instead of a loading mess
 - At most 12 repositories are kept, the most recently read; a file holds at most 4 MB, and a larger file tree is left out of it. Each part keeps the date it was read, and one read more than 30 days ago is not painted; without a recent status nothing is. A snapshot of a repository whose folder moved, damaged, edited outside OpenTig or written by another format version is deleted instead of painted, and so are leftovers of a write cut short. The folder is made private to the server's user if it is found looser. Forgetting a repository deletes its snapshot.
 - To clear them, stop the server and delete the `repository-snapshots` folder.
 
+### Coding agents' sessions
+
+To mark the worktrees where agents work, the backend lists the running programs of its user and reads from Claude Code's and Codex's own session files only the process, the folder and whether a turn is under way. It opens those files read-only, never keeps or sends their contents, and the browser gets just the agents' names for each worktree of the open repository.
+
 ## Public website analytics
 
 The public website at opentig.com uses Umami Cloud to count page views, clicks to release downloads and the installation guide, and successful copies of the CLI command. These actions indicate interest; they do not confirm a download or installation. URL queries and fragments are excluded, and the tracker respects the browser's Do Not Track setting. This integration does not enable session replay or identify visitors through OpenTig accounts.

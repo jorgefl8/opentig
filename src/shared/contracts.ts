@@ -1237,7 +1237,7 @@ export interface OpenTigApi {
     /** Refuses with `agents-working` while an agent works in the folder, unless `allowAgents` confirms it. */
     switchBranch(repositoryId: string, branch: string, moveChanges: boolean, allowAgents?: boolean): Promise<BranchSwitchResult>;
     listWorktrees(repositoryId: string): Promise<WorktreeInfo[]>;
-    /** Worktrees in which a coding agent is working; the others are left out. */
+    /** Worktrees in which a coding agent is working, or that one made; the others are left out. */
     worktreeAgents(repositoryId: string): Promise<WorktreeAgents[]>;
     selectWorktree(repositoryId: string, path: string): Promise<RepositoryInfo>;
     pull(repositoryId: string, options?: PullOptions): Promise<PullResult>;

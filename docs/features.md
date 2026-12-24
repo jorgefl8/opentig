@@ -428,11 +428,13 @@ If switching would overwrite local changes, OpenTig offers to move all tracked a
 
 **Agents in worktrees**
 
-A branch belongs to its folder, so switching branches also switches it for every program working in that folder. OpenTig marks worktrees where a coding agent is working with the agent's logo and name, such as **Claude Code**, and a pulsing dot: in the worktree menu, beside the branch it works on in the branch menu, and in **Manage worktrees**. It checks again every 10 seconds while OpenTig is visible. Choose that worktree, or the agent's branch, to open its folder, where its changes appear as it makes them and you can edit them too.
+A branch belongs to its folder, so switching branches also switches it for every program working in that folder. OpenTig marks worktrees where a coding agent is working with the agent's logo and name, such as **Claude Code**, and a pulsing dot: in the worktree menu, beside the branch it works on in the branch menu, and in **Manage worktrees**. A worktree that an agent made and where none is working shows that agent in gray, without the dot, so you can tell where it came from and whether it can go; its details say **Created by**. It checks again every 10 seconds while OpenTig is visible. Choose that worktree, or the agent's branch, to open its folder, where its changes appear as it makes them and you can edit them too.
 
 If an agent is working in the folder OpenTig has open, switching branches there asks first, because the agent would carry on with the other branch's files and its uncommitted changes would go along. **Switch anyway** continues. To keep agents unaffected, run them in their own worktrees, such as with `claude --worktree`.
 
-OpenTig recognizes Claude Code, Codex, OpenCode, Grok Build, Gemini CLI, Copilot CLI, Cursor Agent, and Aider running on the computer where its server runs. On Linux and macOS it finds them by the folder each one works in. Windows doesn't let a program read another program's working folder, so there it finds only Claude Code in worktrees that Claude Code locked for its sessions, such as with `claude --worktree`. Agents that OpenTig starts itself, such as for commit messages, and other users' processes don't count. Terminals and editors open in a folder aren't detected.
+OpenTig recognizes Claude Code, Codex, OpenCode, Grok Build, Gemini CLI, Copilot CLI, Cursor Agent, Antigravity, and Aider running on the computer where its server runs. On Linux and macOS it finds them by the folder each one works in. Windows doesn't let a program read another program's working folder, so there it finds only Claude Code and Codex, from the sessions they keep on disk. Codex sessions run by an app or an editor are found that way on every system, from the start of a turn until it ends, or until 10 minutes pass without activity. OpenTig looks for those sessions in `~/.claude` and `~/.codex`, in folders beside them such as `~/.claude-work`, and where `CLAUDE_CONFIG_DIR` and `CODEX_HOME` point; if an agent changes how it keeps them, it goes unmarked.
+
+OpenTig knows who made a worktree by its folder, for Claude Code (`.claude/worktrees` in the repository), Codex (`~/.codex/worktrees`), Gemini CLI (`.gemini/worktrees` in the repository), Cursor (`~/.cursor/worktrees`), and OpenCode (`~/.local/share/opencode/worktree`), and also by the lock Claude Code puts on its own. Agents that OpenTig starts itself, such as for commit messages, and other users' processes don't count. Terminals and editors open in a folder aren't detected.
 
 **Inspect and refresh branches**
 
@@ -444,7 +446,7 @@ Remote references reflect the last fetch. **Fetch** updates all configured remot
 | --- | --- |
 | Local branch | Tip, upstream, ahead/behind state, unique commits, owning worktrees |
 | Remote branch | Fetched tip, local tracking branches, associated GitHub PRs for `origin`, including merged status |
-| Worktree | Path, branch, HEAD, lock/prunable/broken-link state, local changes, agents working there |
+| Worktree | Path, branch, HEAD, lock/prunable/broken-link state, local changes, agents working there, agent that created it |
 
 From a remote's **Local branches** details, create a tracking branch at the fetched tip with an editable name. This does not switch the current checkout or touch uncommitted changes.
 

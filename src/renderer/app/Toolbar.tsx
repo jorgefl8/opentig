@@ -15,7 +15,7 @@ import { OpenTigMark } from '@/components/OpenTigMark';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { isEditableTarget } from '@/features/files/file-tree';
 import type { LocalRefsFocus, LocalRefsTab } from '@/features/refs/local-refs-model';
-import { agentsAt, listAgents, samePath } from '@/features/refs/local-refs-model';
+import { agentsAt, creatorOf, listAgents, samePath } from '@/features/refs/local-refs-model';
 import { describeDetachedHead, detachedHeadLabel } from '@/features/refs/detached-head';
 import { AgentLabel } from '@/features/refs/AgentLabel';
 import { RepositoryFaviconImage } from '@/features/repositories/RepositoryFavicon';
@@ -480,14 +480,14 @@ export const Toolbar = memo(function Toolbar(props: ToolbarProps) {
   const currentWorktreeName = currentWorktree?.path.split(/[\\/]/).pop() ?? props.repository.name;
   const worktreeControl = (
       <SearchablePicker
-        groups={[{ id: 'worktrees', label: 'Worktrees', items: props.worktrees.map((item) => ({ item, agents: agentsAt(props.worktreeAgents, item.path) })).map(({ item, agents }) => ({
+        groups={[{ id: 'worktrees', label: 'Worktrees', items: props.worktrees.map((item) => ({ item, agents: agentsAt(props.worktreeAgents, item.path), createdBy: creatorOf(props.worktreeAgents, item.path) })).map(({ item, agents, createdBy }) => ({
           value: item.path,
           label: item.path.split(/[\\/]/).pop() ?? item.path,
           description: `${item.branch ?? detachedHeadLabel(item.oid, props.branches)}${item.locked ? ' · Locked' : item.prunable ? ' · Prunable' : item.bare ? ' · Bare' : ''}`,
-          trailing: <AgentLabel agents={agents} compact />,
+          trailing: <AgentLabel agents={agents} createdBy={createdBy} compact />,
           search: item.path,
           // A locked worktree opens like any other; the lock says why it can't be removed, often a tool's session using it.
-          tooltip: `${item.locked && item.locked !== 'locked' ? `${item.path} · Locked: ${item.locked}` : item.path}${agents.length > 0 ? ` · ${listAgents(agents)} working here` : ''}`,
+          tooltip: `${item.locked && item.locked !== 'locked' ? `${item.path} · Locked: ${item.locked}` : item.path}${agents.length > 0 ? ` · ${listAgents(agents)} working here` : createdBy ? ` · Created by ${createdBy}` : ''}`,
           icon: <IconHierarchy2 />,
           disabled: Boolean(item.prunable || item.bare),
         })) }]}

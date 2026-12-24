@@ -19,6 +19,11 @@ export function agentsAt(entries: readonly WorktreeAgents[] | undefined, worktre
   return entries?.find((entry) => samePath(entry.path, worktreePath))?.agents ?? [];
 }
 
+/** The agent that made a worktree, by name. */
+export function creatorOf(entries: readonly WorktreeAgents[] | undefined, worktreePath: string): string | undefined {
+  return entries?.find((entry) => samePath(entry.path, worktreePath))?.createdBy;
+}
+
 /** "Claude Code", "Claude Code and Codex", "Aider, Claude Code and Codex". */
 export function listAgents(names: readonly string[]): string {
   if (names.length < 2) return names[0] ?? '';

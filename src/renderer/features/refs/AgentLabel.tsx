@@ -27,10 +27,18 @@ export function AgentMarks({ agents, max = 3 }: { agents: readonly string[]; max
 
 /**
  * Marks a worktree where coding agents are working. The names are the label, so it needs no tooltip.
+ * With `createdBy`, one where nobody works is marked in gray with the agent that made it.
  * The compact form fits a menu row; the full one gives each agent its own chip.
  */
-export function AgentLabel({ agents, compact = false }: { agents: readonly string[]; compact?: boolean }) {
-  if (agents.length === 0) return null;
+export function AgentLabel({ agents, createdBy, compact = false }: { agents: readonly string[]; createdBy?: string | undefined; compact?: boolean }) {
+  if (agents.length === 0) {
+    return createdBy ? (
+      <span className="agent-label agent-label-idle">
+        <AgentMark agent={createdBy} />
+        <span className="sr-only">Created by </span>{createdBy}
+      </span>
+    ) : null;
+  }
   if (!compact) {
     return (
       <span className="agent-labels">

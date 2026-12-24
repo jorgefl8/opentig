@@ -59,15 +59,15 @@ describe('parseLsofWorkingDirectories', () => {
 });
 
 describe('WorktreeAgentsDetector locks', () => {
-  it('counts a Claude Code lock while its process runs, where processes can\'t be listed', async () => {
+  it('counts a Claude Code lock while its process runs, and then only says who made the worktree, where processes can\'t be listed', async () => {
     const repository = await folder();
     const agent = await startIdleProcess();
     const detector = new WorktreeAgentsDetector({ scan: async () => null });
     const worktrees = [{ path: repository, locked: `claude agent agent-1 (pid ${agent.pid} start 99)` }];
 
-    expect(await detector.find(worktrees)).toEqual([{ path: repository, agents: ['Claude Code'] }]);
+    expect(await detector.find(worktrees)).toEqual([{ path: repository, agents: ['Claude Code'], createdBy: 'Claude Code' }]);
     await agent.stop();
-    expect(await new WorktreeAgentsDetector({ scan: async () => null }).find(worktrees)).toEqual([]);
+    expect(await new WorktreeAgentsDetector({ scan: async () => null }).find(worktrees)).toEqual([{ path: repository, agents: [], createdBy: 'Claude Code' }]);
   });
 
   it('ignores a lock whose process id now belongs to a program that is not an agent', async () => {
@@ -75,7 +75,7 @@ describe('WorktreeAgentsDetector locks', () => {
     const other = await startIdleProcess();
     const detector = new WorktreeAgentsDetector({ scan: async () => [] });
 
-    expect(await detector.find([{ path: repository, locked: `claude agent agent-1 (pid ${other.pid})` }])).toEqual([]);
+    expect(await detector.find([{ path: repository, locked: `claude agent agent-1 (pid ${other.pid})` }])).toEqual([{ path: repository, agents: [], createdBy: 'Claude Code' }]);
   });
 });
 
@@ -88,10 +88,17 @@ describe.runIf(process.platform === 'linux')('WorktreeAgentsDetector processes',
     await startFakeAgent('codex', main);
     const detector = new WorktreeAgentsDetector({ ownPid: -1 });
 
-    expect(await detector.find([{ path: main, locked: null }, { path: nested, locked: null }])).toEqual([
+    expect(await detector.find([{ path: main, locked: null, main: true }, { path: nested, locked: null }])).toEqual([
       { path: main, agents: ['Codex'] },
-      { path: nested, agents: ['Claude Code'] },
+      { path: nested, agents: ['Claude Code'], createdBy: 'Claude Code' },
     ]);
+  });
+
+  it('keeps the main worktree the user\'s, also inside an agent\'s folder', async () => {
+    const main = path.join(await folder(), '.codex', 'worktrees', 'a1', 'repo');
+    await mkdir(main, { recursive: true });
+
+    expect(await new WorktreeAgentsDetector().find([{ path: main, locked: null, main: true }])).toEqual([]);
   });
 
   it('leaves out agents OpenTig started itself, such as for commit messages', async () => {
