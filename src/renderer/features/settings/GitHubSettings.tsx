@@ -8,7 +8,7 @@ import type { GitHubAccountSelection, GitHubAccountsStatus, GitHubRepositoryAcco
 import { formatDateTime } from '@shared/date-format';
 import { StatusWord, type StatusTone } from '@/components/StatusWord';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogDescription, DialogPopup, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogPopup, DialogTitle } from '@/components/ui/dialog';
 import { SearchablePicker } from '@/components/SearchablePicker';
 import { ShimmeringText } from '@/components/ui/shimmering-text';
 import { opentig } from '@/lib/opentig-api';
@@ -281,10 +281,13 @@ function AddGitHubAccountDialog({ open, onOpenChange, status, onCheck, checking,
     catch (error) { sileo.error({ title: 'Could not copy command', description: messageOf(error) }); }
   };
   const close = (value: boolean) => { if (!value) setStep(0); onOpenChange(value); };
-  return <Dialog open={open} onOpenChange={close}><DialogPopup className="github-add-dialog">
+  return <Dialog open={open} onOpenChange={close}><DialogPopup size="form" className="github-add-dialog">
+    <DialogHeader>
     <DialogTitle>{step === 2 ? 'Check the updated accounts' : reconnectLogin ? `Reconnect @${reconnectLogin}` : 'Add a GitHub account'}</DialogTitle>
     <DialogDescription>Connect with GitHub CLI on {gitCredentialsLocation()}. Return here after authorizing your account.</DialogDescription>
-    <p className="settings-note github-add-step">Step {step + 1} of 3</p>
+    </DialogHeader>
+    <DialogBody>
+    <p className="settings-note">Step {step + 1} of 3</p>
     {step === 0 ? <>
       <p>Your saved accounts are kept. There is no need to log out first.</p>
       <p className="settings-notice"><strong>GitHub CLI activates the account you connect.</strong> Repositories in OpenTig keep their account; only other terminals and repositories that keep Git’s own credentials can be affected.</p>
@@ -300,10 +303,11 @@ function AddGitHubAccountDialog({ open, onOpenChange, status, onCheck, checking,
         <div className="github-login-command"><code>gh auth switch --hostname github.com --user {previous}</code><Button variant="ghost" size="icon-sm" aria-label="Copy restore global account command" onClick={() => void copy(`gh auth switch --hostname github.com --user ${previous}`)}><IconCopy /></Button></div></>}
       <p className="settings-note">These commands are only copied. OpenTig never executes login, logout or account switching.</p>
     </>}
-    <div className="github-add-actions"><Button variant="ghost" onClick={() => close(false)}>{step === 2 ? 'Done' : 'Cancel'}</Button>
+    </DialogBody>
+    <DialogFooter><Button variant="ghost" onClick={() => close(false)}>{step === 2 ? 'Done' : 'Cancel'}</Button>
       {step === 0 ? <Button onClick={() => { setPrevious(status?.activeLogin ?? null); setKnown(status?.accounts.filter(account => account.state === 'authenticated' && account.login !== reconnectLogin).map(account => account.login) ?? []); setStep(1); }}>View instructions</Button>
         : <Button onClick={() => void onCheck().then((next) => { if (next?.accounts.some(item => item.state === 'authenticated' && !known.includes(item.login))) setStep(2); else if (next) sileo.error({ title: 'Account not connected yet', description: 'Finish the login or reconnect the account, then check again. Your repository choice is unchanged.' }); })} disabled={checking}>{checking && <Spinner />}{checking ? <ShimmeringText text={step === 1 ? 'I have finished · check accounts' : 'Check again'} /> : step === 1 ? 'I have finished · check accounts' : 'Check again'}</Button>}
-    </div>
+    </DialogFooter>
   </DialogPopup></Dialog>;
 }
 

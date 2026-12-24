@@ -211,7 +211,7 @@ export function SettingsDialog({ preferences, onPreference, open, onOpenChange, 
   }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogPopup className="settings-dialog w-[min(800px,calc((100vw-48px)/var(--settings-ui-scale,1)))]" style={{
+      <DialogPopup size="list" className="settings-dialog" style={{
         '--settings-ui-scale': window.opentigDesktop || window.matchMedia('(max-width: 767px)').matches ? 1 : preferences.uiZoom / 100,
       } as CSSProperties}>
         <div className="settings-shell">

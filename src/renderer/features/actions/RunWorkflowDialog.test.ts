@@ -13,7 +13,8 @@ const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(
 vi.mock('@/lib/opentig-api', () => ({ opentig: { github: api } }));
 vi.mock('sileo', () => ({ sileo: toast }));
 vi.mock('motion/react', async (original) => ({ ...await original<typeof import('motion/react')>(), useReducedMotion: () => true }));
-vi.mock('@/components/ui/dialog', () => ({
+vi.mock('@/components/ui/dialog', async (importOriginal) => ({
+  ...await importOriginal<object>(),
   Dialog: ({ children }: { children: ReactNode }) => children,
   DialogPopup: ({ children }: { children: ReactNode }) => createElement('div', { role: 'dialog' }, children),
   DialogTitle: ({ children }: { children: ReactNode }) => createElement('h2', null, children),

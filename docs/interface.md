@@ -146,6 +146,15 @@ Options show hints only for truncated text or additional information. Scrolling 
 
 </details>
 
+## Dialogs
+
+Every dialog has the same parts: a title that says what will happen, what it applies to, and its buttons at the bottom right. The main button names the action, and is red only when something is deleted, taken back or cut off.
+
+- **Leaving:** a dialog that has something to confirm has **Cancel**; one that saves changes as you make them, such as **Manage projects**, has a close button instead. Escape and a press outside do the same.
+- **Keyboard:** questions open with the keyboard on **Cancel**, so pressing Enter without reading changes nothing. In a form, Enter sends it.
+- **While it works,** the dialog stays open and can't be dismissed. Cloning is the exception: it can go on in the background.
+- **When something fails** in a form, such as a name that already exists, the dialog says so above its buttons and keeps what you typed.
+
 ## Phone navigation
 
 Use the bottom **Changes**, **Files**, **History**, **GitHub**, and **Search** tabs to switch sections; **Pull requests**, **Actions**, and **Releases** are tabs inside **GitHub**.
@@ -189,7 +198,7 @@ Actions that ask first do so in a sheet with the same checks as on desktop: merg
 
 Pull requests and releases scroll as one: the header goes away with the content, and the tabs stick to the top of the screen. On **Code** the header gives way to the tabs alone and the code has its own scroller. Its files start as a list with lines added and removed, under a **Filter files** field; tap one to read its diff.
 
-**Settings opens as a tall sheet.** It leads with the general settings, followed by a row for each other section. Tap a row to drill in, and use the back arrow to return. **Branches and worktrees** and **Create pull request** fill the screen the same way and keep their close button, since they don't drag away.
+**Settings opens as a tall sheet.** It leads with the general settings, followed by a row for each other section. Tap a row to drill in, and use the back arrow to return. **Every other dialog is a sheet too:** short ones are as tall as what they ask, and **Branches and worktrees**, **Create pull request** and **Open a repository** fill the screen. The main button is at the bottom with **Cancel** under it, and the two share a row while the keyboard is open.
 
 The tabs float over the content in a glass bar. The current section shows its name and the others show an icon, with their names still available to screen readers. A dot on **Changes** means the worktree has changes while you are in another section. A dot on **Files** means a file has unsaved edits. Lists and viewers scroll under the bar and leave room at their end, so the last row or line can always be scrolled clear of it. The bar is solid instead of glass when the device asks for reduced transparency, when the browser has no background blur, and on low-end Android phones.
 

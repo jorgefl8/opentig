@@ -25,7 +25,7 @@ function props(): FilesViewProps {
     onActivateFile: vi.fn(), onCloseFile: vi.fn(), onQuickOpen: vi.fn(), onUndo: vi.fn(async () => {}), onRedo: vi.fn(async () => {}), onOpenFile: vi.fn(),
     onLoadDirectory: vi.fn(async () => []), onPersistExpandedPaths: vi.fn(), onCopyPath: vi.fn(async () => {}), onCopyEntries: vi.fn(async () => {}),
     onCutEntries: vi.fn(async () => {}), onCopyContents: vi.fn(async () => {}), onPaste: vi.fn(async () => {}), onMoveEntries: vi.fn(async () => {}), onDeleteEntries: vi.fn(async () => {}),
-    onReveal: vi.fn(async () => {}), onRename: vi.fn(async () => {}), onCreate: vi.fn(async () => {}),
+    onReveal: vi.fn(async () => {}), onRename: vi.fn(async () => null), onCreate: vi.fn(async () => null),
   };
 }
 

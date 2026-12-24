@@ -5,7 +5,7 @@ import { sileo } from 'sileo';
 import type { AiAccount, AiAccountHarnessId, AiSignIn } from '@shared/contracts';
 import { Button } from '@/components/ui/button';
 import { CopyButton } from '@/components/ui/copy-button';
-import { Dialog, DialogDescription, DialogPopup, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogBody, DialogDescription, DialogError, DialogFooter, DialogHeader, DialogPopup, DialogTitle } from '@/components/ui/dialog';
 import { ShimmeringText } from '@/components/ui/shimmering-text';
 import { Spinner } from '@/components/ui/spinner';
 import { harnessLabel } from '@/features/ai/harness-copy';
@@ -73,13 +73,15 @@ export function AiSignInDialog({ harness, account, onClose, onSignedIn }: {
   const again = () => { setCode(''); submit.reset(); running.current = null; begin(); };
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogPopup className="undo-commit-dialog">
-        <div className="undo-commit-content">
+      <DialogPopup size="form">
+        <DialogHeader>
           <DialogTitle>Sign in to {label}</DialogTitle>
           <DialogDescription>
             {label} signs in by itself and keeps the session in {account.folder} on the computer where OpenTig runs. OpenTig never sees your password.
           </DialogDescription>
-          {ended ? <p className="settings-notice" role="alert">{message}</p>
+        </DialogHeader>
+        <DialogBody>
+          {ended ? <DialogError>{message}</DialogError>
             : !signIn?.url ? <p className="ai-sign-in-wait" role="status"><Spinner /><ShimmeringText text={signIn?.state === 'checking' ? 'Checking the code…' : 'Getting the sign-in link…'} /></p>
               : <>
                 <ol className="ai-sign-in-steps">
@@ -104,11 +106,11 @@ export function AiSignInDialog({ harness, account, onClose, onSignedIn }: {
                 </ol>
                 <p className="ai-sign-in-wait" role="status"><Spinner /><ShimmeringText text={signIn.state === 'checking' ? 'Checking the code…' : 'Waiting for you to finish there…'} /></p>
               </>}
-        </div>
-        <div className="undo-commit-actions">
+        </DialogBody>
+        <DialogFooter>
           <Button variant="ghost" onClick={onClose}>{ended ? 'Close' : 'Cancel'}</Button>
           {ended && <Button onClick={again}>Start again</Button>}
-        </div>
+        </DialogFooter>
       </DialogPopup>
     </Dialog>
   );

@@ -38,6 +38,7 @@ const listing = (path: string, directories: ServerDirectoryListing['directories'
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   container = document.createElement('div'); document.body.append(container); root = createRoot(container);
   api.app.gitStatus.mockResolvedValue({ state: 'ready', platform: 'linux', version: '2.47.0' });
   api.github.status.mockResolvedValue({ installed: true, availability: 'ready', authStatus: 'authenticated' });

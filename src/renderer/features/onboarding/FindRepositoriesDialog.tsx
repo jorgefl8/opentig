@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { IconBook2, IconGitBranch } from '@tabler/icons-react';
 import type { ServerDirectoryListing } from '@shared/contracts';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogDescription, DialogPopup, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogBody, DialogDescription, DialogError, DialogFooter, DialogHeader, DialogPopup, DialogTitle } from '@/components/ui/dialog';
 import { ShimmeringText } from '@/components/ui/shimmering-text';
 import { findRepositories, type FoundRepository } from './find-repositories';
 import './onboarding.css';
@@ -40,9 +40,12 @@ export function FindRepositoriesDialog({ open, onOpenChange, known, onBrowse, on
   };
 
   return <Dialog open={open} onOpenChange={value => { if (!adding) onOpenChange(value); }}>
-    <DialogPopup className="onboarding-find-dialog">
+    <DialogPopup size="form" locked={Boolean(adding)}>
+      <DialogHeader>
       <DialogTitle>Repositories {window.opentigDesktop ? 'on this computer' : 'on your server'}</DialogTitle>
       <DialogDescription>Found in your home folder and common code folders such as ~/code and ~/projects. Choose one to open it.</DialogDescription>
+      </DialogHeader>
+      <DialogBody>
       {!found ? <p className="onboarding-find-state" role="status"><Spinner /><ShimmeringText text="Looking for repositories…" /></p>
         : found.length === 0 ? <div className="onboarding-find-state"><strong>No new repositories found</strong><p>Browse to a folder yourself, or clone one from a URL.</p></div>
         : <ul className="onboarding-find-list" aria-label="Repositories found">{found.map(item => <li key={item.path}>
@@ -51,11 +54,12 @@ export function FindRepositoriesDialog({ open, onOpenChange, known, onBrowse, on
             {adding === item.path ? <Spinner label="Opening" /> : item.branch && <em><IconGitBranch aria-hidden="true" />{item.branch}</em>}
           </button>
         </li>)}</ul>}
-      {error && <p className="onboarding-error" role="alert">{error}</p>}
-      <div className="onboarding-dialog-actions">
-        <Button variant="ghost" disabled={Boolean(adding)} onClick={() => onOpenChange(false)}>Close</Button>
+      <DialogError>{error}</DialogError>
+      </DialogBody>
+      <DialogFooter>
+        <Button variant="ghost" disabled={Boolean(adding)} onClick={() => onOpenChange(false)}>Cancel</Button>
         <Button variant="outline" disabled={Boolean(adding)} onClick={() => { onOpenChange(false); onOpenFolder(); }}>Browse folders…</Button>
-      </div>
+      </DialogFooter>
     </DialogPopup>
   </Dialog>;
 }

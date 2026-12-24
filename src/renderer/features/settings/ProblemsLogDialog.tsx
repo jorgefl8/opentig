@@ -8,13 +8,13 @@ import {
   useTable,
   type SortingState,
 } from '@tanstack/react-table';
-import { IconArrowsSort, IconRefresh, IconSortAscending, IconSortDescending, IconTrash, IconX } from '@tabler/icons-react';
+import { IconArrowsSort, IconRefresh, IconSortAscending, IconSortDescending, IconTrash } from '@tabler/icons-react';
 import { sileo } from 'sileo';
 import { groupProblemLogEntries, type ProblemLogEntry, type ProblemLogGroup } from '@shared/problems-log';
 import { opentig } from '@/lib/opentig-api';
 import { StatusWord } from '@/components/StatusWord';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogClose, DialogDescription, DialogPopup, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogBody, DialogDescription, DialogHeader, DialogPopup, DialogTitle } from '@/components/ui/dialog';
 import { ShimmeringText } from '@/components/ui/shimmering-text';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Spinner } from '@/components/ui/spinner';
@@ -128,20 +128,16 @@ export function ProblemsLogDialog({ open, onOpenChange }: ProblemsLogDialogProps
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogPopup className="ai-log-dialog">
-        <header className="ai-log-header">
-          <div>
-            <DialogTitle>Problem history</DialogTitle>
-            <DialogDescription>Recent local failures on this machine. Prompts and file contents are never recorded.</DialogDescription>
-          </div>
-          <div className="ai-log-header-actions">
+      <DialogPopup size="table">
+        <DialogHeader close="Close problem history" actions={<>
             <Button variant="ghost" size="sm" disabled={loading} onClick={() => void load()}>
               {loading ? <Spinner /> : <IconRefresh />} Refresh
             </Button>
             <Button variant="ghost" size="sm" disabled={entries.length === 0} onClick={() => void clear()}><IconTrash /> Clear</Button>
-            <DialogClose render={<Button variant="ghost" size="icon-sm" aria-label="Close problem history" />}><IconX /></DialogClose>
-          </div>
-        </header>
+        </>}>
+            <DialogTitle>Problem history</DialogTitle>
+            <DialogDescription>Recent local failures on this machine. Prompts and file contents are never recorded.</DialogDescription>
+        </DialogHeader>
 
         {entries.length > 0 && (
           <div className="ai-log-totals">
@@ -151,7 +147,7 @@ export function ProblemsLogDialog({ open, onOpenChange }: ProblemsLogDialogProps
           </div>
         )}
 
-        <div className="ai-log-body">
+        <DialogBody className="ai-log-body">
           {loading && entries.length === 0 && <div className="view-loading" role="status"><Spinner className="view-spinner" /> <ShimmeringText text="Reading problems…" /></div>}
           {!loading && entries.length === 0 && <p className="ai-log-empty">No local problems recorded yet. Failed Git, file, and network operations will show up here.</p>}
           {entries.length > 0 && (
@@ -180,7 +176,7 @@ export function ProblemsLogDialog({ open, onOpenChange }: ProblemsLogDialogProps
               </Table>
             </div>
           )}
-        </div>
+        </DialogBody>
       </DialogPopup>
     </Dialog>
   );

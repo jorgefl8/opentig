@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEventHandler, type ReactNode, type Ref } from 'react';
-import { IconAlertCircle, IconArrowRight, IconArrowUp, IconBook2, IconCheck, IconChevronRight, IconClock, IconDeviceDesktop, IconDownload, IconFileText, IconFolder, IconGitBranch, IconHome, IconInbox, IconPencil, IconSearch, IconServer, IconX } from '@tabler/icons-react';
+import { IconAlertCircle, IconArrowRight, IconArrowUp, IconBook2, IconCheck, IconChevronRight, IconClock, IconDeviceDesktop, IconDownload, IconFileText, IconFolder, IconGitBranch, IconHome, IconInbox, IconPencil, IconSearch, IconServer } from '@tabler/icons-react';
 import type { RecentRepository, ServerDirectoryListing } from '../../../shared/contracts';
 import { Button } from '@/components/ui/button';
 import { ShimmeringText } from '@/components/ui/shimmering-text';
-import { Dialog, DialogDescription, DialogPopup, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogBody, DialogDescription, DialogError, DialogFooter, DialogHeader, DialogPopup, DialogTitle } from '@/components/ui/dialog';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { folderBreadcrumbs, folderName, parentFolderPath, sameFolder } from './directory-navigation';
 import { Spinner } from '@/components/ui/spinner';
@@ -44,7 +44,7 @@ export function OpenRepositoryDialog({ directory = false, onClone, open, onOpenC
   const opening = useRef(false);
   const pathInput = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  const closeButton = useRef<HTMLButtonElement>(null);
+  const cancelButton = useRef<HTMLButtonElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
   const confirmButton = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef<'path' | 'folders' | null>(null);
@@ -163,12 +163,9 @@ export function OpenRepositoryDialog({ directory = false, onClone, open, onOpenC
   };
 
   return <Dialog open={open} onOpenChange={next => { if (!opening.current) onOpenChange(next); }}>
-    <DialogPopup className="repository-browser" initialFocus={closeButton} onKeyDown={handleKeys}>
-      <header className="repository-browser-header">
-        <div className="repository-browser-heading"><DialogTitle>{title}</DialogTitle><DialogDescription>{description}</DialogDescription></div>
-        <FolderIconButton label="Close dialog" buttonRef={closeButton} disabled={busy} onClick={() => onOpenChange(false)}><IconX /></FolderIconButton>
-      </header>
-      <div className="repository-browser-body">
+    <DialogPopup size="list" className="repository-browser" locked={busy} initialFocus={cancelButton} onKeyDown={handleKeys}>
+      <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{description}</DialogDescription></DialogHeader>
+      <DialogBody flush className="repository-browser-body">
         <nav className="repository-browser-places" aria-label="Folder locations">
           <section><h3>Locations</h3>
             {locations.map(place => <button type="button" key={place.kind} className={`repository-place${place.path && sameFolder(place.path, location) ? ' active' : ''}`} disabled={busy} onClick={() => void browse(place.path || undefined)}>
@@ -205,12 +202,12 @@ export function OpenRepositoryDialog({ directory = false, onClone, open, onOpenC
           </div>
           <div className="repository-browser-list-footer"><label><input type="checkbox" checked={showHidden} onChange={event => { setShowHidden(event.target.checked); setSelected(null); setOpenError(null); }} disabled={busy} />Show hidden folders</label><span>{directory ? 'Select a destination folder' : 'Select a repository to open it'}</span></div>
         </section>
-      </div>
-      {openError && <p role="alert" className="repository-browser-open-error"><IconAlertCircle aria-hidden="true" />{openError}</p>}
-      <footer className="repository-browser-footer">
-        <div className="repository-browser-selection" aria-live="polite"><span className={`repository-selection-icon${selected?.repository ? ' ready' : ''}`}>{selected?.repository ? <IconCheck aria-hidden="true" /> : <IconFolder aria-hidden="true" />}</span><div><strong>{selected?.name ?? (loading ? <ShimmeringText text="Loading folders…" /> : directory ? 'Choose a folder' : 'Choose a repository')}{selected?.repository && <span>Git repository</span>}</strong><Tooltip><TooltipTrigger render={<span className="repository-selection-path" tabIndex={selected ? 0 : undefined} />}>{editingPath ? 'Press Enter to browse the path before opening.' : selected?.path ?? (directory ? 'Select a folder from the list.' : 'Select a Git repository from the list.')}</TooltipTrigger><TooltipContent>{selected?.path ?? (directory ? 'Select a folder from the list.' : 'Select a Git repository from the list.')}</TooltipContent></Tooltip></div></div>
-        <div className="repository-browser-actions"><Button type="button" variant="ghost" disabled={busy} onClick={() => onOpenChange(false)}>Cancel</Button><Button ref={confirmButton} type="button" disabled={!canOpen} onClick={() => void openSelected()}>{busy ? <><Spinner /><ShimmeringText text="Working…" /></> : <>{confirmLabel}<IconArrowRight aria-hidden="true" /></>}</Button></div>
-      </footer>
+      </DialogBody>
+      <DialogError>{openError}</DialogError>
+      <DialogFooter>
+        <div className="dialog-footer-start repository-browser-selection" aria-live="polite"><span className={`repository-selection-icon${selected?.repository ? ' ready' : ''}`}>{selected?.repository ? <IconCheck aria-hidden="true" /> : <IconFolder aria-hidden="true" />}</span><div><strong>{selected?.name ?? (loading ? <ShimmeringText text="Loading folders…" /> : directory ? 'Choose a folder' : 'Choose a repository')}{selected?.repository && <span>Git repository</span>}</strong><Tooltip><TooltipTrigger render={<span className="repository-selection-path" tabIndex={selected ? 0 : undefined} />}>{editingPath ? 'Press Enter to browse the path before opening.' : selected?.path ?? (directory ? 'Select a folder from the list.' : 'Select a Git repository from the list.')}</TooltipTrigger><TooltipContent>{selected?.path ?? (directory ? 'Select a folder from the list.' : 'Select a Git repository from the list.')}</TooltipContent></Tooltip></div></div>
+        <Button ref={cancelButton} type="button" variant="ghost" disabled={busy} onClick={() => onOpenChange(false)}>Cancel</Button><Button ref={confirmButton} type="button" disabled={!canOpen} onClick={() => void openSelected()}>{busy ? <><Spinner /><ShimmeringText text="Working…" /></> : <>{confirmLabel}<IconArrowRight aria-hidden="true" /></>}</Button>
+      </DialogFooter>
     </DialogPopup>
   </Dialog>;
 }

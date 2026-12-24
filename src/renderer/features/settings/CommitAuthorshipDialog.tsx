@@ -5,7 +5,7 @@ import type { RepositoryInfo } from '@shared/contracts';
 import { commitAuthorshipInputSchema, type CommitAuthorship } from '@shared/commit-authorship';
 import { Button } from '@/components/ui/button';
 import { ShimmeringText } from '@/components/ui/shimmering-text';
-import { Dialog, DialogDescription, DialogPopup, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogBody, DialogDescription, DialogError, DialogFooter, DialogHeader, DialogPopup, DialogTitle } from '@/components/ui/dialog';
 import { opentig } from '@/lib/opentig-api';
 import { queryKeys } from '@/lib/query-client';
 import { authorshipSourceLabel } from './commit-authorship-copy';
@@ -50,9 +50,12 @@ export function CommitAuthorshipDialog({ repository, open, onOpenChange }: {
     } finally { setSaving(false); }
   };
   return <Dialog open={open} onOpenChange={(value) => { if (!saving) onOpenChange(value); }}>
-    <DialogPopup className="github-authorship-dialog">
+    <DialogPopup size="form" locked={saving}>
+      <DialogHeader>
       <DialogTitle>{review ? 'Apply authorship to this repository' : 'Commit authorship'}</DialogTitle>
       <DialogDescription>{repository.name} · name and email used by Git for future commits.</DialogDescription>
+      </DialogHeader>
+      <DialogBody>
       {loading ? <p className="github-authorship-loading" role="status"><Spinner /><ShimmeringText text="Reading the current Git identity…" /></p> : snapshot && <>
         <div className="github-authorship-review">
           <span>{review ? 'Current' : 'Current Git identity'}</span><strong>{snapshot.author?.name || 'Not configured'}</strong>
@@ -68,12 +71,13 @@ export function CommitAuthorshipDialog({ repository, open, onOpenChange }: {
           </form>}
         <p className="github-authorship-scope">Applies to this repository and its worktrees, including commits from other Git tools. Only future commits change. Global Git settings, gh, SSH and commit signing are kept.</p>
       </>}
-      {error && <p className="settings-notice" role="alert">{error}</p>}
-      <div className="github-add-actions">
+      <DialogError>{error}</DialogError>
+      </DialogBody>
+      <DialogFooter>
         <Button variant="ghost" disabled={saving} onClick={() => onOpenChange(false)}>Cancel</Button>
         {review ? <><Button variant="ghost" disabled={saving} onClick={() => setReview(false)}>Back</Button><Button disabled={saving || !snapshot?.editable} onClick={() => void apply()}>{saving && <Spinner />}Apply to repository</Button></>
           : <Button type="submit" form="commit-authorship-form" disabled={loading || !snapshot?.editable || !parsed.success}>Review changes</Button>}
-      </div>
+      </DialogFooter>
     </DialogPopup>
   </Dialog>;
 }

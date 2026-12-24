@@ -378,28 +378,16 @@
   html .markdown-prose { padding: 16px; overflow-wrap: anywhere; }
   html .markdown-prose pre, html .markdown-prose table { max-width: 100%; overflow-x: auto; }
 
-  /* Shared sheets use the visual viewport on browsers whose keyboards overlay
+  /* What isn't a sheet on a phone, such as the palette, uses the visual viewport on browsers whose keyboards overlay
      the layout viewport. Each long form owns a scroll area; short confirms can
      scroll the popup itself. Safe areas leave close/submit controls reachable. */
-  html [data-slot="dialog-popup"] {
+  html [data-slot="dialog-popup"]:not([data-sheet]) {
     top: calc(var(--mobile-viewport-top, 0px) + env(safe-area-inset-top) + 8px);
     left: max(8px, env(safe-area-inset-left));
     width: calc(100vw - max(8px, env(safe-area-inset-left)) - max(8px, env(safe-area-inset-right)));
     max-width: none; max-height: calc(var(--mobile-viewport-height, 100dvh) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);
     --tw-translate-x: 0px; --tw-translate-y: 0px;
     animation: none; transform: none; translate: none; overflow-y: auto; overscroll-behavior: contain;
-  }
-  /* These two are forms with their own header and scroll, so they keep their close button and fill the screen as a sheet would. */
-  html .local-refs-dialog, html .create-pr-dialog {
-    top: auto;
-    bottom: var(--mobile-viewport-gap);
-    left: 0;
-    width: 100vw;
-    height: calc(var(--mobile-viewport-height, 100dvh) - env(safe-area-inset-top) - 16px);
-    max-height: none;
-    border: 0;
-    border-radius: 20px 20px 0 0;
-    padding-bottom: env(safe-area-inset-bottom);
   }
   html .settings-sheet { display: grid; min-width: 0; padding: 0 10px 8px; }
   html .settings-sheet .settings-field-label strong { font-size: var(--text-body); }
@@ -433,28 +421,15 @@
   html .local-refs-body[data-mobile-detail="false"] .local-refs-detail,
   html .local-refs-body[data-mobile-detail="true"] .local-refs-list { display: none; }
   html .local-refs-mobile-back { display: block; min-height: 44px; flex: none; padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--border); font-size: var(--text-body); }
-  html .local-refs-header, html .repository-projects-header { padding: 12px; gap: 8px; }
-  html .local-refs-footer, html .local-refs-detail-actions { flex-wrap: wrap; }
   /* The message takes the whole width, with its buttons on the row below. */
   html .local-refs-removal-notice { flex-wrap: wrap; row-gap: 2px; }
   html .local-refs-removal-notice > span { flex-basis: 100%; }
   html .local-refs-removal-notice > span + button { margin-left: -8px; }
-  html .repository-projects-body { padding: 12px; }
   html .repository-assignment-row [data-slot="combobox-trigger"] { margin-left: 0; }
-  html .ai-log-dialog { padding: 12px; grid-template-rows: auto auto minmax(0, 1fr); }
-  html .ai-log-header { flex-wrap: wrap; }
-  html .ai-log-header-actions { margin-left: auto; }
   html .ai-log-table-wrap { max-width: 100%; }
   html .ai-log-note { min-height: 40px; text-align: left; white-space: normal; overflow-wrap: anywhere; }
-  html .undo-commit-actions, html .name-dialog-actions { flex-wrap: wrap; }
-  html .undo-commit-summary { overflow-wrap: anywhere; flex-wrap: wrap; }
-  html .create-pr-content { overflow-y: auto; flex: 1; padding: 12px; }
-  html .create-pr-content > * { flex-shrink: 0; }
   html .create-pr-base-row { grid-template-columns: minmax(0, 1fr); }
   html .create-pr-body-panel { min-height: 180px; }
-  html .create-pr-actions { flex-wrap: wrap; padding: 10px; }
-  html .create-pr-actions .create-pr-generate { width: 100%; min-width: 0; height: auto; min-height: 44px; white-space: normal; }
-  html .create-pr-submit-actions { width: 100%; flex-wrap: wrap; justify-content: flex-end; }
   html .create-pr-notice { flex-wrap: wrap; overflow-wrap: anywhere; }
   html .create-pr-draft { min-height: 44px; }
   html .field-input { width: 100%; min-width: 0; }
@@ -580,6 +555,27 @@ html .searchable-picker-inline .searchable-picker-item { min-height: 48px; borde
 .searchable-picker-inline ~ :is(.toolbar-branch-pr-group, .mobile-switch-actions):not(.toolbar-branch-pr-group ~ *) { margin-top: 6px; border-top: 1px solid var(--border); padding-top: 8px; }
 /* The keyboard leaves little height, and it goes to what the search finds. */
 html[data-mobile-keyboard="true"] .searchable-picker-inline ~ * { display: none; }
+/* A dialog as a sheet: the same parts, with the buttons stacked where the thumb is. */
+.mobile-sheet.dialog { --dialog-inset: 18px; width: auto; padding: 0 0 calc(env(safe-area-inset-bottom) + 18px); }
+.mobile-sheet.dialog > .mobile-sheet-handle { margin-bottom: -14px; }
+.mobile-sheet.local-refs-dialog { padding-bottom: env(safe-area-inset-bottom); }
+.mobile-sheet.local-refs-dialog > .mobile-sheet-handle { margin-bottom: 0; }
+.mobile-sheet.dialog :is(.dialog-header, .dialog-footer) { padding-inline: var(--dialog-inset); }
+.mobile-sheet.dialog > .contents > .dialog-error { margin-inline: var(--dialog-inset); }
+.mobile-sheet.dialog .dialog-body { margin-inline: 0; overscroll-behavior: contain; }
+.mobile-sheet.dialog.tall .dialog-body:not(.flush) { flex: 1; }
+.mobile-sheet.dialog .dialog-header-actions { margin: -10px -12px -8px 0; }
+.mobile-sheet.dialog .dialog-header-actions [data-slot="button"] { min-width: 44px; height: 44px; }
+.mobile-sheet .dialog-footer { flex-direction: column-reverse; align-items: stretch; }
+.mobile-sheet .dialog-footer > [data-slot="button"] { width: 100%; height: 46px; border-radius: 999px; font-size: var(--text-body); }
+.mobile-sheet .dialog-footer > [data-slot="button"][data-variant="ghost"]:not(.dialog-footer-start) { border-color: var(--border); }
+.mobile-sheet .dialog-footer-start { order: 1; margin-right: 0; }
+/* While typing, the keyboard takes the height: the two answers share a row and the rest waits. */
+html[data-mobile-keyboard="true"] .mobile-sheet .dialog-footer { flex-direction: row; }
+html[data-mobile-keyboard="true"] .mobile-sheet .dialog-footer > [data-slot="button"] { width: auto; min-width: 0; flex: 1; }
+html[data-mobile-keyboard="true"] .mobile-sheet .dialog-footer > .dialog-footer-start { display: none; }
+.mobile-sheet .field-input { height: 44px; border-radius: 12px; }
+html .mobile-sheet .dialog-footer > .create-pr-generate { justify-content: center; margin: 0; }
 .mobile-sheet-footer { display: flex; justify-content: flex-end; gap: 6px; padding: 12px 6px 0; }
 .mobile-folder-location { display: flex; gap: 7px; align-items: center; min-height: 44px; padding: 0 8px 8px; border-bottom: 1px solid var(--border); }
 .mobile-folder-location span { min-width: 0; overflow-wrap: anywhere; font-size: var(--text-ui); }

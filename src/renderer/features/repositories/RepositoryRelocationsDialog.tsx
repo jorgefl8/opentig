@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { RepositoryRelocationSearch } from '../../../shared/contracts';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Dialog, DialogDescription, DialogPopup, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogBody, DialogDescription, DialogError, DialogFooter, DialogHeader, DialogPopup, DialogTitle } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
 
 /** Offers to update every other moved repository found next to the one just relocated. */
@@ -36,12 +36,14 @@ export function RepositoryRelocationsDialog({ search, onConfirm, onClose }: {
   });
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
-      <DialogPopup className="undo-commit-dialog repository-relocations-dialog">
-        <div className="undo-commit-content">
+      <DialogPopup size="form" className="repository-relocations-dialog" locked={busy}>
+        <DialogHeader>
           <DialogTitle>Found {count} more moved {count === 1 ? 'repository' : 'repositories'}</DialogTitle>
           <DialogDescription>
             {count === 1 ? 'It is' : 'They are'} missing from {count === 1 ? 'its' : 'their'} saved {count === 1 ? 'folder' : 'folders'}. OpenTig found {count === 1 ? 'a Git repository' : 'Git repositories'} with the same {count === 1 ? 'name' : 'names'} in <code>{search.searchedPath}</code>.
           </DialogDescription>
+        </DialogHeader>
+        <DialogBody>
           <ul className="repository-relocations-list">
             {search.candidates.map((item) => (
               <li key={item.id}>
@@ -63,14 +65,14 @@ export function RepositoryRelocationsDialog({ search, onConfirm, onClose }: {
               </li>
             ))}
           </ul>
-          {error && <p className="repository-relocations-error" role="alert">{error}</p>}
-        </div>
-        <div className="undo-commit-actions">
+          <DialogError>{error}</DialogError>
+        </DialogBody>
+        <DialogFooter>
           <Button variant="ghost" disabled={busy} onClick={onClose}>Not now</Button>
           <Button disabled={busy || selected.size === 0} onClick={() => void confirm()}>
             {busy && <Spinner />}Relocate {selected.size}
           </Button>
-        </div>
+        </DialogFooter>
       </DialogPopup>
     </Dialog>
   );

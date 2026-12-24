@@ -206,7 +206,7 @@ describe('worktree removal', () => {
 
     expect(document.querySelector('.local-refs-row')?.textContent).toContain('Removing');
     expect(document.querySelector('.local-refs-detail')?.textContent).toContain('You can close this dialog');
-    expect(button('Done').disabled).toBe(false);
+    expect(document.querySelector<HTMLButtonElement>('[aria-label="Close branches and worktrees"]')!.disabled).toBe(false);
     expect(document.querySelector('.local-refs-confirm')).toBeNull();
     expect(calls.busy).not.toHaveBeenCalledWith(true);
   });

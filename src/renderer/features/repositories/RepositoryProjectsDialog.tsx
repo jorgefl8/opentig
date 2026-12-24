@@ -1,10 +1,10 @@
 import { type FormEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { IconFolder, IconFolderSymlink, IconPencil, IconTrash, IconX } from '@tabler/icons-react';
+import { IconFolder, IconFolderSymlink, IconPencil, IconTrash } from '@tabler/icons-react';
 import type { RepositoryOrganization, RepositoryProject } from '../../../shared/contracts';
 import { MAX_PROJECT_NAME_LENGTH } from '../../../shared/repository-projects';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
-import { Dialog, DialogClose, DialogDescription, DialogPopup, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogBody, DialogDescription, DialogError, DialogHeader, DialogPopup, DialogTitle } from '@/components/ui/dialog';
 import { SearchablePicker } from '@/components/SearchablePicker';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { buildRepositoryPickerModel, getRepositoryPickerDisplayOrder, shortenRepositoryPath, type RepositoryOption } from './repository-select-model';
@@ -145,21 +145,18 @@ export function RepositoryProjectsDialog({ open, projects, repositories, onOpenC
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!busy) onOpenChange(next); }}>
-      <DialogPopup className="repository-projects-dialog w-[min(660px,calc(100vw-2.5rem))]" data-mobile={mobile || undefined} onKeyDown={(event) => {
+      <DialogPopup size="form" className="repository-projects-dialog" locked={Boolean(busy)} data-mobile={mobile || undefined} onKeyDown={(event) => {
         // Dialog normally contains arrow keys; sortable handles need them to
         // reach dnd-kit's document listener for keyboard reordering.
         if (event.key.startsWith('Arrow') && event.target instanceof Element && event.target.closest('.repository-order-handle')) event.preventBaseUIHandler();
       }}>
-        <header className="repository-projects-header">
-          <div>
+        <DialogHeader close="Close project management" closeDisabled={Boolean(busy)}>
             <DialogTitle>Manage projects</DialogTitle>
             <DialogDescription>{mobile ? 'Use the up and down arrows to reorder projects and repositories.' : 'Drag projects and repositories or use the arrows to set their order.'} The selector and number shortcuts follow this saved order. Files stay on disk.</DialogDescription>
-          </div>
-          <DialogClose render={<Button variant="ghost" size="icon-sm" aria-label="Close project management" disabled={Boolean(busy)} />}><IconX /></DialogClose>
-        </header>
+        </DialogHeader>
 
-        <div className="repository-projects-body" ref={bodyRef}>
-          {error && <p className="settings-error" role="alert">{error}</p>}
+        <DialogBody className="repository-projects-body" ref={bodyRef}>
+          <DialogError>{error}</DialogError>
 
           <section className="repository-projects-section" aria-labelledby="projects-heading">
             <div className="repository-projects-section-heading">
@@ -276,11 +273,7 @@ export function RepositoryProjectsDialog({ open, projects, repositories, onOpenC
               </RepositoryOrderList>
             </div>)}
           </section>
-        </div>
-
-        <footer className="repository-projects-footer">
-          <DialogClose render={<Button size="sm" disabled={Boolean(busy)} />}>Done</DialogClose>
-        </footer>
+        </DialogBody>
       </DialogPopup>
       <OpenRepositoryDialog
         open={relocatingRepository !== null}

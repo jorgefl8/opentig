@@ -38,7 +38,7 @@ import { DEFAULT_REMOTE_FETCH_INTERVAL_SECONDS } from '../../shared/remote-fetch
 import type { RepositoryChangeScope } from '../../shared/repository-change';
 import { Button } from '@/components/ui/button';
 import { MobileChromeContext, NO_MOBILE_CHROME_HOSTS } from '@/components/mobile-chrome-context';
-import { Dialog, DialogDescription, DialogPopup, DialogTitle } from '@/components/ui/dialog';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { SplashScreen } from '@/components/SplashScreen';
 import { ShimmeringText } from '@/components/ui/shimmering-text';
@@ -316,6 +316,7 @@ export default function App({ initialView, initialSelection, pullRequestCreation
   const [generating, setGenerating] = useState<string | null>(null);
   const [undoCommit, setUndoCommit] = useState<CommitInfo | null>(null);
   const [undoingCommit, setUndoingCommit] = useState(false);
+  const [undoError, setUndoError] = useState<string | null>(null);
   const [pullRequestStates, setPullRequestStates] = useState<PullRequestState[]>(['OPEN']);
   const [pullRequestsSection, setPullRequestsSection] = useState<PullRequestsSection>('pulls');
   const [actionsWorkflowId, setActionsWorkflowId] = useState<number | null>(null);
@@ -2635,53 +2636,53 @@ export default function App({ initialView, initialSelection, pullRequestCreation
     }
   };
 
-  const renameFileEntry = async (entry: FileTreeEntry, newName: string) => {
-    if (!repository || busy || status?.readOnly) return;
+  /** Both answer the dialog that asked: null when done, or what to say while it stays open with the name typed. */
+  const renameFileEntry = async (entry: FileTreeEntry, newName: string): Promise<string | null> => {
+    if (!repository || busy || status?.readOnly) return 'Another operation is still running. Try again in a moment.';
     const dirty = unsavedTabsUnder([entry.path]);
-    if (dirty.length > 0) {
-      sileo.info({ title: 'Save open files before renaming them', description: dirty.join(', ') });
-      return;
-    }
+    if (dirty.length > 0) return `Save open files before renaming them: ${dirty.join(', ')}`;
     setBusy('rename-file');
-    try {
-      const result = await opentig.repository.renameEntry(repository.id, entry.path, newName);
-      if (result.status === 'noop') return;
-      if (result.status === 'conflict') {
-        sileo.error({ title: 'An item with that name already exists', description: result.path });
-        return;
-      }
-      reconcileViewerPaths([{ from: result.from, to: result.to }], []);
-      await refresh({ background: true });
-      await refreshFileHistoryState();
-      sileo.success({ title: entry.type === 'directory' ? 'Folder renamed' : 'File renamed', description: `${result.from} → ${result.to}`, button: { title: 'Undo', onClick: () => void performFileHistory('undo') } });
-    } catch (reason) {
-      sileo.error({ title: 'Could not rename item', description: messageOf(reason), duration: 10_000 });
-    } finally {
+    let result: Awaited<ReturnType<typeof opentig.repository.renameEntry>>;
+    try { result = await opentig.repository.renameEntry(repository.id, entry.path, newName); }
+    catch (reason) { setBusy(null); return messageOf(reason); }
+    if (result.status !== 'renamed') {
       setBusy(null);
+      return result.status === 'conflict' ? `${result.path} already exists.` : null;
     }
+    const { from, to } = result;
+    reconcileViewerPaths([{ from, to }], []);
+    void (async () => {
+      try {
+        await refresh({ background: true });
+        await refreshFileHistoryState();
+        sileo.success({ title: entry.type === 'directory' ? 'Folder renamed' : 'File renamed', description: `${from} → ${to}`, button: { title: 'Undo', onClick: () => void performFileHistory('undo') } });
+      } catch (reason) { reportError('Could not refresh after renaming', reason); }
+      finally { setBusy(null); }
+    })();
+    return null;
   };
 
-  const createFileEntry = async (targetDirectory: string, name: string, kind: 'file' | 'directory') => {
-    if (!repository || busy || status?.readOnly) return;
+  const createFileEntry = async (targetDirectory: string, name: string, kind: 'file' | 'directory'): Promise<string | null> => {
+    if (!repository || busy || status?.readOnly) return 'Another operation is still running. Try again in a moment.';
     setBusy('create-file');
-    try {
-      const result = await opentig.repository.createEntry(repository.id, targetDirectory, name, kind);
-      if (result.status === 'conflict') {
-        sileo.error({ title: 'An item with that name already exists', description: result.path });
-        return;
-      }
-      if (result.kind === 'file') {
-        pendingViewerPathRef.current = result.path;
-        openFile(result.path);
-      }
-      await refreshFilesOnly();
-      await refreshFileHistoryState();
-      sileo.success({ title: result.kind === 'directory' ? 'Folder created' : 'File created', description: result.path, button: { title: 'Undo', onClick: () => void performFileHistory('undo') } });
-    } catch (reason) {
-      sileo.error({ title: 'Could not create item', description: messageOf(reason), duration: 10_000 });
-    } finally {
-      setBusy(null);
+    let result: Awaited<ReturnType<typeof opentig.repository.createEntry>>;
+    try { result = await opentig.repository.createEntry(repository.id, targetDirectory, name, kind); }
+    catch (reason) { setBusy(null); return messageOf(reason); }
+    if (result.status === 'conflict') { setBusy(null); return `${result.path} already exists.`; }
+    const created = result;
+    if (created.kind === 'file') {
+      pendingViewerPathRef.current = created.path;
+      openFile(created.path);
     }
+    void (async () => {
+      try {
+        await refreshFilesOnly();
+        await refreshFileHistoryState();
+        sileo.success({ title: created.kind === 'directory' ? 'Folder created' : 'File created', description: created.path, button: { title: 'Undo', onClick: () => void performFileHistory('undo') } });
+      } catch (reason) { reportError('Could not refresh after creating', reason); }
+      finally { setBusy(null); }
+    })();
+    return null;
   };
 
   const runAll = async (mode: 'stage' | 'unstage') => {
@@ -2995,6 +2996,7 @@ export default function App({ initialView, initialSelection, pullRequestCreation
     if (!repository || !undoCommit || undoingCommit) return;
     const selected = undoCommit;
     setUndoingCommit(true);
+    setUndoError(null);
     try {
       const result = await opentig.commits.undoLatest(repository.id, selected.oid);
       if (result.status === 'success') {
@@ -3027,7 +3029,7 @@ export default function App({ initialView, initialSelection, pullRequestCreation
       sileo.error({ title: copy.title, description: copy.description, duration: 10_000 });
       await refresh({ background: true });
     } catch (reason) {
-      sileo.error({ title: 'Could not undo commit', description: messageOf(reason), duration: 10_000 });
+      setUndoError(messageOf(reason));
     } finally {
       setUndoingCommit(false);
     }
@@ -3933,107 +3935,77 @@ export default function App({ initialView, initialSelection, pullRequestCreation
           <CommandPalette request={palette} state={paletteState} actions={paletteActions} onClose={() => { setPalette(null); setPaletteWantsCommits(false); }} />
         </Suspense>
       )}
-      <Dialog
+      <ConfirmDialog
         open={dirtyClosePath !== null}
-        onOpenChange={(open) => { if (!open) dirtyCloseResolverRef.current?.('cancel'); }}
+        title="Save changes before closing?"
+        description="This file has unsaved changes. Discarding them can't be undone."
+        extra={<Button variant="outline" className="danger-action" onClick={() => dirtyCloseResolverRef.current?.('discard')}>Discard</Button>}
+        confirmLabel="Save"
+        onConfirm={() => dirtyCloseResolverRef.current?.('save')}
+        onCancel={() => dirtyCloseResolverRef.current?.('cancel')}
       >
-        <DialogPopup className="undo-commit-dialog">
-          <div className="undo-commit-content">
-            <DialogTitle>Save changes before closing?</DialogTitle>
-            <DialogDescription>This file has unsaved changes. Discarding them cannot be undone.</DialogDescription>
-            {dirtyClosePath && <div className="undo-commit-summary"><strong>{dirtyClosePath}</strong></div>}
-          </div>
-          <div className="undo-commit-actions">
-            <Button variant="ghost" onClick={() => dirtyCloseResolverRef.current?.('cancel')}>Cancel</Button>
-            <Button variant="destructive" onClick={() => dirtyCloseResolverRef.current?.('discard')}>Discard</Button>
-            <Button onClick={() => dirtyCloseResolverRef.current?.('save')}>Save</Button>
-          </div>
-        </DialogPopup>
-      </Dialog>
-      <Dialog
+        <div className="dialog-subject"><span>{dirtyClosePath}</span></div>
+      </ConfirmDialog>
+      <ConfirmDialog
         open={destructiveAction !== null}
-        onOpenChange={(open) => { if (!open) void settleDestructiveAction(false); }}
+        title={pendingDestructiveCopy?.title}
+        description={pendingDestructiveCopy?.message}
+        destructive
+        icon={destructiveAction?.kind === 'discard' ? <IconRestore /> : <IconTrash />}
+        confirmLabel={pendingDestructiveCopy?.confirmLabel}
+        onConfirm={() => void settleDestructiveAction(true)}
+        onCancel={() => void settleDestructiveAction(false)}
       >
-        <DialogPopup className="undo-commit-dialog">
-          <div className="undo-commit-content">
-            <DialogTitle>{pendingDestructiveCopy?.title}</DialogTitle>
-            <DialogDescription>{pendingDestructiveCopy?.message}</DialogDescription>
-            {pendingDestructiveCopy?.detail && (
-              <div className="destructive-confirmation-detail">{pendingDestructiveCopy.detail}</div>
-            )}
-          </div>
-          <div className="undo-commit-actions">
-            <Button variant="ghost" onClick={() => void settleDestructiveAction(false)}>Cancel</Button>
-            <Button variant="destructive" onClick={() => void settleDestructiveAction(true)}>
-              {destructiveAction?.kind === 'discard' ? <IconRestore /> : <IconTrash />}
-              {pendingDestructiveCopy?.confirmLabel}
-            </Button>
-          </div>
-        </DialogPopup>
-      </Dialog>
-      <Dialog
+        {/* The title already names a single file; this adds where it is. */}
+        {pendingDestructiveCopy && /[/\n]/.test(pendingDestructiveCopy.detail) && <div className="dialog-subject dialog-paths">{pendingDestructiveCopy.detail}</div>}
+      </ConfirmDialog>
+      <ConfirmDialog
         open={blockedBranchSwitch !== null}
-        onOpenChange={(open) => { if (!open && busy !== 'branch') setBlockedBranchSwitch(null); }}
+        title={`Move local changes to ${blockedBranchSwitch?.label}?`}
+        description="OpenTig stashes them, switches branches and restores them unstaged. If Git finds conflicts, the stash is kept."
+        icon={<IconFileArrowRight />}
+        confirmLabel="Move changes"
+        busy={busy === 'branch'}
+        busyLabel="Moving changes…"
+        onConfirm={() => void moveChangesAndSwitchBranch()}
+        onCancel={() => setBlockedBranchSwitch(null)}
       >
-        <DialogPopup className="undo-commit-dialog">
-          <div className="undo-commit-content">
-            <DialogTitle>Move local changes to {blockedBranchSwitch?.label}?</DialogTitle>
-            <DialogDescription>
-              OpenTig will save all tracked and untracked changes temporarily, switch branches, restore them, and leave them unstaged. If Git finds conflicts, the safety stash will be kept.
-            </DialogDescription>
-            {blockedBranchSwitch && blockedBranchSwitch.files.length > 0 && (
-              <div className="destructive-confirmation-detail">
-                {blockedBranchSwitch.files.join('\n')}
-              </div>
-            )}
-          </div>
-          <div className="undo-commit-actions">
-            <Button variant="ghost" onClick={() => setBlockedBranchSwitch(null)} disabled={busy === 'branch'}>Cancel</Button>
-            <Button onClick={() => void moveChangesAndSwitchBranch()} disabled={busy === 'branch'}>
-              <IconFileArrowRight /> {busy === 'branch' ? 'Moving changes…' : `Move changes to ${blockedBranchSwitch?.label ?? 'branch'}`}
-            </Button>
-          </div>
-        </DialogPopup>
-      </Dialog>
+        {blockedBranchSwitch && blockedBranchSwitch.files.length > 0 && <div className="dialog-subject dialog-paths">{blockedBranchSwitch.files.join('\n')}</div>}
+      </ConfirmDialog>
       <ImportConflictDialog open={fileImport.asking} question={fileImport.question} />
-      <Dialog
+      <ConfirmDialog
         open={agentBranchSwitch !== null}
-        onOpenChange={(open) => { if (!open && busy !== 'branch') setAgentBranchSwitch(null); }}
+        title={<>
+          {agentBranchSwitch && <AgentMarks agents={agentBranchSwitch.agents} max={4} />}
+          {agentBranchSwitch ? `${listAgents(agentBranchSwitch.agents)} ${agentBranchSwitch.agents.length === 1 ? 'is' : 'are'} working in this folder` : 'An agent is working in this folder'}
+        </>}
+        description={<>
+          Switching to {agentBranchSwitch?.label} here also switches it for {agentBranchSwitch?.agents.length === 1 ? 'that agent' : 'those agents'}, with any uncommitted changes. To leave {agentBranchSwitch?.agents.length === 1 ? 'it' : 'them'} on {status?.branch ?? 'the current branch'}, cancel and run agents in their own worktrees.
+        </>}
+        icon={<IconGitBranch />}
+        confirmLabel="Switch anyway"
+        busy={busy === 'branch'}
+        busyLabel="Switching…"
+        onConfirm={switchBranchDespiteAgents}
+        onCancel={() => setAgentBranchSwitch(null)}
       >
-        <DialogPopup className="undo-commit-dialog">
-          <div className="undo-commit-content">
-            {agentBranchSwitch && <AgentMarks agents={agentBranchSwitch.agents} max={4} />}
-            <DialogTitle>
-              {agentBranchSwitch ? `${listAgents(agentBranchSwitch.agents)} ${agentBranchSwitch.agents.length === 1 ? 'is' : 'are'} working in this folder` : 'An agent is working in this folder'}
-            </DialogTitle>
-            <DialogDescription>
-              The branch belongs to the folder, so switching to {agentBranchSwitch?.label} here also switches it for {agentBranchSwitch?.agents.length === 1 ? 'that agent' : 'those agents'}: {agentBranchSwitch?.agents.length === 1 ? 'it keeps' : 'they keep'} working, but on {agentBranchSwitch?.label}, and uncommitted changes go along. To leave {agentBranchSwitch?.agents.length === 1 ? 'it' : 'them'} on {status?.branch ?? 'the current branch'}, cancel and run agents in their own worktrees.
-            </DialogDescription>
-            {repository && <div className="destructive-confirmation-detail">{repository.path}</div>}
-          </div>
-          <div className="undo-commit-actions">
-            <Button variant="ghost" onClick={() => setAgentBranchSwitch(null)} disabled={busy === 'branch'}>Cancel</Button>
-            <Button onClick={switchBranchDespiteAgents} disabled={busy === 'branch'}>
-              <IconGitBranch /> {busy === 'branch' ? 'Switching…' : `Switch to ${agentBranchSwitch?.label ?? 'branch'} anyway`}
-            </Button>
-          </div>
-        </DialogPopup>
-      </Dialog>
-      <Dialog open={Boolean(undoCommit)} onOpenChange={(open) => { if (!open && !undoingCommit) setUndoCommit(null); }}>
-        <DialogPopup className="undo-commit-dialog">
-          <div className="undo-commit-content">
-            <DialogTitle>Undo the last local commit?</DialogTitle>
-            <DialogDescription>The commit will disappear from local history. Its changes and any already staged changes will remain staged. No files will be deleted.</DialogDescription>
-            {undoCommit && <div className="undo-commit-summary"><code>{undoCommit.shortOid}</code><strong>{undoCommit.subject || '(no subject)'}</strong></div>}
-          </div>
-          <div className="undo-commit-actions">
-            <Button variant="ghost" onClick={() => setUndoCommit(null)} disabled={undoingCommit}>Cancel</Button>
-            <Button variant="destructive" onClick={() => void undoLatestCommit()} disabled={undoingCommit}>
-              <IconRestore /> {undoingCommit ? <ShimmeringText text="Undoing…" /> : 'Undo and stage changes'}
-            </Button>
-          </div>
-        </DialogPopup>
-      </Dialog>
+        <div className="dialog-subject"><span>{repository.path}</span></div>
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={Boolean(undoCommit)}
+        title="Undo the last local commit?"
+        description="It leaves local history and its changes go back to staged, with what was already there. No files are deleted."
+        destructive
+        icon={<IconRestore />}
+        confirmLabel="Undo commit"
+        busy={undoingCommit}
+        busyLabel="Undoing…"
+        error={undoError}
+        onConfirm={() => void undoLatestCommit()}
+        onCancel={() => { setUndoCommit(null); setUndoError(null); }}
+      >
+        {undoCommit && <div className="dialog-subject"><code>{undoCommit.shortOid}</code><span>{undoCommit.subject || '(no subject)'}</span></div>}
+      </ConfirmDialog>
       {createPrOpen && (
         <Suspense fallback={null}>
           <CreatePullRequestDialog

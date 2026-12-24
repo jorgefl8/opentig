@@ -60,9 +60,10 @@
   .onboarding-panel-actions > span { margin-right: auto; color: var(--muted-foreground); font-size: var(--text-meta); }
 
   /* Clone and find dialogs ---------------------------------------------- */
-  .onboarding-clone-dialog, .onboarding-find-dialog { width: min(520px, calc(100vw - 32px)); padding: 22px; }
-  .onboarding-clone-dialog label { display: block; margin: 14px 0 5px; font-size: var(--text-ui); font-weight: var(--weight-strong); }
-  .onboarding-input { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; height: 34px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--background); font-family: var(--font-mono); font-size: var(--text-ui); }
+  .onboarding-clone-fields > .dialog-error { margin-top: 10px; }
+  .onboarding-clone-fields > label:first-child { margin-top: 0; }
+  .onboarding-clone-fields label { display: block; margin: 14px 0 5px; font-size: var(--text-ui); font-weight: var(--weight-strong); }
+  .onboarding-input { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; height: 34px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius-md); background: transparent; font-family: var(--font-mono); font-size: var(--text-ui); }
   .onboarding-input:focus-within, input.onboarding-input:focus { outline: 2px solid var(--ring); outline-offset: -1px; }
   .onboarding-input input { flex: 1; min-width: 0; height: 100%; background: transparent; outline: none; }
   .onboarding-input-row { display: flex; gap: 6px; }
@@ -76,7 +77,6 @@
   .onboarding-destination > input { flex: 1; height: 28px; }
   .onboarding-hint { margin-top: 10px; color: var(--muted-foreground); font-size: var(--text-meta); line-height: 1.45; }
   .onboarding-error { margin-top: 10px; color: var(--destructive); font-size: var(--text-ui); line-height: 1.45; }
-  .onboarding-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
   .onboarding-mono { font-family: var(--font-mono); font-size: var(--text-meta); overflow-wrap: anywhere; }
   .onboarding-progress { position: relative; height: 6px; margin: 18px 0 8px; overflow: hidden; border-radius: 999px; background: var(--muted); }
   .onboarding-progress i { display: block; height: 100%; border-radius: inherit; background: var(--primary); transition: width .3s ease; }

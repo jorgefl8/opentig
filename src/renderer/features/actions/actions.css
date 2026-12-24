@@ -97,9 +97,8 @@ button.workflow-node-header:focus-visible, .workflow-job:focus-visible { outline
 .actions-more:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 
 /* Run a workflow: workflows on the left, the chosen one's branch, inputs and runs on the right. */
-.run-workflow-dialog { display: flex; width: min(720px, calc(100vw - 2rem)); height: min(560px, calc(100vh - 3rem)); flex-direction: column; overflow: hidden; }
-.run-workflow-head { flex: none; border-bottom: 1px solid var(--border); padding: 16px 20px 14px; }
-.run-workflow-body { display: flex; flex: 1; min-height: 0; }
+.run-workflow-dialog { --dialog-width: 760px; height: min(600px, calc(100dvh - 40px)); }
+.run-workflow-body { display: flex; flex: 1; overflow: hidden; }
 .run-workflow-list { display: flex; width: 240px; flex: none; flex-direction: column; gap: 1px; overflow-y: auto; border-right: 1px solid var(--border); padding: 10px; }
 .run-workflow-search { display: flex; height: 30px; flex: none; align-items: center; gap: 7px; margin-bottom: 4px; border: 1px solid var(--input); border-radius: var(--radius-md); padding: 0 9px; color: var(--muted-foreground); }
 .run-workflow-search:focus-within { border-color: var(--ring); }
@@ -146,12 +145,10 @@ button.workflow-node-header:focus-visible, .workflow-job:focus-visible { outline
 .run-workflow-run .action-status-icon { grid-row: span 2; }
 .run-workflow-run-title { overflow: hidden; font-size: var(--text-ui); text-overflow: ellipsis; white-space: nowrap; }
 .run-workflow-run-meta { color: var(--muted-foreground); font-size: var(--text-meta); }
-.run-workflow-foot { display: flex; flex: none; align-items: center; gap: 8px; border-top: 1px solid var(--border); padding: 10px 14px 10px 20px; }
-.run-workflow-as { margin-right: auto; color: var(--muted-foreground); font-size: var(--text-meta); }
+.run-workflow-as { color: var(--muted-foreground); font-size: var(--text-meta); }
 .run-workflow-as strong { color: var(--foreground); font-weight: var(--weight-strong); }
 
 @media (max-width: 640px) {
-  .run-workflow-dialog { height: min(640px, calc(100dvh - 2rem)); }
   .run-workflow-body { flex-direction: column; }
   .run-workflow-list { width: auto; max-height: 38%; border-right: 0; border-bottom: 1px solid var(--border); }
 }

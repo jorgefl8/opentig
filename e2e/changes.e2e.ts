@@ -352,7 +352,7 @@ test('undoing a commit keeps the draft in the commit box and offers the undone m
   await page.getByRole('listitem').filter({ hasText: 'Add notes' }).hover();
   await page.getByRole('button', { name: `Undo commit ${shortOid}` }).click();
   const dialog = page.getByRole('dialog', { name: 'Undo the last local commit?' });
-  await dialog.getByRole('button', { name: 'Undo and stage changes' }).click();
+  await dialog.getByRole('button', { name: 'Undo commit' }).click();
   await expect(dialog).toBeHidden();
 
   // Changes opens with both the undone and the already staged files, and the draft untouched.

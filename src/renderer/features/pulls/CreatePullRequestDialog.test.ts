@@ -11,7 +11,8 @@ const api = vi.hoisted(() => ({ generateDraft: vi.fn(), cancelDraft: vi.fn(), cr
 vi.mock('@/lib/opentig-api', () => ({ opentig: { github: api } }));
 vi.mock('./useGitHubAccount', () => ({ useGitHubAccount: () => ({ data: { state: 'ready', login: 'sample', revision: 1 }, isFetching: false }) }));
 vi.mock('sileo', () => ({ sileo: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
-vi.mock('@/components/ui/dialog', () => ({
+vi.mock('@/components/ui/dialog', async (importOriginal) => ({
+  ...await importOriginal<object>(),
   Dialog: ({ children, open }: { children: ReactNode; open: boolean }) => open ? children : null,
   DialogPopup: ({ children }: { children: ReactNode }) => createElement('div', { role: 'dialog' }, children),
   DialogTitle: ({ children }: { children: ReactNode }) => createElement('h2', null, children),

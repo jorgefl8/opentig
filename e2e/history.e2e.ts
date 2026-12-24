@@ -347,7 +347,7 @@ test('the latest local commit can be undone, leaving its changes staged', async 
   await local.getByRole('button', { name: /^Undo commit/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Undo the last local commit?' });
   await expect(dialog).toContainText('Add the app entry point');
-  await dialog.getByRole('button', { name: 'Undo and stage changes' }).click();
+  await dialog.getByRole('button', { name: 'Undo commit' }).click();
   await expect(dialog).toBeHidden();
 
   // OpenTig moves to Changes with the file staged and the message restored.

@@ -8,13 +8,13 @@ import {
   useTable,
   type SortingState,
 } from '@tanstack/react-table';
-import { IconArrowsSort, IconRefresh, IconSortAscending, IconSortDescending, IconTrash, IconX } from '@tabler/icons-react';
+import { IconArrowsSort, IconRefresh, IconSortAscending, IconSortDescending, IconTrash } from '@tabler/icons-react';
 import { sileo } from 'sileo';
 import type { AiLogEntry } from '@shared/ai-log';
 import { opentig } from '@/lib/opentig-api';
 import { StatusWord } from '@/components/StatusWord';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogClose, DialogDescription, DialogPopup, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogBody, DialogDescription, DialogHeader, DialogPopup, DialogTitle } from '@/components/ui/dialog';
 import { ShimmeringText } from '@/components/ui/shimmering-text';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -165,20 +165,16 @@ export function AiLogDialog({ open, onOpenChange }: AiLogDialogProps) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogPopup className="ai-log-dialog">
-        <header className="ai-log-header">
-          <div>
-            <DialogTitle>AI history</DialogTitle>
-            <DialogDescription>Recent generations on this machine. Prompts and file contents are never recorded.</DialogDescription>
-          </div>
-          <div className="ai-log-header-actions">
+      <DialogPopup size="table">
+        <DialogHeader close="Close AI history" actions={<>
             <Button variant="ghost" size="sm" disabled={loading} onClick={() => void load()}>
               {loading ? <Spinner /> : <IconRefresh />} Refresh
             </Button>
             <Button variant="ghost" size="sm" disabled={entries.length === 0} onClick={() => void clear()}><IconTrash /> Clear</Button>
-            <DialogClose render={<Button variant="ghost" size="icon-sm" aria-label="Close AI history" />}><IconX /></DialogClose>
-          </div>
-        </header>
+        </>}>
+            <DialogTitle>AI history</DialogTitle>
+            <DialogDescription>Recent generations on this machine. Prompts and file contents are never recorded.</DialogDescription>
+        </DialogHeader>
 
         {entries.length > 0 && (
           <div className="ai-log-totals">
@@ -189,7 +185,7 @@ export function AiLogDialog({ open, onOpenChange }: AiLogDialogProps) {
           </div>
         )}
 
-        <div className="ai-log-body">
+        <DialogBody className="ai-log-body">
           {loading && entries.length === 0 && <div className="view-loading" role="status"><Spinner className="view-spinner" /> <ShimmeringText text="Reading history…" /></div>}
           {!loading && entries.length === 0 && <p className="ai-log-empty">No generations recorded yet. Generate a commit message and it will show up here.</p>}
           {entries.length > 0 && (
@@ -218,7 +214,7 @@ export function AiLogDialog({ open, onOpenChange }: AiLogDialogProps) {
               </Table>
             </div>
           )}
-        </div>
+        </DialogBody>
       </DialogPopup>
     </Dialog>
   );
@@ -240,12 +236,9 @@ function LogNote({ text, tone, detail }: { text: string; tone?: 'error' | 'warn'
         <TooltipContent className="max-w-md">{detail}</TooltipContent>
       </Tooltip>
       <Dialog open={expanded} onOpenChange={setExpanded}>
-        <DialogPopup className="name-dialog">
-          <div className="name-dialog-content">
-            <DialogTitle>Generation details</DialogTitle>
-            <DialogDescription className="whitespace-pre-wrap break-words">{detail}</DialogDescription>
-            <div className="name-dialog-actions"><DialogClose render={<Button variant="ghost" />}>Close</DialogClose></div>
-          </div>
+        <DialogPopup size="form">
+          <DialogHeader close="Close details"><DialogTitle>Generation details</DialogTitle></DialogHeader>
+          <DialogBody><DialogDescription className="whitespace-pre-wrap break-words">{detail}</DialogDescription></DialogBody>
         </DialogPopup>
       </Dialog>
     </>

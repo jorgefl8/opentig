@@ -53,10 +53,12 @@ export function createDeleteAction(
   return { kind: 'delete', repositoryId, paths: entries.map((entry) => entry.path) };
 }
 
+const nameOf = (path: string) => path.split('/').pop() || path;
+
 export function destructiveActionCopy(action: DestructiveAction): DestructiveActionCopy {
   if (action.kind === 'discard') {
     return {
-      title: 'Discard changes',
+      title: `Discard changes in ${action.paths.length === 1 ? nameOf(action.paths[0]!) : `${action.paths.length} files`}?`,
       message: action.hasUntracked
         ? 'Untracked files will be moved to system Trash. Other local changes will be lost.'
         : 'These local changes will be lost.',
@@ -65,10 +67,8 @@ export function destructiveActionCopy(action: DestructiveAction): DestructiveAct
     };
   }
   return {
-    title: action.paths.length === 1 ? 'Delete item' : `Delete ${action.paths.length} items`,
-    message: action.paths.length === 1
-      ? 'Move this item to system Trash?'
-      : `Move ${action.paths.length} items to system Trash?`,
+    title: `Delete ${action.paths.length === 1 ? nameOf(action.paths[0]!) : `${action.paths.length} items`}?`,
+    message: `${action.paths.length === 1 ? 'It goes' : 'They go'} to the system Trash, where ${action.paths.length === 1 ? 'it' : 'they'} can be restored.`,
     detail: action.paths.join('\n'),
     confirmLabel: 'Move to Trash',
   };
