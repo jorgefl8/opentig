@@ -139,7 +139,7 @@ A merged PR stays on its branch, and the indicator says where the branch stands 
 - **Commits after the merge:** the indicator adds their number, such as **+2 new**, and **Create PR** appears beside it; the menu offers **Create a new pull request**. Once the new PR exists, the indicator shows that one.
 - **Unknown:** when the PR's last commit isn't in your local repository, for example before a fetch, the indicator only says **Merged**.
 
-On a phone the same state reads under the repository name, such as **#145 Merged +2 new**, and the repository menu adds **Create pull request**.
+On a phone the same state reads under the branch name, such as **#145 Merged +2 new**, and the branch list adds **Create PR**.
 
 <details>
 <summary>How OpenTig matches and refreshes the current PR</summary>
@@ -163,7 +163,7 @@ Web links open in a new browser tab, or the system browser on desktop. Hover or 
 
 ### Native stacks
 
-Click a layer indicator such as **2/3** to open a native GitHub stack. Indicators appear beside the current branch PR, in PR rows, in the right-hand viewer, and in the mobile repository menu. On a phone a PR row names its layer in text instead, and the viewer has the indicator. The viewer confirms membership with the PR's status, so for a PR the list didn't show, its indicator appears with the status rather than with the title.
+Click a layer indicator such as **2/3** to open a native GitHub stack. Indicators appear beside the current branch PR, in PR rows, in the right-hand viewer, and in the branch list on a phone. On a phone a PR row names its layer in text instead, and the viewer has the indicator. The viewer confirms membership with the PR's status, so for a PR the list didn't show, its indicator appears with the status rather than with the title.
 
 The menu lists layer states, titles, branches, and bases, including layers outside the current filter. Details load when opened. If a refresh fails, previously loaded layers remain available with a notice and retry.
 

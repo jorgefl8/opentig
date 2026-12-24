@@ -114,7 +114,7 @@ test('on a phone, the back arrow walks the trail and only at its start returns t
   await arrow.click();
   // The step before it is History's list.
   await expect(list).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Repository and branch' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Branch: main' })).toBeVisible();
 });
 
 test('right-clicking or holding Back lists the steps behind, and choosing one goes straight there', async ({ pairedPage: page, repository }) => {

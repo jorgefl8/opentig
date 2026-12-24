@@ -110,7 +110,7 @@ test('a detached HEAD says its commit, and its branch menu names the branches on
   await page.keyboard.press('Escape');
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.getByRole('button', { name: 'Repository and branch' })).toContainText(`Detached at ${looseOid}`);
+  await expect(page.getByRole('button', { name: `Branch: Detached at ${looseOid}` })).toBeVisible();
 });
 
 test('switching with local changes that Git would overwrite moves them to the destination unstaged', async ({ pairedPage: page, repository }) => {

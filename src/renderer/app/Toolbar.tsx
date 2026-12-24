@@ -35,7 +35,7 @@ import { inBackground } from '@/lib/websocket-transport';
 import { useShortcuts } from './useShortcuts';
 import { useNavigationKeys } from './navigation-keys';
 import { useMobileLayout } from '@/lib/use-mobile-layout';
-import { MobileToolbar, type MobileViewerBarProps } from './MobileToolbar';
+import { MobileToolbar, type MobileContext, type MobileViewerBarProps } from './MobileToolbar';
 import { TrailButton, type ListTrailSteps } from './TrailMenu';
 import { RepositoryLoadIndicator, type RepositoryLoadPhase } from './RepositoryLoadIndicator';
 import { RemoteAccessIndicator } from './RemoteAccessIndicator';
@@ -129,8 +129,9 @@ const RepositoryProjectsDialog = lazyWithRetry(() => import('@/features/reposito
 export const Toolbar = memo(function Toolbar(props: ToolbarProps) {
   const { onRecent } = props;
   const mobile = useMobileLayout();
-  const [mobileContextOpen, setMobileContextOpen] = useState(false);
-  useEffect(() => { if (!mobile) setMobileContextOpen(false); }, [mobile]);
+  // The repository sheet is the picker's own open state, so its shortcut and its number keys work the same.
+  const [branchSheetOpen, setBranchSheetOpen] = useState(false);
+  useEffect(() => { if (!mobile) setBranchSheetOpen(false); }, [mobile]);
   const publishBranch = needsBranchPublication(props.status);
   const shortcuts = useShortcuts();
   const navigation = useNavigationKeys();
@@ -148,7 +149,8 @@ export const Toolbar = memo(function Toolbar(props: ToolbarProps) {
   const repositoryStatusVersions = useRef<Map<string, number>>(new Map());
   const [refsBusy, setRefsBusy] = useState(false);
   const [refsFocus, setRefsFocus] = useState<LocalRefsFocus | undefined>(undefined);
-  const openRefsManager = (tab: LocalRefsTab) => { setMobileContextOpen(false); setRefsTab(tab); setRefsFocus(undefined); setRefsOpen(true); };
+  const closeMobileSheets = () => { setBranchSheetOpen(false); if (mobile) setRepositorySelectOpen(false); };
+  const openRefsManager = (tab: LocalRefsTab) => { closeMobileSheets(); setRefsTab(tab); setRefsFocus(undefined); setRefsOpen(true); };
   const currentWorktree = props.worktrees.find((item) => samePath(item.path, props.repository.path));
   // Cleaning up a merged branch leaves it first, through the usual switch and its prompts,
   // and only then opens the manager on it, where the deletion is reviewed and confirmed.
@@ -171,7 +173,7 @@ export const Toolbar = memo(function Toolbar(props: ToolbarProps) {
     if (!startedCleanUp || !cleanUpStep || cleanUpStep === 'wait') return;
     setStartedCleanUp(null);
     if (cleanUpStep !== 'open') return;
-    setMobileContextOpen(false);
+    setBranchSheetOpen(false);
     setRefsTab(startedCleanUp.kind === 'worktree' ? 'worktrees' : 'branches');
     setRefsFocus(startedCleanUp.kind === 'worktree' ? { worktree: startedCleanUp.from } : { branch: startedCleanUp.branch });
     setRefsOpen(true);
@@ -294,7 +296,6 @@ export const Toolbar = memo(function Toolbar(props: ToolbarProps) {
         );
         if (projectsOpen || refsOpen || props.settingsOpen || anotherPopupIsOpen) return;
         event.preventDefault();
-        if (mobile) setMobileContextOpen(true);
         setRepositorySelectOpen(true);
         return;
       }
@@ -453,27 +454,28 @@ export const Toolbar = memo(function Toolbar(props: ToolbarProps) {
               onPull={() => props.onPullAll(pullAllEntries, recountRepository)} onStop={props.onStopPullAll} />
           )}
         </>}
+        inline={mobile}
         open={repositorySelectOpen}
         onOpenChange={(open) => { setRepositorySelectOpen(open); if (!open) clearRepositoryNumberShortcut(); }}
         onSearchChange={(query) => { setRepositorySearch(query); clearRepositoryNumberShortcut(); }}
         focusSearch={false}
         value={pendingRepository?.key ?? currentRepositoryKey}
-        onValueChange={(key) => { setMobileContextOpen(false); onRecent(picker.repositories.find((group) => group.key === key)?.recent.id ?? null); }}
+        onValueChange={(key) => { onRecent(picker.repositories.find((group) => group.key === key)?.recent.id ?? null); }}
         label="Select project or repository"
         triggerLabel={pendingRepository ? `Opening ${pendingRepository.name}…` : props.repository.repositoryName}
         icon={props.repositoryLoadPhase ? <Spinner /> : <RepositoryFaviconImage src={favicons.get(currentRepositoryKey)} />}
         triggerHint={`Switch repository (${repoSwitcherKey.toUpperCase()})`}
         shortcut={repoSwitcherKey.toUpperCase()}
-        triggerClassName={mobile ? 'max-w-[240px]' : 'toolbar-segment toolbar-segment-repository'}
-        triggerIndicator={mobile ? undefined : <><Kbd aria-hidden="true">{repoSwitcherKey.toUpperCase()}</Kbd><IconChevronDown className="toolbar-segment-chevron" /></>}
+        triggerClassName="toolbar-segment toolbar-segment-repository"
+        triggerIndicator={<><Kbd aria-hidden="true">{repoSwitcherKey.toUpperCase()}</Kbd><IconChevronDown className="toolbar-segment-chevron" /></>}
         contentClassName="repository-picker"
         align="start"
         placeholder="Search repositories…"
-        management={[
-          // The phone sheet has its own rows for these two.
-          ...(mobile ? [] : [{ label: 'Open repository…', icon: <IconPlus />, shortcut: shortcuts.openRepository, onClick: props.onOpen }]),
-          ...(mobile || !githubUrl ? [] : [{ label: 'Open on GitHub', icon: <IconBrandGithub />, onClick: () => openOnGitHub(githubUrl) }]),
-          { label: 'Manage projects…', onClick: () => { setMobileContextOpen(false); setProjectsOpen(true); } },
+        // The phone sheet has its own buttons for these.
+        management={mobile ? undefined : [
+          { label: 'Open repository…', icon: <IconPlus />, shortcut: shortcuts.openRepository, onClick: props.onOpen },
+          ...(!githubUrl ? [] : [{ label: 'Open on GitHub', icon: <IconBrandGithub />, onClick: () => openOnGitHub(githubUrl) }]),
+          { label: 'Manage projects…', onClick: () => setProjectsOpen(true) },
         ]}
       />
   );
@@ -494,14 +496,18 @@ export const Toolbar = memo(function Toolbar(props: ToolbarProps) {
         })) }]}
         value={currentWorktree?.path ?? props.repository.path}
         onValueChange={props.onWorktree}
+        inline={mobile}
+        {...(mobile ? { onOpenChange: (open: boolean) => { if (!open) closeMobileSheets(); } } : {})}
         label={mobile ? 'Select worktree' : `Select worktree, in ${currentWorktreeName}`}
         // The main worktree has the repository's name beside it already; another one says which it is.
-        triggerLabel={mobile || inLinkedWorktree ? currentWorktreeName : String(props.worktrees.length)}
-        {...(mobile ? {} : { triggerHint: `Worktree: ${currentWorktreeName}${inLinkedWorktree ? ` · ${props.worktrees.length} worktrees` : ''}`, triggerIndicator: <span className="hidden" />, align: 'start' as const })}
+        triggerLabel={inLinkedWorktree ? currentWorktreeName : String(props.worktrees.length)}
+        triggerHint={`Worktree: ${currentWorktreeName}${inLinkedWorktree ? ` · ${props.worktrees.length} worktrees` : ''}`}
+        triggerIndicator={<span className="hidden" />}
+        align="start"
         icon={<IconHierarchy2 />}
-        triggerClassName={mobile ? 'max-w-[190px]' : 'toolbar-segment toolbar-segment-worktree'}
+        triggerClassName="toolbar-segment toolbar-segment-worktree"
         placeholder="Search worktrees…"
-        management={[{ label: 'Manage worktrees…', onClick: () => openRefsManager('worktrees') }]}
+        management={mobile ? undefined : [{ label: 'Manage worktrees…', onClick: () => openRefsManager('worktrees') }]}
         disabled={refsBusy}
       />
   );
@@ -514,15 +520,18 @@ export const Toolbar = memo(function Toolbar(props: ToolbarProps) {
         detached={detachedHead}
         disabled={refsBusy || props.unconfirmed === true}
         readOnly={props.status?.readOnly}
-        crumb={!mobile}
+        sheet={mobile ? { onClose: closeMobileSheets } : undefined}
         worktrees={{ items: props.worktrees, agents: props.worktreeAgents, onSelect: props.onWorktree, onManage: () => openRefsManager('worktrees') }}
         onBranch={props.onBranch}
         onManage={() => openRefsManager('branches')}
       />
   );
+  const mobileContext: MobileContext | null = repositorySelectOpen ? 'repository' : branchSheetOpen ? 'branch' : null;
   return (
     <>
-    {mobile ? <MobileToolbar props={props} branchCleanUp={branchCleanUp} onBranchCleanUp={startCleanUp} repositoryControl={repositoryControl} worktreeControl={worktreeControl} branchControl={branchControl} pendingRepositoryName={pendingRepository?.name ?? null} loadIndicator={loadIndicator} contextOpen={mobileContextOpen} onContextOpen={(open) => { setMobileContextOpen(open); if (!open) setRepositorySelectOpen(false); }} syncBusy={currentRepositorySyncBusy} /> : <header className="toolbar">
+    {mobile ? <MobileToolbar props={props} branchCleanUp={branchCleanUp} onBranchCleanUp={startCleanUp} repositoryControl={repositoryControl} worktreeControl={worktreeControl} branchControl={branchControl} pendingRepositoryName={pendingRepository?.name ?? null} loadIndicator={loadIndicator} 
+      repositoryIcon={<RepositoryFaviconImage src={favicons.get(pendingRepository?.key ?? currentRepositoryKey)} />} context={mobileContext} onContext={(context) => { setRepositorySelectOpen(context === 'repository'); setBranchSheetOpen(context === 'branch'); }}
+      onManageProjects={() => setProjectsOpen(true)} onManageRefs={openRefsManager} syncBusy={currentRepositorySyncBusy} /> : <header className="toolbar">
       <div className="toolbar-brand" aria-label={appDisplayName}>
         <OpenTigMark />
         <AppName />

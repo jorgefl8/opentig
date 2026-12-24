@@ -191,20 +191,34 @@
   html .sidebar { width: 100% !important; min-width: 0; max-width: none; flex: 1; border-right: 0; }
   html .sidebar-tabs { display: none; }
   html .viewer-pane { width: 100%; min-width: 0; }
-  html .mobile-toolbar { display: flex; align-items: center; gap: 2px; padding: 6px 6px 6px 14px; min-height: 56px; flex: none; border-bottom: 1px solid var(--border); background: var(--sidebar); }
+  html .mobile-toolbar { display: flex; align-items: center; gap: 2px; padding: 6px 6px 6px 10px; min-height: 56px; flex: none; border-bottom: 1px solid var(--border); background: var(--sidebar); }
   html .mobile-toolbar.in-viewer { padding-left: 2px; }
   html .mobile-bar-button { display: inline-grid; width: 44px; min-width: 44px; height: 44px; min-height: 44px; flex: none; place-items: center; border-radius: 50%; color: var(--muted-foreground); }
   html .mobile-bar-button svg { width: 22px; height: 22px; stroke-width: 1.75; }
   html .mobile-bar-button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
   html .repository-load-slow { flex-wrap: wrap; justify-content: center; border-radius: 14px; white-space: normal; text-align: center; }
-  /* Two lines: the name with an end mark, then a quieter line. For the repository and for a viewer. */
-  html .mobile-toolbar-mark { width: 19px; height: 21px; flex: none; margin-right: 9px; }
-  html :is(.mobile-repository-context, .mobile-viewer-title) { display: grid; min-width: 0; min-height: 44px; flex: 1; align-content: center; gap: 1px; border-radius: var(--radius-md); text-align: left; }
+  /* One box with two targets, the repository and its branch. It takes the room its names need, up to all there is. */
+  html .mobile-context { display: flex; min-width: 0; flex: 1; }
+  html .mobile-context > button { position: relative; min-width: 0; height: 44px; padding: 0 9px; text-align: left; }
+  html .mobile-context > button::before { content: ""; position: absolute; inset: 2px 0; background: var(--muted); }
+  html .mobile-context > button:first-child::before { border-radius: 12px 0 0 12px; }
+  html .mobile-context > button:last-child::before { border-left: 1px solid var(--border); border-radius: 0 12px 12px 0; }
+  html .mobile-context > button[aria-expanded="true"]::before { background: var(--row-selected); }
+  html .mobile-context > button > * { position: relative; }
+  html .mobile-context-repository { display: flex; max-width: 50%; flex: none; align-items: center; gap: 7px; }
+  html .mobile-context-repository > :is(svg, img) { width: 18px; height: 18px; flex: none; }
+  html .mobile-context-branch { display: grid; flex: 0 1 auto; align-content: center; gap: 1px; color: var(--muted-foreground); line-height: 1.2; }
+  html :is(.mobile-context-repository > strong, .mobile-context-branch > *) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  html .mobile-context-repository > strong { font-size: var(--text-body); font-weight: var(--weight-strong); }
+  html .mobile-context-branch > span { font-size: var(--text-ui); }
+  html .mobile-context-branch > small { font-size: var(--text-meta); }
+  /* Two lines: the name with an end mark, then a quieter line. */
+  html .mobile-viewer-title { display: grid; min-width: 0; min-height: 44px; flex: 1; align-content: center; gap: 1px; border-radius: var(--radius-md); text-align: left; }
   html .mobile-viewer-title-slot { display: flex; min-width: 0; flex: 1; }
-  html :is(.mobile-repository-context, .mobile-viewer-title) strong { display: flex; min-width: 0; align-items: center; gap: 3px; font-size: var(--text-body); font-weight: var(--weight-strong); }
-  html :is(.mobile-repository-context, .mobile-viewer-title) strong > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  html :is(.mobile-repository-context, .mobile-viewer-title) strong > svg { width: 14px; height: 14px; flex: none; color: var(--muted-foreground); }
-  html :is(.mobile-repository-context, .mobile-viewer-title) small { overflow: hidden; color: var(--muted-foreground); font-size: var(--text-ui); text-overflow: ellipsis; white-space: nowrap; }
+  html .mobile-viewer-title strong { display: flex; min-width: 0; align-items: center; gap: 3px; font-size: var(--text-body); font-weight: var(--weight-strong); }
+  html .mobile-viewer-title strong > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  html .mobile-viewer-title strong > svg { width: 14px; height: 14px; flex: none; color: var(--muted-foreground); }
+  html .mobile-viewer-title small { overflow: hidden; color: var(--muted-foreground); font-size: var(--text-ui); text-overflow: ellipsis; white-space: nowrap; }
   html .mobile-viewer-mono { font-family: var(--font-mono); }
   html .mobile-viewer-stats .add { color: var(--diff-added); }
   html .mobile-viewer-stats .del { color: var(--diff-deleted); }
@@ -213,11 +227,12 @@
   html .mobile-toolbar-actions .app-name { font-size: var(--text-meta); }
   html .mobile-toolbar-actions > [data-slot="button"] { min-height: 44px; }
   /* 36px tall with a 44px target, so it sits inside the bar without crowding it. */
-  html .mobile-sync-pill { position: relative; display: inline-flex; height: 36px; flex: none; align-items: center; gap: 5px; border-radius: 999px; background: var(--muted); padding: 0 12px 0 9px; font-size: var(--text-ui); font-weight: var(--weight-strong); white-space: nowrap; }
-  html .mobile-sync-pill::before { content: ""; position: absolute; inset: -4px 0; }
+  html .mobile-sync-pill { position: relative; display: inline-flex; min-width: 40px; height: 36px; flex: none; align-items: center; justify-content: center; gap: 3px; margin-left: 6px; border-radius: 999px; background: var(--muted); padding: 0 10px; font-size: var(--text-ui); font-weight: var(--weight-strong); white-space: nowrap; }
+  html .mobile-sync-pill::before { content: ""; position: absolute; inset: -4px -2px; }
   html .mobile-sync-pill svg { width: 16px; height: 16px; flex: none; }
   html .mobile-sync-pill:disabled { opacity: .6; }
-  html :is(.mobile-repository-context, .mobile-viewer-title, .mobile-sync-pill, .mobile-main-dock):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  html .mobile-context > button:focus-visible { z-index: 1; border-radius: 12px; outline: 2px solid var(--ring); outline-offset: -1px; }
+  html :is(.mobile-viewer-title, .mobile-sync-pill, .mobile-main-dock):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
   html .app-shell[data-mobile-pane="list"] .viewer-pane { display: none; }
   /* Hidden but still laid out, so every list comes back where it was left. */
   html .app-shell[data-mobile-pane="viewer"] .sidebar { position: absolute; inset: 0; visibility: hidden; }
@@ -547,6 +562,24 @@ html[data-low-end] .mobile-navigation { background: var(--card); -webkit-backdro
 .mobile-sheet-action.destructive, .mobile-sheet-action.destructive > svg { color: var(--destructive); }
 .mobile-sheet-action.destructive { margin-top: 13px; }
 .mobile-sheet-action.destructive::before { content: ""; position: absolute; top: -7px; right: 10px; left: 10px; height: 1px; background: var(--border); }
+.mobile-switch-actions { display: grid; flex: none; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 6px; padding: 8px 6px 0; }
+.mobile-switch-actions button { display: grid; min-height: 54px; align-content: center; justify-items: center; gap: 3px; border-radius: 12px; background: var(--muted); font-size: var(--text-meta); }
+.mobile-switch-actions svg { width: 19px; height: 19px; color: var(--muted-foreground); stroke-width: 1.75; }
+.mobile-switch-actions [data-sync] svg { color: inherit; }
+.mobile-switch-actions span { max-width: 100%; overflow: hidden; padding-inline: 2px; text-overflow: ellipsis; white-space: nowrap; }
+.mobile-switch-actions button:active { background: var(--row-selected); }
+.mobile-switch-actions button:disabled { opacity: .4; cursor: default; }
+.mobile-switch-actions button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+/* A list in a sheet: only its rows scroll, between the search and what else can be done. */
+.mobile-sheet-body:has(> .searchable-picker-inline) { display: flex; flex-direction: column; overflow: hidden; }
+.searchable-picker.searchable-picker-inline { display: flex; width: auto; max-width: none; min-height: 0; flex: 0 1 auto; flex-direction: column; }
+html .searchable-picker-inline [data-slot="combobox-input"] { margin: 0 6px 4px; border: 0; border-radius: 12px; background: var(--muted); padding-inline: 12px; }
+html .searchable-picker-inline [data-slot="combobox-input"]:focus-within { box-shadow: inset 0 0 0 2px var(--ring); }
+.searchable-picker-inline .searchable-picker-list { max-height: none; padding: 2px 6px; overscroll-behavior: contain; }
+html .searchable-picker-inline .searchable-picker-item { min-height: 48px; border-radius: 12px; }
+.searchable-picker-inline ~ :is(.toolbar-branch-pr-group, .mobile-switch-actions):not(.toolbar-branch-pr-group ~ *) { margin-top: 6px; border-top: 1px solid var(--border); padding-top: 8px; }
+/* The keyboard leaves little height, and it goes to what the search finds. */
+html[data-mobile-keyboard="true"] .searchable-picker-inline ~ * { display: none; }
 .mobile-sheet-footer { display: flex; justify-content: flex-end; gap: 6px; padding: 12px 6px 0; }
 .mobile-folder-location { display: flex; gap: 7px; align-items: center; min-height: 44px; padding: 0 8px 8px; border-bottom: 1px solid var(--border); }
 .mobile-folder-location span { min-width: 0; overflow-wrap: anywhere; font-size: var(--text-ui); }

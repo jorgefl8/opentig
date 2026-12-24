@@ -150,7 +150,16 @@ Options show hints only for truncated text or additional information. Scrolling 
 
 Use the bottom **Changes**, **Files**, **History**, **GitHub**, and **Search** tabs to switch sections; **Pull requests**, **Actions**, and **Releases** are tabs inside **GitHub**.
 
-**On a list, the top bar says where you are.** Beside the logo, its two lines name the repository and the branch, with the branch's pull request number in the same colors when it has one. Tap them for the repository sheet: **Repository**, **Branch**, **Worktree** when there are several, then whichever of **Publish this branch** or **Push** and **Pull** applies, **Refresh**, the branch's pull request, **Open on GitHub**, and **Open another repository**. To the right, a pill shows the sync action that applies: **Publish**, **Push** with its count, or **Pull** with its count. When both apply it shows **Pull**, because that has to happen first, and **Push** stays in the sheet. The gear opens Settings. Warnings about the remote and available updates appear here too.
+**On a list, the top bar says where you are.** One box names the repository and the branch, with the branch's pull request number under it, in the same colors, when it has one. Each half opens its own list in a sheet with a search field, so switching either takes two taps:
+
+| Tap | List | Below the list |
+| --- | --- | --- |
+| **Repository** | Your repositories, by project | **Open** another repository, **GitHub**, **Refresh**, and **Projects** |
+| **Branch** | Local and remote branches. One checked out in another worktree opens that worktree | The branch's pull request, **Worktrees**, and **Manage**. **Push** when there are commits to pull as well, and **Create PR** when a merged branch has new commits |
+
+**Worktrees** lists them in the same sheet, with an arrow back to the branches; with only one, it goes straight to managing them. While the keyboard is open, the sheet leaves its room to the results.
+
+To the right, a pill shows the sync action that applies: an up arrow with the commits to push, a down arrow with the commits to pull, or a cloud to publish the branch. When both apply it pulls, because that has to happen first. The gear opens Settings. Warnings about the remote and available updates appear here too.
 
 **Inside a viewer, the top bar is about what you opened:** a back arrow, a title, and that thing's actions. Focus moves to the arrow when a viewer opens. The arrow walks the same trail as [Back](#back-and-forward), so from a file opened in a commit it returns to that commit; at the start of the trail it returns to the list. Hold the arrow to list the steps behind in a sheet and go straight to one.
 

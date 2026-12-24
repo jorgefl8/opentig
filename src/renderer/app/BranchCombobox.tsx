@@ -22,8 +22,10 @@ export interface BranchComboboxWorktrees {
  * instead of being refused. Managing worktrees stays here only while there is
  * one, because from two on they have their own selector.
  */
-export function BranchCombobox({ branches, currentLabel, detached, disabled, readOnly, crumb, worktrees, onBranch, onManage }: {
-  branches: BranchInfo[]; currentLabel: string; detached?: DetachedHead | null | undefined; disabled?: boolean | undefined; readOnly?: boolean | undefined; crumb?: boolean | undefined;
+export function BranchCombobox({ branches, currentLabel, detached, disabled, readOnly, sheet, worktrees, onBranch, onManage }: {
+  branches: BranchInfo[]; currentLabel: string; detached?: DetachedHead | null | undefined; disabled?: boolean | undefined; readOnly?: boolean | undefined; 
+  /** Shown in place inside a sheet, which closes through this and has its own ways to manage branches and worktrees. */
+  sheet?: { onClose(): void } | undefined;
   worktrees?: BranchComboboxWorktrees | undefined; onBranch(name: string | null): void; onManage(): void;
 }) {
   const worktreeItems = worktrees?.items;
@@ -87,12 +89,13 @@ export function BranchCombobox({ branches, currentLabel, detached, disabled, rea
     label="Select branch"
     triggerLabel={currentLabel}
     icon={detached ? <IconGitCommit /> : <IconGitBranch />}
-    triggerIndicator={crumb ? <IconChevronDown className="toolbar-segment-chevron" /> : undefined}
-    triggerClassName={crumb ? 'toolbar-segment toolbar-segment-branch' : 'max-w-[220px]'}
-    align={crumb ? 'start' : 'end'}
+    triggerIndicator={<IconChevronDown className="toolbar-segment-chevron" />}
+    triggerClassName="toolbar-segment toolbar-segment-branch"
+    align="start"
+    {...(sheet ? { inline: true, onOpenChange: (open: boolean) => { if (!open) sheet.onClose(); } } : {})}
     placeholder="Search branches…"
     notice={detached ? <DetachedHeadNotice head={detached} /> : undefined}
-    management={[
+    management={sheet ? undefined : [
       { label: 'Manage branches…', onClick: onManage },
       ...(worktrees && worktrees.items.length < 2 ? [{ label: 'Manage worktrees…', onClick: worktrees.onManage }] : []),
     ]}
