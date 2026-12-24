@@ -4,6 +4,7 @@ import path from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
+import { APP_CHUNK, appModules, preloadApp } from './scripts/app-chunks.mts';
 import { clientLicenses } from './scripts/client-licenses.mts';
 import { pdfjsAssets } from './scripts/pdfjs-assets.mts';
 
@@ -30,9 +31,11 @@ function iconsVersion(): string {
   return hash.digest('hex').slice(0, 12);
 }
 
+const opensWithApp = appModules();
+
 export default defineConfig({
   define: { __OPENTIG_ICONS_VERSION__: JSON.stringify(iconsVersion()) },
-  plugins: [react(), tailwindcss(), pierreBundledLanguages(), pdfjsAssets(), clientLicenses()],
+  plugins: [react(), tailwindcss(), pierreBundledLanguages(), pdfjsAssets(), clientLicenses(), preloadApp()],
   publicDir: path.resolve(import.meta.dirname, 'public'),
   worker: { format: 'es' },
   resolve: {
@@ -45,10 +48,16 @@ export default defineConfig({
     sourcemap: false,
     rollupOptions: {
       output: {
-        manualChunks(id) {
-          if (id.includes('node_modules/react-dom') || id.includes('node_modules/react/')) return 'react';
-          if (id.includes('@tanstack/')) return 'tanstack';
-          if (id.includes('@base-ui/')) return 'base-ui';
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: /node_modules[\\/](?:react-dom|react[\\/])/, priority: 1 },
+            { name: 'tanstack', test: /@tanstack[\\/]/, priority: 1 },
+            { name: 'base-ui', test: /@base-ui[\\/]/, priority: 1 },
+            // A few hundred bytes each: on their own, every one of them is a request.
+            { name: 'icons', test: /@tabler[\\/]icons-react[\\/]/, priority: 1, includeDependenciesRecursively: false },
+            // Its dependencies stay where they are: the page needs some of them before the app.
+            { name: (id, graph) => opensWithApp(id, graph) ? APP_CHUNK : null, includeDependenciesRecursively: false },
+          ],
         },
       },
     },

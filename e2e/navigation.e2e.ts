@@ -90,6 +90,20 @@ test('resting the pointer on a file or a commit reads it, so the click has nothi
   expect(openedCommit, JSON.stringify(openedCommit)).toEqual({});
 });
 
+test('the page names the app\'s files, few enough for a browser on another device to get in one go', async ({ pairedPage: page, repository }) => {
+  await openRepository(page, repository);
+  await page.reload();
+  await expect(section(page, 'History')).toBeVisible();
+  const { named, app } = await page.evaluate(() => ({
+    named: [...document.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]')].map((link) => link.href),
+    app: performance.getEntriesByType('resource').map((entry) => entry.name).filter((name) => /\/assets\/app-parts-[^/]+\.js$/.test(name)),
+  }));
+  expect(app).toHaveLength(1);
+  expect(named).toContain(app[0]);
+  // It was over ninety when each icon and small module had a file of its own.
+  expect(named.length).toBeLessThan(30);
+});
+
 test('the sections and viewers are downloaded while the app is idle, so a first click needs no more code', async ({ pairedPage: page, repository }) => {
   await repository.commit('notes.txt', 'First line\n', 'Add the notes');
   let scripts = 0;
