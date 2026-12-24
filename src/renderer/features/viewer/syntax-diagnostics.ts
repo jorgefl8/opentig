@@ -36,7 +36,7 @@ export interface SyntaxDiagnosticsResult {
   skipped: boolean;
 }
 
-/** Larger drafts are not checked; they also leave the plain editor surface. */
+/** Larger drafts are not checked. */
 export const SYNTAX_DIAGNOSTICS_MAX_CHARS = 512 * 1024;
 /** Enough to show every problem in a broken file without flooding the editor. */
 export const SYNTAX_DIAGNOSTICS_MAX_RESULTS = 100;

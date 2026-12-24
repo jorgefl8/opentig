@@ -72,7 +72,7 @@ async function write(repository: GitRepository, file: string, content: string): 
 
 const COLORED = [{ frames: ['highlighted'], connected: true }];
 
-test('a long source file is drawn once, and with its colors when another file gave way to it', async ({ pairedPage: page, repository }) => {
+test('a source file is drawn once, and with its colors when it has been seen before', async ({ pairedPage: page, repository }) => {
   await repository.commit('src/long.ts', source(4000), 'Add a long module');
   await repository.commit('src/short.ts', source(12, 'short'), 'Add a short module');
   await watchCodeSurfaces(page);
@@ -89,8 +89,9 @@ test('a long source file is drawn once, and with its colors when another file ga
   // the editor takes over the file that is there instead of a second one being drawn.
   expect(await open('short.ts', 'short0')).toHaveLength(1);
 
-  // From here on a file is drawn once and is never on screen without its colors.
-  expect(await open('long.ts', 'step0')).toEqual(COLORED);
+  // A long file nobody has looked at may be there before its colors: workers bring them, and the page
+  // answers meanwhile. From then on it is never on screen without them.
+  expect(await open('long.ts', 'step0')).toHaveLength(1);
   expect(await open('short.ts', 'short0')).toEqual(COLORED);
   expect(await open('long.ts', 'step0')).toEqual(COLORED);
 

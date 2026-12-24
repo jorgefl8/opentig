@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { FileDiffMetadata } from '@pierre/diffs';
+import type { FileContents, FileDiffMetadata } from '@pierre/diffs';
 import { primeDiffsWhenIdle } from './diff-idle-prime';
 import { largePatch } from './diff-parser.fixtures';
-import { prepareDiffHighlight, withinBudget } from './highlight-prime';
+import { prepareDiffHighlight, prepareFileHighlight, withinBudget } from './highlight-prime';
 import { buildDiffFileEntries } from './patch-utils';
 
 vi.mock('@pierre/diffs/worker/worker.js?worker', () => ({ default: class {} }));
@@ -17,7 +17,7 @@ function fakePool(workers = 4) {
     isWorkingPool: () => true,
     initialize: async () => undefined,
     getStats: () => ({ totalWorkers: workers }),
-    primeFileHighlightCache: async () => undefined,
+    primeFileHighlightCache: (file: FileContents) => { primed.push(file.name); return new Promise<void>((resolve) => { pending.push(resolve); }); },
     primeDiffHighlightCache: (diff: FileDiffMetadata) => { primed.push(diff.name); return new Promise<void>((resolve) => { pending.push(resolve); }); },
   };
 }
@@ -52,6 +52,19 @@ describe('highlighting before a document is shown', () => {
     for (let index = 0; index < 4; index++) pool.finish();
     await vi.advanceTimersByTimeAsync(0);
     expect(shown).toBe(true);
+  });
+
+  it('holds a file of ordinary length being edited longer than one whose colors take too long anyway', async () => {
+    const pool = fakePool();
+    const shown: string[] = [];
+    for (const [name, lines] of [['ordinary.txt', 1_000], ['endless.txt', 30_000]] as const) {
+      void prepareFileHighlight(name, 'text\n'.repeat(lines), true, pool).then(() => shown.push(name));
+    }
+    expect(pool.primed).toEqual(['ordinary.txt', 'endless.txt']);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(shown).toEqual(['endless.txt']);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(shown).toEqual(['endless.txt', 'ordinary.txt']);
   });
 
   it('leaves a patch that is parsed in a worker to its workspace', async () => {

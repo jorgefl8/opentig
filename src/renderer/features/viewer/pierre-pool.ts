@@ -79,7 +79,8 @@ export function getHighlightPool(): WorkerPoolManager | undefined {
     poolSize: settings.poolSize,
     totalASTLRUCacheSize: settings.cacheEntries,
     mainThreadMaxCharacters: settings.mainThreadMaxCharacters,
-  }, { theme: OPENTIG_CODE_THEMES, tokenizeMaxLineLength: 10_000 });
+    // The editor takes over the rows the workers colored, which need the spans it reads.
+  }, { theme: OPENTIG_CODE_THEMES, tokenizeMaxLineLength: 10_000, useTokenTransformer: true });
   keepCacheWithinLines(pool, settings.cacheLines);
   return pool;
 }
@@ -90,7 +91,7 @@ export function highlightPoolHasSpareWorkers(): boolean {
 }
 
 /**
- * Loads grammars where code is drawn. Small files and diffs, and every file
+ * Loads grammars where code is drawn. Small files and diffs, and short files
  * being edited, are tokenized there: without its grammar the code is painted
  * plain first and colored a moment later.
  */

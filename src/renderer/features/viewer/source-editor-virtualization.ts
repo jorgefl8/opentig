@@ -1,9 +1,9 @@
-export const SOURCE_EDITOR_VIRTUALIZATION_LINE_THRESHOLD = 2_000;
+export const SOURCE_EDITOR_VIRTUALIZATION_LINE_THRESHOLD = 200;
 
 /**
- * Pierre recommends its Virtualizer for large editable files. Keeping ordinary
- * files on the base File surface also avoids involving virtual layout while a
- * structural edit (such as appending blank lines) is still being reconciled.
+ * Past this length only the lines near the screen are drawn: drawing them all
+ * holds the page for about a millisecond a line. A shorter file has nothing to
+ * gain, and none of the estimated heights that come with it.
  */
 export function shouldVirtualizeSourceEditor(
   contents: string,
