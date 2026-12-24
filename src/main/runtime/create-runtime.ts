@@ -10,6 +10,7 @@ import { ClaudeProvider } from '../ai/providers/ClaudeProvider';
 import { CodexProvider } from '../ai/providers/CodexProvider';
 import { GrokProvider } from '../ai/providers/GrokProvider';
 import { OpenCodeProvider } from '../ai/providers/OpenCodeProvider';
+import { FileImports } from '../files/FileImports';
 import { FileOperationHistory } from '../files/FileOperationHistory';
 import { FileService } from '../files/FileService';
 import { RepositoryWatchPool } from '../files/RepositoryWatchPool';
@@ -64,6 +65,7 @@ export async function createOpenTigRuntime(
   const files = new FileService(git, repositories);
   const trash = options.trash ?? new SystemTrash();
   const fileHistory = new FileOperationHistory(files, trash);
+  const imports = new FileImports(files, repositories, fileHistory, trash);
   const search = new SearchService(git, repositories, files, fileHistory);
   const operations = new GitRepositoryOperations(git, repositories, files);
   const cliResolver = new CliResolver(undefined, () => settings.preferences);
@@ -127,6 +129,7 @@ export async function createOpenTigRuntime(
     files,
     trash,
     fileHistory,
+    imports,
     search,
     operations,
     watcher,

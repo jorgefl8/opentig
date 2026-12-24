@@ -94,4 +94,9 @@ export interface OpenTigServerIdentity {
    * ignore the option and run the full pull, with its safety stash and rebase.
    */
   fastForwardPull?: true;
+  /**
+   * Answers `repository:import-conflicts` and `repository:import-entries`, and takes uploads at
+   * `/api/uploads`. Absent on servers older than them.
+   */
+  fileImports?: true;
 }

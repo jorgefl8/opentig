@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import { cloneOfGitHub, colorPreview, colorSwatches, hoverCenter, openRepository } from './support/app';
@@ -550,5 +550,82 @@ test.describe('with GitHub', () => {
     await expect(card.locator('.line-blame-card-avatar svg')).toBeVisible();
     await page.waitForTimeout(800);
     await expect(card.locator('.line-blame-card-avatar img')).toHaveCount(0);
+  });
+});
+
+test.describe('files dropped from outside', () => {
+  /** Drags files that are really on disk over an element and lets go, as from a file manager. */
+  async function dropFiles(page: Page, target: Locator, files: string[]): Promise<void> {
+    const box = (await target.boundingBox())!;
+    const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const session = await page.context().newCDPSession(page);
+    const data = { items: [], files, dragOperationsMask: 1 };
+    for (const type of ['dragEnter', 'dragOver', 'drop'] as const) await session.send('Input.dispatchDragEvent', { type, ...point, data });
+    await session.detach();
+  }
+
+  test('a file and a folder land in the folder they are dropped on, and can be undone', async ({ pairedPage: page, repository }, testInfo) => {
+    const outside = testInfo.outputPath('outside');
+    await mkdir(path.join(outside, 'icons', 'empty'), { recursive: true });
+    await writeFile(path.join(outside, 'logo.svg'), '<svg/>');
+    await writeFile(path.join(outside, 'icons', 'add.svg'), '<svg id="add"/>');
+    await repository.commit('assets/readme.txt', 'Assets\n', 'Add assets');
+    await openFiles(page, repository);
+
+    await dropFiles(page, fileTree(page).getByRole('treeitem', { name: 'assets' }), [path.join(outside, 'logo.svg'), path.join(outside, 'icons')]);
+
+    await expect(page.getByText('2 items added')).toBeVisible();
+    expect(await readText(repository, 'assets/logo.svg')).toBe('<svg/>');
+    expect(await readText(repository, 'assets/icons/add.svg')).toBe('<svg id="add"/>');
+    expect(existsSync(path.join(repository.path, 'assets/icons/empty'))).toBe(true);
+    await fileTree(page).getByRole('treeitem', { name: 'assets' }).click();
+    await expect(fileTree(page).getByRole('treeitem', { name: 'logo.svg' })).toBeVisible();
+
+    await fileTree(page).getByRole('treeitem', { name: 'README.md' }).click({ button: 'right' });
+    await page.getByRole('menuitem', { name: /^Undo/ }).click();
+    await expect(fileTree(page).getByRole('treeitem', { name: 'logo.svg' })).toBeHidden();
+    expect(existsSync(path.join(repository.path, 'assets/icons'))).toBe(false);
+    expect(await readText(repository, 'assets/readme.txt')).toBe('Assets\n');
+  });
+
+  test('a name already taken asks first: keep both, replace or leave it', async ({ pairedPage: page, repository }, testInfo) => {
+    const outside = testInfo.outputPath('outside');
+    await mkdir(outside, { recursive: true });
+    const file = path.join(outside, 'notes.md');
+    await writeFile(file, 'new\n');
+    await repository.commit('notes.md', 'mine\n', 'Add notes');
+    await openFiles(page, repository);
+    const readme = fileTree(page).getByRole('treeitem', { name: 'README.md' });
+    const dialog = page.getByRole('dialog', { name: 'notes.md already exists in sample-project' });
+
+    await dropFiles(page, readme, [file]);
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toBeHidden();
+    expect(await repository.git('status', '--porcelain')).toBe('');
+
+    await dropFiles(page, readme, [file]);
+    await dialog.getByRole('button', { name: 'Keep both' }).click();
+    // While it closes, it still covers the tree and would take the next drop.
+    await expect(dialog).toBeHidden();
+    await expect(fileTree(page).getByRole('treeitem', { name: 'notes copy.md' })).toBeVisible();
+    expect(await readText(repository, 'notes.md')).toBe('mine\n');
+    expect(await readText(repository, 'notes copy.md')).toBe('new\n');
+
+    await dropFiles(page, readme, [file]);
+    await dialog.getByRole('button', { name: 'Replace' }).click();
+    await expect.poll(() => readText(repository, 'notes.md')).toBe('new\n');
+  });
+
+  test('a file dropped outside Files is ignored instead of leaving the app', async ({ pairedPage: page, repository }, testInfo) => {
+    const file = testInfo.outputPath('page.html');
+    await writeFile(file, '<h1>Elsewhere</h1>');
+    await openFiles(page, repository);
+    const address = page.url();
+
+    await dropFiles(page, page.locator('.viewer-pane'), [file]);
+
+    await expect(fileTree(page)).toBeVisible();
+    expect(page.url()).toBe(address);
+    expect(await repository.git('status', '--porcelain')).toBe('');
   });
 });

@@ -6,6 +6,7 @@ import { OPEN_TIG_DESKTOP_IPC, type OpenTigDesktopApi } from '../shared/desktop-
 export function createDesktopApi(
   ipcRenderer: IpcRenderer,
   setZoomFactor: (factor: number) => void,
+  pathOf: (file: File) => string,
 ): OpenTigDesktopApi {
   const invoke = async <T>(channel: string, ...args: unknown[]): Promise<T> => {
     const result = await ipcRenderer.invoke(channel, ...args) as IpcResult<T>;
@@ -37,6 +38,7 @@ export function createDesktopApi(
       revealEntry: (target) => invoke(OPEN_TIG_DESKTOP_IPC.repositoryRevealEntry, target),
       openFolder: (target) => invoke(OPEN_TIG_DESKTOP_IPC.repositoryOpenFolder, target),
     },
+    files: { pathOf },
     webAccess: {
       getStatus: () => invoke(OPEN_TIG_DESKTOP_IPC.webAccessStatus),
       setEnabled: (enabled) => invoke(OPEN_TIG_DESKTOP_IPC.webAccessSetEnabled, enabled),

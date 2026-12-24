@@ -1,7 +1,7 @@
 import { GitOperationError } from '../../shared/errors';
 import { FILE_VERSION_MAX_BYTES } from '../../shared/contracts';
 import { AiOperationError, GhOperationError } from '../../shared/errors';
-import type { AiHarnessId, BranchDetailsRequest, CommentOnPullRequestInput, CreatePullRequestInput, CreateReleaseInput, DeleteDraftReleaseInput, DeletePullRequestEntryInput, EditPullRequestEntryInput, PublishReleaseInput, RunWorkflowInput, UpdateReleaseInput, PullRequestActionInput, ReviewPullRequestInput, UpdatePullRequestInput, DeleteBranchRequest, FileVersionsRequest, GenerateCommitMessageInput, GeneratePullRequestDraftInput, PrepareCommitGroupInput, PublishBranchOptions, PullOptions, PullRequestFilesScope, PullRequestState, RemoveWorktreeRequest, WorktreeDetailsRequest } from '../../shared/contracts';
+import type { AiHarnessId, BranchDetailsRequest, CommentOnPullRequestInput, CreatePullRequestInput, CreateReleaseInput, DeleteDraftReleaseInput, DeletePullRequestEntryInput, EditPullRequestEntryInput, PublishReleaseInput, RunWorkflowInput, UpdateReleaseInput, PullRequestActionInput, ReviewPullRequestInput, UpdatePullRequestInput, DeleteBranchRequest, FileVersionsRequest, GenerateCommitMessageInput, GeneratePullRequestDraftInput, PrepareCommitGroupInput, PublishBranchOptions, PullOptions, PullRequestFilesScope, PullRequestState, RemoveWorktreeRequest, WorktreeDetailsRequest, ImportConflictAnswer, ImportSource } from '../../shared/contracts';
 import { MAX_PROJECT_NAME_LENGTH, MAX_REPOSITORY_KEY_LENGTH, normalizeRepositoryKey } from '../../shared/repository-projects';
 import { isFilesTreeRepositoryId, MAX_FILES_TREE_PATHS, normalizeExpandedPaths, normalizeFilesTreePath } from '../../shared/files-tree-state';
 import { isOpenFilesRepositoryId, MAX_OPEN_FILE_TABS, normalizeOpenFilePath, type OpenFileTab } from '../../shared/open-files-state';
@@ -61,6 +61,24 @@ export function pathsArg(value: unknown, operation: string): string[] {
   if (!parsed.success) {
     throw new GitOperationError({ code: 'INVALID_ARGUMENT', operation, message: 'Invalid path selection.' });
   }
+  return parsed.data;
+}
+
+const importSourceSchema = z.union([
+  z.strictObject({ paths: z.array(z.string().min(1).max(32_768)).min(1).max(1_000) }),
+  z.strictObject({ uploadId: z.uuid() }),
+]);
+const importAnswerSchema = z.strictObject({ choice: z.enum(['keep-both', 'replace', 'skip']), names: z.array(z.string().max(255)).max(10_000) }).nullable();
+
+export function importSourceArg(value: unknown, operation: string): ImportSource {
+  const parsed = importSourceSchema.safeParse(value);
+  if (!parsed.success) throw new GitOperationError({ code: 'INVALID_ARGUMENT', operation, message: 'Invalid argument.' });
+  return parsed.data;
+}
+
+export function importAnswerArg(value: unknown, operation: string): ImportConflictAnswer | null {
+  const parsed = importAnswerSchema.safeParse(value ?? null);
+  if (!parsed.success) throw new GitOperationError({ code: 'INVALID_ARGUMENT', operation, message: 'Invalid argument.' });
   return parsed.data;
 }
 

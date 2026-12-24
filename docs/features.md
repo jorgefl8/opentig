@@ -297,6 +297,14 @@ Select one or more entries to copy, cut, paste, rename, create, or delete from t
 
 Desktop Paste imports file paths copied in a native file manager or saves a clipboard image as PNG, only when you press `Ctrl+V` or choose **Paste**. Runtimes without native file-clipboard support hide that action.
 
+To add files from outside, drag files or folders from the system's file manager onto a folder in Files, or onto the empty space below for the repository root. The folder that would receive them lights up, and a closed one opens after a moment. The originals stay where they are. If the folder already has something with one of those names, OpenTig asks before adding anything:
+
+- **Keep both** adds the new one under another name.
+- **Replace** moves the existing one to the Trash, a folder with everything inside. Undo puts back replaced files unless they are large; those, and folders, come back from the Trash.
+- **Skip** adds only the others.
+
+The desktop app copies the files directly. A browser uploads them to the computer where OpenTig runs, with the progress under the tree and **Cancel**: up to 2 GB and 10,000 files at once, and not folders that are Git repositories, whose `.git` folder is never uploaded. Files can't be added while a merge, rebase, or similar operation is in progress. A file dropped anywhere else in OpenTig is ignored. Phones have no dragging between apps, so there this isn't available.
+
 Deletion requires confirmation listing the affected paths. Supported file operations can be undone and redone. Large or directory deletions fall back to system Trash when an in-app snapshot is impractical; a backend inside WSL uses Linux Trash.
 
 <details>

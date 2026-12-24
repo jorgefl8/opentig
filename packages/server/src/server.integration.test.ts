@@ -1,6 +1,6 @@
 import { OPEN_TIG_PROTOCOL_VERSION } from '../../../src/shared/server-protocol';
 import { execFile } from 'node:child_process';
-import { mkdtemp, mkdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { request as httpRequest } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -450,6 +450,34 @@ describe('authoritative HTTP server', () => {
     expect(Number(image.headers.get('x-opentig-mtime-ms'))).toBeGreaterThan(0);
     expect(Buffer.from(await image.arrayBuffer())).toEqual(png);
     expect(image.headers.get('cache-control')).toBe('private, no-store');
+  });
+
+  it('takes uploads only from an owner session of this origin, and holds them until they are put in place', async () => {
+    const fixture = await startFixture();
+    const repositoryPath = path.join(fixture.directory, 'uploads');
+    await execFileAsync('git', ['init', '--quiet', repositoryPath]);
+    const { repositories, imports } = fixture.server.runtime.services;
+    const repository = await repositories.openPath(repositoryPath);
+    const origin = fixture.server.origin;
+    const cookie = cookieValue((await postJson(`${origin}/api/auth/desktop`, { secret: fixture.desktopSecret }, origin)).cookie);
+    const post = (url: string, body: string, headers: Record<string, string> = { Origin: origin, Cookie: cookie }) => fetch(`${origin}${url}`, { method: 'POST', headers, body });
+    const begin = JSON.stringify({ repositoryId: repository.id });
+
+    expect((await post('/api/uploads', begin, { Origin: origin })).status).toBe(401);
+    expect((await post('/api/uploads', begin, { Origin: 'https://elsewhere.example', Cookie: cookie })).status).toBe(403);
+    const { id } = await (await post('/api/uploads', begin)).json() as { id: string };
+    const file = `/api/uploads/${id}/file?${new URLSearchParams({ path: 'docs/a & b.md', offset: '0' })}`;
+    expect((await post(file, 'hello', { Origin: origin })).status).toBe(401);
+    expect((await post(file, 'hello')).status).toBe(204);
+    const refused = await post(`/api/uploads/${id}/file?${new URLSearchParams({ path: '../out.md', offset: '0' })}`, 'x');
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toHaveProperty('error');
+    expect(await readdir(repositoryPath)).toEqual(['.git']);
+
+    const { sessions } = await (await fetch(`${origin}/api/auth/sessions`, { headers: { Cookie: cookie } })).json() as { sessions: Array<{ id: string; current: boolean }> };
+    await imports.import(sessions.find((session) => session.current)!.id, repository.id, '', { uploadId: id }, null);
+    expect(await readFile(path.join(repositoryPath, 'docs/a & b.md'), 'utf8')).toBe('hello');
+    expect((await post(file, 'late')).status).toBe(400);
   });
 
   it('serves authenticated PDF bytes and embeds HTML assets from the selected repository', async () => {

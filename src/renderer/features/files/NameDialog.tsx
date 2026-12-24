@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { FileTreeEntry } from '@shared/git-types';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogDescription, DialogPopup, DialogTitle } from '@/components/ui/dialog';
@@ -11,25 +11,20 @@ export interface NameDialogState {
 
 type EntryKind = 'file' | 'directory';
 
-export function NameDialog({
-  state,
-  onClose,
-  onRename,
-  onCreate,
-}: {
-  state: NameDialogState | null;
+interface NameDialogProps {
   onClose(): void;
   onRename(entry: FileTreeEntry, newName: string): Promise<void>;
   onCreate(targetDirectory: string, name: string, kind: EntryKind): Promise<void>;
-}) {
-  const [name, setName] = useState('');
+}
 
-  useEffect(() => {
-    if (!state) return;
-    setName(state.mode === 'rename' ? state.entry.name : '');
-  }, [state]);
+/** Each opening starts afresh. */
+export function NameDialog({ state, ...props }: NameDialogProps & { state: NameDialogState | null }) {
+  return state && <OpenNameDialog key={`${state.mode}:${state.entry.path}`} state={state} {...props} />;
+}
 
-  if (!state) return null;
+function OpenNameDialog({ state, onClose, onRename, onCreate }: NameDialogProps & { state: NameDialogState }) {
+  const [name, setName] = useState(state.mode === 'rename' ? state.entry.name : '');
+  const stemSelected = useRef(false);
 
   const isRename = state.mode === 'rename';
   const kind: EntryKind = state.mode === 'new-folder' ? 'directory' : 'file';
@@ -63,7 +58,9 @@ export function NameDialog({
             placeholder={isRename ? 'New name' : kind === 'directory' ? 'Folder name' : 'File name'}
             onChange={(event) => setName(event.target.value)}
             onFocus={(event) => {
-              if (!isRename) return;
+              // Only as it opens: focus that comes back later would select over what is being typed.
+              if (!isRename || stemSelected.current) return;
+              stemSelected.current = true;
               const dot = state.entry.name.lastIndexOf('.');
               event.target.setSelectionRange(0, dot > 0 ? dot : state.entry.name.length);
             }}

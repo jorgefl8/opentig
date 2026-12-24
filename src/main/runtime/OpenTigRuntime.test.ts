@@ -9,6 +9,7 @@ function fixture(activeRepositoryId: string | null = 'repo-id') {
   const ai = { close: vi.fn(async () => undefined) };
   const cliRunner = { close: vi.fn(async () => undefined) };
   const git = { close: vi.fn(async () => undefined) };
+  const imports = { close: vi.fn(async () => undefined) };
   const aiLog = { flush: vi.fn(async () => undefined) };
   const problems = { flush: vi.fn(async () => undefined) };
   const github = { cache: { close: vi.fn(async () => undefined) } };
@@ -30,6 +31,7 @@ function fixture(activeRepositoryId: string | null = 'repo-id') {
     ai,
     cliRunner,
     git,
+    imports,
     aiLog,
     problems,
     github,

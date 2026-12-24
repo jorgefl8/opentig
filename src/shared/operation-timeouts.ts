@@ -25,6 +25,9 @@ export const REMOVE_WORKTREE_GIT_TIMEOUT_MS = 10 * 60_000;
 /** Change counts and the submodule check, deleting the folder, dropping Git's record, then deleting the branch. */
 export const REMOVE_WORKTREE_TIMEOUT_MS = 30_000 + REMOVE_WORKTREE_GIT_TIMEOUT_MS + 30_000 + 2 * STEP_MARGIN_MS;
 
+/** Copying files from outside the repository into it, which can be large folders on a slow disk. */
+export const IMPORT_TIMEOUT_MS = 15 * 60_000;
+
 export const GITHUB_NETWORK_TIMEOUT_MS = 60_000;
 /** Up to two GitHub CLI reads, plus resolving the account and stack membership. */
 export const GITHUB_READ_TIMEOUT_MS = 2 * GITHUB_NETWORK_TIMEOUT_MS + STEP_MARGIN_MS;

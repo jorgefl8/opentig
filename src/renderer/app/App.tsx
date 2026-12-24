@@ -109,6 +109,9 @@ import { changeGeneration, confirmWatch, doubtWatch, noteChange, type FileStamp 
 import { mobileMainAction } from '@/lib/mobile-main-action';
 import { useElapsed } from '@/lib/use-elapsed';
 import { opentig, serverClient } from '@/lib/opentig-api';
+import type { DroppedItem } from '@/features/files/dropped-files';
+import { FileImportBar, ImportConflictDialog } from '@/features/files/FileImport';
+import { useFileImport } from '@/features/files/use-file-import';
 import { startupSplashDetail } from '@/lib/startup-splash';
 import { ServerAuthenticationError, ServerDisconnectedError, UNCONFIRMED_RESULT_MESSAGE, inBackground, isConnectionLoss, isUnconfirmedResult, withSignal } from '@/lib/websocket-transport';
 import { conflictNotificationAction, conflictToastId } from '@/features/changes/conflict-notification';
@@ -3692,6 +3695,16 @@ export default function App({ initialView, initialSelection, pullRequestCreation
     onStageAll: () => void runAll('stage'),
     onUnstageAll: () => void runAll('unstage'),
   });
+  const fileImport = useFileImport({
+    repository,
+    unsavedUnder: unsavedTabsUnder,
+    onImported: async (repositoryId) => {
+      if (repositoryRef.current?.id !== repositoryId) return;
+      await refresh({ background: true });
+      await refreshFileHistoryState();
+    },
+    onUndo: () => void performFileHistory('undo'),
+  });
   const filesHandlers = useStableHandlers({
     onQuickOpen: () => openPalette('files'),
     onFileIntent: (path: string) => { if (repository) prefetchFile(repository.id, path, fileStamp(path)); },
@@ -3707,6 +3720,7 @@ export default function App({ initialView, initialSelection, pullRequestCreation
     onCopyContents: copyFileContents,
     onPaste: pasteFileEntries,
     onMoveEntries: moveFileEntries,
+    onDropFiles: (items: DroppedItem[], targetDirectory: string) => { void fileImport.importFiles(items, targetDirectory); },
     onDeleteEntries: deleteFileEntries,
     onReveal: revealFileEntry,
     onRename: renameFileEntry,
@@ -3981,6 +3995,7 @@ export default function App({ initialView, initialSelection, pullRequestCreation
           </div>
         </DialogPopup>
       </Dialog>
+      <ImportConflictDialog open={fileImport.asking} question={fileImport.question} />
       <Dialog
         open={agentBranchSwitch !== null}
         onOpenChange={(open) => { if (!open && busy !== 'branch') setAgentBranchSwitch(null); }}
@@ -4179,6 +4194,7 @@ export default function App({ initialView, initialSelection, pullRequestCreation
                     onCopyContents={filesHandlers.onCopyContents}
                     onPaste={filesHandlers.onPaste}
                     onMoveEntries={filesHandlers.onMoveEntries}
+                    onDropFiles={features.fileImports ? filesHandlers.onDropFiles : undefined}
                     onDeleteEntries={filesHandlers.onDeleteEntries}
                     onReveal={filesHandlers.onReveal}
                     onRename={filesHandlers.onRename}
@@ -4245,6 +4261,7 @@ export default function App({ initialView, initialSelection, pullRequestCreation
               </Activity>}
               </div>
             </div>
+            <FileImportBar progress={fileImport.progress} />
             {!mobile && commitComposer}
             {!welcomeReplay && (bootstrap.onboardingVersion === 0 || checklistReplay) && <GettingStartedChecklist key={repository.id} repository={repository} onDismiss={sidebarHandlers.onDismissChecklist} onSettings={sidebarHandlers.onSettings} />}
           </aside>

@@ -65,6 +65,10 @@ export interface OpenTigDesktopApi {
     /** The same kind of path, for a folder; anything else is refused. */
     openFolder(target: string): Promise<void>;
   };
+  files: {
+    /** Where a dropped file or folder is on this computer; empty when it isn't on disk, such as an image from a web page. */
+    pathOf(file: File): string;
+  };
   webAccess: OpenTigWebAccessApi;
   updates: DesktopUpdatesApi;
 }

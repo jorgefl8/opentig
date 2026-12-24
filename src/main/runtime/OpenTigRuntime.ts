@@ -7,6 +7,7 @@ import type { OpenTigRuntimeEvent, RepositoryWatchState } from '../../shared/run
 import type { CommitMessageService } from '../ai/CommitMessageService';
 import type { CliProcessRunner } from '../ai/CliProcessRunner';
 import type { PullRequestDraftService } from '../ai/PullRequestDraftService';
+import type { FileImports } from '../files/FileImports';
 import type { FileOperationHistory } from '../files/FileOperationHistory';
 import type { FileService } from '../files/FileService';
 import type { RepositoryWatchPool } from '../files/RepositoryWatchPool';
@@ -31,6 +32,8 @@ export interface OpenTigRuntimeServices {
   files: FileService;
   trash: TrashAdapter;
   fileHistory: FileOperationHistory;
+  /** Files brought in from outside a repository. */
+  imports: FileImports;
   search: SearchService;
   operations: GitRepositoryOperations;
   /** One watch per repository a client has open (see `RepositoryWatchPool`). */
@@ -159,6 +162,7 @@ export class OpenTigRuntime {
       this.services.ai.close(),
       this.services.cliRunner.close(),
       this.services.git.close(),
+      this.services.imports.close(),
       this.services.aiLog.flush(),
       this.services.github.cache.close(),
       this.services.snapshots?.close(),
