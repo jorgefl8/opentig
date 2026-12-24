@@ -78,6 +78,11 @@ function strictify(value: unknown): unknown {
   return record;
 }
 
+/** Claude Code checks schemas against an older draft and refuses one that names another. */
+export function toClaudeSchema({ $schema: _draft, ...schema }: Record<string, unknown>): Record<string, unknown> {
+  return schema;
+}
+
 /** Prefers Codex JSONL error events over raw streams, which can echo the prompt. */
 export function cliDiagnostic(result: CliRunResult): string | null {
   let fromTurn: string | null = null;
@@ -92,8 +97,13 @@ export function cliDiagnostic(result: CliRunResult): string | null {
         message?: unknown;
         error?: { message?: unknown };
         item?: { type?: unknown; message?: unknown };
+        is_error?: unknown;
+        result?: unknown;
       };
-      if (event.type === 'turn.failed') {
+      if (event.type === 'result' && event.is_error === true) {
+        // Claude Code explains itself in the place of the answer.
+        fromTurn = unwrapMessage(event.result);
+      } else if (event.type === 'turn.failed') {
         const message = unwrapMessage(event.error?.message);
         if (message) fromTurn = message;
       } else if (event.type === 'error') {
@@ -128,14 +138,14 @@ function unwrapMessage(value: unknown): string | null {
   return current || null;
 }
 
-function sanitizeDiagnostic(value: string | null | undefined): string | null {
+export function sanitizeDiagnostic(value: string | null | undefined): string | null {
   if (!value) return null;
   const flattened = flattenWhitespace(redactSensitiveText(stripAnsi(value)));
   if (!flattened) return null;
   return flattened.length > DIAGNOSTIC_LIMIT ? flattened.slice(0, DIAGNOSTIC_LIMIT) : flattened;
 }
 
-function withDetail(base: string, detail: string | null): string {
+export function withDetail(base: string, detail: string | null): string {
   if (!detail) return base;
   if (base.toLowerCase().includes(detail.toLowerCase())) return base;
   return `${base} ${detail}`;

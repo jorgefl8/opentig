@@ -1,7 +1,7 @@
 import { GitOperationError } from '../../shared/errors';
 import { FILE_VERSION_MAX_BYTES } from '../../shared/contracts';
 import { AiOperationError, GhOperationError } from '../../shared/errors';
-import type { AiHarnessId, BranchDetailsRequest, CommentOnPullRequestInput, CreatePullRequestInput, CreateReleaseInput, DeleteDraftReleaseInput, DeletePullRequestEntryInput, EditPullRequestEntryInput, PublishReleaseInput, RunWorkflowInput, UpdateReleaseInput, PullRequestActionInput, ReviewPullRequestInput, UpdatePullRequestInput, DeleteBranchRequest, FileVersionsRequest, GenerateCommitMessageInput, GeneratePullRequestDraftInput, PrepareCommitGroupInput, PublishBranchOptions, PullOptions, PullRequestFilesScope, PullRequestState, RemoveWorktreeRequest, WorktreeDetailsRequest, ImportConflictAnswer, ImportSource } from '../../shared/contracts';
+import type { AiAccountHarnessId, AiHarnessId, BranchDetailsRequest, CommentOnPullRequestInput, CreatePullRequestInput, CreateReleaseInput, DeleteDraftReleaseInput, DeletePullRequestEntryInput, EditPullRequestEntryInput, PublishReleaseInput, RunWorkflowInput, UpdateReleaseInput, PullRequestActionInput, ReviewPullRequestInput, UpdatePullRequestInput, DeleteBranchRequest, FileVersionsRequest, GenerateCommitMessageInput, GeneratePullRequestDraftInput, PrepareCommitGroupInput, PublishBranchOptions, PullOptions, PullRequestFilesScope, PullRequestState, RemoveWorktreeRequest, WorktreeDetailsRequest, ImportConflictAnswer, ImportSource } from '../../shared/contracts';
 import { MAX_PROJECT_NAME_LENGTH, MAX_REPOSITORY_KEY_LENGTH, normalizeRepositoryKey } from '../../shared/repository-projects';
 import { isFilesTreeRepositoryId, MAX_FILES_TREE_PATHS, normalizeExpandedPaths, normalizeFilesTreePath } from '../../shared/files-tree-state';
 import { isOpenFilesRepositoryId, MAX_OPEN_FILE_TABS, normalizeOpenFilePath, type OpenFileTab } from '../../shared/open-files-state';
@@ -80,6 +80,18 @@ export function importAnswerArg(value: unknown, operation: string): ImportConfli
   const parsed = importAnswerSchema.safeParse(value ?? null);
   if (!parsed.success) throw new GitOperationError({ code: 'INVALID_ARGUMENT', operation, message: 'Invalid argument.' });
   return parsed.data;
+}
+
+export function aiHarnessArg(value: unknown, operation: string): AiHarnessId {
+  const parsed = aiHarnessSchema.safeParse(value);
+  if (!parsed.success) throw new GitOperationError({ code: 'INVALID_ARGUMENT', operation, message: 'Invalid argument.' });
+  return parsed.data;
+}
+
+export function aiAccountHarnessArg(value: unknown, operation: string): AiAccountHarnessId {
+  const harness = aiHarnessArg(value, operation);
+  if (harness === 'opencode') throw new GitOperationError({ code: 'INVALID_ARGUMENT', operation, message: 'OpenCode has no accounts to choose.' });
+  return harness;
 }
 
 export function textArg(value: unknown, operation: string, maxLength: number): string {

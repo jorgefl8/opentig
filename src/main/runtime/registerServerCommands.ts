@@ -7,7 +7,7 @@ import { lstat } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import type { ClientAttachment, DiffRequest, Preferences, RepositoryInfo } from '../../shared/contracts';
 import { IPC } from '../../shared/contracts';
-import { aiExecutablePathsKey } from '../../shared/ai-status';
+import { aiSetupKey } from '../../shared/ai-status';
 import { GitOperationError } from '../../shared/errors';
 import { isRepositoryMutation, OPEN_TIG_SERVER_COMMANDS, type OpenTigServerCommandDefinition } from '../../shared/protocol';
 import { repositoryRootFromCommonDir } from '../../shared/repository-favicon';
@@ -19,7 +19,7 @@ import { PendingCuts } from './PendingCuts';
 import type { OpenTigHost } from './OpenTigHost';
 import type { OpenTigRuntimeServices } from './OpenTigRuntime';
 import { aiString, booleanArg, branchDetailsArg, commentOnPullRequestArg, createPullRequestArg, createReleaseArg, deleteBranchArg, deleteDraftReleaseArg, deletePullRequestEntryArg, editPullRequestEntryArg, filesTreeStateArg, generateCommitMessageArg, generatePullRequestDraftArg, nullableProjectIdArg, oidArg, openFilesStateArg, prNumbersArg, pathsArg, prepareCommitGroupArg, prNumberArg, publishBranchArg, pullOptionsArg, projectIdArg, projectNameArg, publishReleaseArg, pullRequestActionArg, pullRequestFileArg, pullRequestFilesScopeArg, pullRequestRangeArg, pullRequestStatesArg, reviewPullRequestArg, runWorkflowArg, updatePullRequestArg, workflowPathArg, githubIdArg, runPageArg, removeWorktreeArg, repositoryKeyArg, searchOptionsArg, searchReplaceArg, stringArg, tagNameArg, textArg, updateReleaseArg, worktreeDetailsArg } from './validators';
-import { bootstrapRequestArg, createTrackingBranchArg, deleteRemoteBranchArg, fileVersionsBytesArg, fileVersionsRequestArg, importAnswerArg, importSourceArg, orderingIndexArg } from './validators';
+import { bootstrapRequestArg, createTrackingBranchArg, deleteRemoteBranchArg, fileVersionsBytesArg, fileVersionsRequestArg, aiAccountHarnessArg, aiHarnessArg, importAnswerArg, importSourceArg, orderingIndexArg } from './validators';
 
 export function registerServerCommands(
   registry: CommandRegistry,
@@ -146,9 +146,9 @@ export function registerServerCommands(
     } as const;
   });
   handle(IPC.preferences, 'preferences', async (partial) => {
-    const previousPaths = aiExecutablePathsKey(services.settings.preferences.aiExecutablePaths);
+    const previousPaths = aiSetupKey(services.settings.preferences);
     const preferences = await services.settings.setPreferences((partial ?? {}) as Partial<Preferences>);
-    if (previousPaths !== aiExecutablePathsKey(preferences.aiExecutablePaths)) services.ai.invalidateStatuses();
+    if (previousPaths !== aiSetupKey(preferences)) services.ai.invalidateStatuses();
     host.preferencesChanged(preferences);
     return preferences;
   });
@@ -596,6 +596,16 @@ export function registerServerCommands(
     return result;
   });
   handle(IPC.aiStatuses, 'ai-statuses', (forceRefresh) => services.ai.statuses(booleanArg(forceRefresh, 'ai-statuses')));
+  handle(IPC.aiAccounts, 'ai-accounts', (harness) => services.aiAccounts.list(aiAccountHarnessArg(harness, 'ai-accounts')));
+  handle(IPC.aiExecutables, 'ai-executables', (harness) => services.aiAccounts.executables(aiHarnessArg(harness, 'ai-executables')));
+  handleWithContext(IPC.aiSignInStart, 'ai-sign-in-start', (context, harness, home) => services.aiAccounts.startSignIn(
+    context.sessionId, aiAccountHarnessArg(harness, 'ai-sign-in-start'), stringArg(home, 'ai-sign-in-start', 4_096),
+  ));
+  handleWithContext(IPC.aiSignInStatus, 'ai-sign-in-status', (context, id) => services.aiAccounts.signIn(context.sessionId, stringArg(id, 'ai-sign-in-status', 64)));
+  handleWithContext(IPC.aiSignInCode, 'ai-sign-in-code', (context, id, code) => services.aiAccounts.submitCode(
+    context.sessionId, stringArg(id, 'ai-sign-in-code', 64), stringArg(code, 'ai-sign-in-code', 4_096),
+  ));
+  handleWithContext(IPC.aiSignInCancel, 'ai-sign-in-cancel', (context, id) => services.aiAccounts.cancel(context.sessionId, stringArg(id, 'ai-sign-in-cancel', 64)));
   handleWithContext(IPC.aiGenerateCommitMessage, 'ai-generate-commit-message', (context, input) => (
     services.ai.generate(generateCommitMessageArg(input), context.signal)
   ));

@@ -78,6 +78,7 @@ let preferences: Preferences = {
   commitMessageHarness: "codex",
   commitMessageModels: {},
   aiExecutablePaths: {},
+  aiAccountHomes: {},
   shortcutOverrides: {},
   doubleControlShortcutEnabled: false,
   remoteFetchIntervalSeconds: 0,

@@ -50,7 +50,8 @@ export interface ProviderGenerateResult {
 
 export interface AiProvider {
   readonly id: AiHarnessId;
-  status(forceRefresh?: boolean): Promise<AiHarnessStatus>;
+  /** `sessionOnly` leaves out the models, which can take seconds to list and a generation doesn't need. */
+  status(forceRefresh?: boolean, sessionOnly?: boolean): Promise<AiHarnessStatus>;
   generate(input: ProviderGenerateInput): Promise<ProviderGenerateResult>;
   close?(): Promise<void> | void;
 }

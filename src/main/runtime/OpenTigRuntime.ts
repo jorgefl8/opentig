@@ -4,6 +4,7 @@ import type { OpenTigPlatform, OpenTigRuntimeMode } from '../../shared/contracts
 import type { RepositoryChangeScope } from '../../shared/repository-change';
 import { mergeRepositoryChangeScopes } from '../../shared/repository-change';
 import type { OpenTigRuntimeEvent, RepositoryWatchState } from '../../shared/runtime-events';
+import type { AiAccounts } from '../ai/AiAccounts';
 import type { CommitMessageService } from '../ai/CommitMessageService';
 import type { CliProcessRunner } from '../ai/CliProcessRunner';
 import type { PullRequestDraftService } from '../ai/PullRequestDraftService';
@@ -41,6 +42,8 @@ export interface OpenTigRuntimeServices {
   /** The repository each connection has open (see `ClientRepositories`). */
   clients: ClientRepositories;
   ai: CommitMessageService;
+  /** Accounts of the AI CLIs, and signing in to them. */
+  aiAccounts: AiAccounts;
   aiInstructions: RepositoryAiInstructions;
   cliRunner: CliProcessRunner;
   aiLog: AiLogStore;
@@ -157,6 +160,7 @@ export class OpenTigRuntime {
     this.changes.clear();
     this.watcher.stop();
     this.services.prDrafts.close();
+    this.services.aiAccounts.close();
     this.services.fileHistory.clear();
     await Promise.all([
       this.services.ai.close(),

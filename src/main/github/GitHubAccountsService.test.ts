@@ -67,7 +67,7 @@ async function fixture(options: { identityFailure?: string; https?: boolean; env
     if (args[0] === 'api' && args[1]?.includes('/commits/')) return response('diff --git a/file b/file\n');
     return response(args[0] === 'pr' || args[1]?.includes('/stacks?') ? '[]' : '{}');
   });
-  const resolver = { discover: async () => options.noCli ? [] : [{ executable: 'gh', alias: 'gh', source: 'process-path', env: { PATH: '/fixture/bin', ...options.env } }], warning: async () => undefined } as unknown as CliResolver;
+  const resolver = { accountHome: () => undefined, discover: async () => options.noCli ? [] : [{ executable: 'gh', alias: 'gh', source: 'process-path', env: { PATH: '/fixture/bin', ...options.env } }], warning: async () => undefined } as unknown as CliResolver;
   const runner = { run } as unknown as CliProcessRunner;
   const git = { onInvalidate: () => undefined, readScope: (cwd: string) => cwd, run: async (_cwd: string, args: string[]) => ({ stdout: Buffer.from(args.includes('core.sshCommand') ? options.customSsh ? 'custom ssh' : '' : options.https ? 'https://github.com/organisation/demo.git' : remote) }) } as unknown as GitProcess;
   const repositories = { get: (id: string) => ({ ...repo, id }), status: async () => ({ branch: 'feature', upstream: 'origin/feature', ahead: 0 }) } as unknown as RepositoryService;

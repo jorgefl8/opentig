@@ -5,6 +5,7 @@ import { OpenTigRuntime } from './OpenTigRuntime';
 function fixture(activeRepositoryId: string | null = 'repo-id') {
   const watcher = { stop: vi.fn() };
   const prDrafts = { close: vi.fn() };
+  const aiAccounts = { close: vi.fn() };
   const fileHistory = { clear: vi.fn() };
   const ai = { close: vi.fn(async () => undefined) };
   const cliRunner = { close: vi.fn(async () => undefined) };
@@ -27,6 +28,7 @@ function fixture(activeRepositoryId: string | null = 'repo-id') {
     watcher,
     clients,
     prDrafts,
+    aiAccounts,
     fileHistory,
     ai,
     cliRunner,

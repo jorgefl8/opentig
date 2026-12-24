@@ -12,6 +12,8 @@ import { promisify } from 'node:util';
 const execFileAsync = promisify(execFile);
 
 export interface OpenTigServer {
+  /** The server's private home, where the AI CLIs keep their accounts. */
+  home: string;
   origin: string;
   /** The one-time pairing link the server printed at startup. */
   pairingLink: string;
@@ -152,6 +154,10 @@ async function pair(page: Page, server: OpenTigServer): Promise<void> {
  * Puts a stand-in `codex` first on the server's PATH. It reports a signed-in
  * account and answers every generation with `answer`, so a journey that needs a
  * generated message runs without a real AI CLI, account, or network.
+ *
+ * As the real one, it keeps an account in the `auth.json` of `CODEX_HOME`. Its
+ * sign-in waits for the file `approve-sign-in` in the home, and each generation
+ * leaves the account it ran with in `generated-with`.
  */
 async function standInAiCli(home: string, answer: AiAnswer): Promise<Record<string, string>> {
   const bin = path.join(home, 'stand-in-bin');
@@ -162,12 +168,24 @@ async function standInAiCli(home: string, answer: AiAnswer): Promise<Record<stri
   await writeFile(path.join(codexHome, 'auth.json'), '{}\n');
   // The prompt arrives on stdin; the answer goes where --output-last-message says.
   const script = `#!${process.execPath}
-const { writeFileSync } = require('node:fs');
+const { existsSync, readFileSync, writeFileSync } = require('node:fs');
+const auth = process.env.CODEX_HOME + '/auth.json';
 const args = process.argv.slice(2);
 if (args[0] === '--version') console.log('codex-cli 0.0.0-e2e');
-else if (args[0] === 'login') console.log('Logged in using a stand-in account');
+else if (args[0] === 'login' && args[1] === 'status') {
+  if (existsSync(auth)) console.log('Logged in using ChatGPT');
+  else { console.error('Not logged in'); process.exit(1); }
+} else if (args[0] === 'login') {
+  console.log('1. Open this link\\n   https://auth.openai.com/codex/device\\n\\n2. Enter this one-time code\\n   ABCD-12345\\n');
+  setInterval(() => {
+    if (!existsSync(${JSON.stringify(path.join(home, 'approve-sign-in'))})) return;
+    writeFileSync(auth, '{"account":"signed in here"}');
+    process.exit(0);
+  }, 100);
+}
 else if (args[0] === 'exec') {
   process.stdin.resume();
+  writeFileSync(${JSON.stringify(path.join(home, 'generated-with'))}, readFileSync(auth));
   process.stdin.on('end', () => writeFileSync(args[args.indexOf('--output-last-message') + 1], ${JSON.stringify(JSON.stringify(answer))}));
 } else process.exit(1);
 `;
@@ -212,7 +230,7 @@ export const test = base.extend<{ aiAnswer: AiAnswer | null; countRequests: bool
     try {
       const [, origin] = await waitForOutput(child, /Connection URL: (\S+)/, output);
       const [pairingLink] = await waitForOutput(child, /https?:\/\/\S+\/pair#token=\S+/, output);
-      await use({ origin: origin!, pairingLink, githubWorld });
+      await use({ home, origin: origin!, pairingLink, githubWorld });
     } finally {
       if (child.exitCode === null) {
         const exited = once(child, 'exit');

@@ -26,6 +26,14 @@ export interface CliRunResult {
   truncated?: true;
 }
 
+/** A command that talks while it runs, such as a sign-in. */
+export interface RunningCli {
+  write(text: string): void;
+  stop(): void;
+  /** Its exit code; null when it was stopped or never started. */
+  finished: Promise<number | null>;
+}
+
 export class CliProcessRunner {
   private readonly active = new Set<AbortController>();
   private readonly idleWaiters = new Set<() => void>();
@@ -95,6 +103,29 @@ export class CliProcessRunner {
       throw processFailed(result);
     }
     return { exitCode: result.exitCode, stdout: textOf(result.stdout), stderr: textOf(result.stderr) };
+  }
+
+  /** Starts a command and hands over its output as it comes, none of which is kept or logged. */
+  start(command: string, args: string[], options: Pick<CliRunOptions, 'cwd' | 'env' | 'removeEnv'> & { onOutput(text: string): void }): RunningCli {
+    if (this.closePromise) throw cancelled();
+    const environment = cleanEnvironment({ ...process.env, ...options.env });
+    for (const key of options.removeEnv ?? []) delete environment[key];
+    const lifecycle = new AbortController();
+    this.active.add(lifecycle);
+    const { file } = resolveProcessCommand(command, options.cwd ?? process.cwd(), environment);
+    const child = execa(file, args, {
+      ...(options.cwd ? { cwd: options.cwd } : {}),
+      cancelSignal: lifecycle.signal, env: environment, extendEnv: false, shell: false, windowsHide: true,
+      cleanup: true, killDescendants: true, stdin: 'pipe', buffer: false, reject: false,
+    });
+    for (const stream of [child.stdout, child.stderr]) stream.setEncoding('utf8').on('data', options.onOutput);
+    // Ending before an answer is written is not a failure of its own.
+    child.stdin.on('error', () => undefined);
+    const finished = child.then((result) => result.exitCode ?? null, () => null).finally(() => {
+      this.active.delete(lifecycle);
+      if (this.active.size === 0) for (const resolve of [...this.idleWaiters]) resolve();
+    });
+    return { write: (text) => { child.stdin.write(text); }, stop: () => lifecycle.abort(), finished };
   }
 
   close(timeoutMs = 2_000): Promise<void> {

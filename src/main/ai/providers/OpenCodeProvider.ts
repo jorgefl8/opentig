@@ -20,7 +20,7 @@ export class OpenCodeProvider implements AiProvider {
   private readonly servers = new Set<{ close(): void }>();
   constructor(private readonly resolver: CliResolver, private readonly runner: CliProcessRunner) {}
 
-  async status(forceRefresh = false): Promise<AiHarnessStatus> {
+  async status(forceRefresh = false, sessionOnly = false): Promise<AiHarnessStatus> {
     const checkedAt = new Date().toISOString();
     const detected = await this.detect(forceRefresh);
     const failure = detectionFailure(detected, { id: this.id, label: 'OpenCode', models: [DEFAULT_MODEL], checkedAt }, UNSUPPORTED_MESSAGE);
@@ -28,6 +28,8 @@ export class OpenCodeProvider implements AiProvider {
     const executable = requireCandidate(detected, this.id);
     const version = detected.version ?? '';
     const cliName = openCodeCliName(executable.executable);
+    // Its free models need no session, so only the generation can tell whether the chosen one does.
+    if (sessionOnly) return { ...detectionFields(detected), id: this.id, label: 'OpenCode', availability: 'warning', installed: true, authStatus: 'unknown', cliName, version, models: [DEFAULT_MODEL], checkedAt };
     const [auth, models] = await Promise.all([
       runCandidate(this.runner, executable, ['auth', 'list', '--format', 'json', '--standalone']),
       this.loadModels(executable),

@@ -96,7 +96,7 @@ async function codexSessionFolder(file: string): Promise<string | null> {
 }
 
 /** An agent's data folder, others beside it such as `.claude-work`, which people keep for more accounts, and the one its variable names. */
-async function agentHomes(folder: string, configured: string | undefined, home: string): Promise<string[]> {
+export async function agentHomes(folder: string, configured: string | undefined, home: string): Promise<string[]> {
   const beside = (await names(home)).filter((name) => name === folder || name.startsWith(`${folder}-`)).map((name) => path.join(home, name));
   return [...new Set([...beside, ...(configured && path.isAbsolute(configured) ? [path.resolve(configured)] : [])])];
 }

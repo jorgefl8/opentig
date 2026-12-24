@@ -1,9 +1,11 @@
 import { RepositoryAiSettings } from './RepositoryAiSettings';
 import { GitHubSettings } from './GitHubSettings';
+import { useServerFeatures } from '@/lib/server-features';
+import { AiAccountSettings } from './AiAccountSettings';
 import { AiExecutableSettings } from './AiExecutableSettings';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { aiExecutablePathsKey } from '@shared/ai-status';
+import { aiSetupKey } from '@shared/ai-status';
 import { formatDateTime } from '@shared/date-format';
 import { IconArrowLeft, IconChevronRight, IconRefresh, IconSparkles, IconX } from '@tabler/icons-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
@@ -55,8 +57,9 @@ export function SettingsDialog({ preferences, onPreference, open, onOpenChange, 
   const sections = phoneBrowser ? SETTINGS_SECTIONS.filter(({ id }) => id !== 'shortcuts') : SETTINGS_SECTIONS;
   const section = phoneBrowser && requestedSection === 'shortcuts' ? 'general' : requestedSection;
   const queryClient = useQueryClient();
-  const executablePathsKey = aiExecutablePathsKey(preferences.aiExecutablePaths);
-  const statusQueryKey = queryKeys.aiStatuses(executablePathsKey);
+  const setupKey = aiSetupKey(preferences);
+  const statusQueryKey = queryKeys.aiStatuses(setupKey);
+  const features = useServerFeatures();
   const statusQuery = useQuery({
     queryKey: statusQueryKey,
     queryFn: () => opentig.ai.statuses(false),
@@ -75,14 +78,14 @@ export function SettingsDialog({ preferences, onPreference, open, onOpenChange, 
     ? { duration: 0 }
     : { duration: 0.16, ease: [0.22, 1, 0.36, 1] as const };
 
-  const previousPathsKey = useRef(executablePathsKey);
+  const previousSetupKey = useRef(setupKey);
   useEffect(() => {
-    if (previousPathsKey.current !== executablePathsKey) {
-      // Returning to a previous path must check it again rather than revive its old UI cache.
-      queryClient.removeQueries({ queryKey: queryKeys.aiStatuses(previousPathsKey.current), exact: true });
-      previousPathsKey.current = executablePathsKey;
+    if (previousSetupKey.current !== setupKey) {
+      // Returning to a previous path or account must check it again rather than revive its old UI cache.
+      queryClient.removeQueries({ queryKey: queryKeys.aiStatuses(previousSetupKey.current), exact: true });
+      previousSetupKey.current = setupKey;
     }
-  }, [executablePathsKey, queryClient]);
+  }, [setupKey, queryClient]);
   useEffect(() => {
     if (statusQuery.error) sileo.error({ title: 'Could not check local AI', description: messageOf(statusQuery.error) });
   }, [statusQuery.error]);
@@ -96,6 +99,7 @@ export function SettingsDialog({ preferences, onPreference, open, onOpenChange, 
   }, [open, section]);
 
   const selectedHarness = preferences.commitMessageHarness;
+  const accountHarness = features.aiAccounts && selectedHarness !== 'opencode' ? selectedHarness : null;
   const selectedStatus = statuses.find((status) => status.id === selectedHarness);
   const selectedModel = preferences.commitMessageModels[selectedHarness] ?? 'default';
   const modelOptions = selectedStatus?.models ?? [{ id: 'default', label: 'Default (CLI)' }];
@@ -165,7 +169,8 @@ export function SettingsDialog({ preferences, onPreference, open, onOpenChange, 
                     placeholder="Search models…"
                   />
                 </SettingRow>
-                {selectedStatus?.authStatus === 'unauthenticated' && <p className="settings-note">Sign in from a terminal with <code>{loginCommand(selectedHarness, selectedStatus.cliName)}</code> and check again.</p>}
+                {accountHarness && <AiAccountSettings key={accountHarness} harness={accountHarness} preferences={preferences} onPreference={onPreference} onSignedIn={() => void checkStatuses()} />}
+                {selectedStatus?.authStatus === 'unauthenticated' && !accountHarness && <p className="settings-note">Sign in from a terminal with <code>{loginCommand(selectedHarness, selectedStatus.cliName)}</code> and check again.</p>}
                 {selectedStatus && !selectedStatus.installed && selectedStatus.installationStatus !== 'inspection-failed' && <p className="settings-note">Install {harnessLabel(selectedHarness)} and check its availability again.</p>}
                 <AiExecutableSettings key={selectedHarness} harness={selectedHarness} preferences={preferences} status={selectedStatus} onPreference={onPreference} />
                 <RepositoryAiSettings key={repository?.id} repository={repository} />

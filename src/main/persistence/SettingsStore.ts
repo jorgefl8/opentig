@@ -56,6 +56,7 @@ const defaults: SettingsData = {
     uiFont: 'plus-jakarta-sans', monoFont: 'jetbrains-mono',
     commitMessageHarness: 'codex', commitMessageModels: { codex: 'default', claude: 'default', opencode: 'default', grok: 'default' },
     aiExecutablePaths: {},
+    aiAccountHomes: {},
     shortcutOverrides: {}, doubleControlShortcutEnabled: true,
     remoteFetchIntervalSeconds: DEFAULT_REMOTE_FETCH_INTERVAL_SECONDS,
   },
@@ -138,7 +139,7 @@ export class SettingsStore {
 
   get activeRepositoryId(): string | null { return this.data.activeRepositoryId; }
   get preferences(): Preferences {
-    return { ...this.data.preferences, aiExecutablePaths: { ...this.data.preferences.aiExecutablePaths }, commitMessageModels: { ...this.data.preferences.commitMessageModels }, shortcutOverrides: { ...this.data.preferences.shortcutOverrides } };
+    return { ...this.data.preferences, aiExecutablePaths: { ...this.data.preferences.aiExecutablePaths }, aiAccountHomes: { ...this.data.preferences.aiAccountHomes }, commitMessageModels: { ...this.data.preferences.commitMessageModels }, shortcutOverrides: { ...this.data.preferences.shortcutOverrides } };
   }
   get windowBounds(): WindowBounds { return { ...this.data.windowBounds }; }
 
@@ -420,6 +421,7 @@ export class SettingsStore {
     next.commitMessageHarness = isHarness(next.commitMessageHarness) ? next.commitMessageHarness : 'codex';
     next.commitMessageModels = modelPreferences(next.commitMessageModels);
     next.aiExecutablePaths = executablePaths(next.aiExecutablePaths, true);
+    next.aiAccountHomes = accountHomes(next.aiAccountHomes, true);
     // Ignore the retired switch sent by older clients, including a saved false.
     delete (next as Preferences & { aiShellEnvironment?: unknown }).aiShellEnvironment;
     next.shortcutOverrides = sanitizeShortcutOverrides(next.shortcutOverrides);
@@ -578,6 +580,7 @@ function validate(value: unknown, defaultDoubleControlShortcutEnabled: boolean):
         commitMessageHarness: isHarness(parsedPreferences.data.commitMessageHarness) ? parsedPreferences.data.commitMessageHarness : 'codex',
         commitMessageModels: modelPreferences(parsedPreferences.data.commitMessageModels),
         aiExecutablePaths: executablePaths(parsedPreferences.data.aiExecutablePaths),
+        aiAccountHomes: accountHomes(parsedPreferences.data.aiAccountHomes ?? {}),
         shortcutOverrides: sanitizeShortcutOverrides(parsedPreferences.data.shortcutOverrides),
         doubleControlShortcutEnabled: typeof parsedPreferences.data.doubleControlShortcutEnabled === 'boolean' ? parsedPreferences.data.doubleControlShortcutEnabled : defaultDoubleControlShortcutEnabled,
         remoteFetchIntervalSeconds: normalizeRemoteFetchIntervalSeconds(
@@ -741,7 +744,7 @@ function normalizeRecent(item: RecentRepository): RecentRepository {
 
 export function executablePaths(value: unknown, strict = false, platform = process.platform, home = os.homedir()): Partial<Record<AiHarnessId, string>> {
   const result: Partial<Record<AiHarnessId, string>> = {};
-  const invalid = () => { if (strict) throw projectError('CLI executable paths must be absolute paths on the backend host, without arguments or control characters.'); };
+  const invalid = () => { if (strict) throw projectError('CLI executables and account folders must be absolute paths on the backend host, without arguments or control characters.'); };
   if (!value || typeof value !== 'object' || Array.isArray(value)) { invalid(); return result; }
   const p = platform === 'win32' ? path.win32 : path.posix;
   for (const [key, raw] of Object.entries(value)) {
@@ -752,6 +755,12 @@ export function executablePaths(value: unknown, strict = false, platform = proce
     result[key] = expanded;
   }
   return result;
+}
+
+/** Checked as paths are; OpenCode has no account folder to choose. */
+function accountHomes(value: unknown, strict = false): Preferences['aiAccountHomes'] {
+  const { opencode: _none, ...homes } = executablePaths(value, strict);
+  return homes;
 }
 
 function normalizeOrganizationAccounts(value: unknown): SettingsData['githubOrganizationAccounts'] {

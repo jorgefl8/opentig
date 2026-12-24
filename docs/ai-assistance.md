@@ -25,7 +25,7 @@ Install and authenticate at least one supported CLI on the OpenTig host. The [op
 | **OpenCode** | Version 2.x, using `opencode` or `opencode2`. Version 1 and legacy beta builds are incompatible |
 | **Grok Build** | Official `grok` CLI, version 1.0.46 or later in the 1.x series, with headless JSON and tool-control flags. Authenticate with `grok login` or `XAI_API_KEY` in the host process |
 
-Custom CLI configuration and custom models are excluded from the isolated generation profiles. Codex offers the models in its bundled catalog and runs with low reasoning effort. Claude Code offers Default, Sonnet, Opus, and Haiku. OpenCode models retain provider/model identifiers and optional `#variant` suffixes. Grok's built-in models are discovered dynamically; choosing one in OpenTig does not change the CLI default.
+Custom CLI configuration and custom models are excluded from the isolated generation profiles. Codex offers the models of the account in use, or those the CLI ships with when they can't be read, and runs with low reasoning effort. Claude Code offers Default, Sonnet, Opus, Haiku, and Fable; whether your plan includes each one is up to Claude Code, whose answer OpenTig shows. OpenCode models retain provider/model identifiers and optional `#variant` suffixes. Grok's built-in models are discovered dynamically; choosing one in OpenTig does not change the CLI default.
 
 ## Detection and models
 
@@ -37,16 +37,27 @@ Custom CLI configuration and custom models are excluded from the isolated genera
 
 The commit composer shows the chosen provider and model. Each provider reports its own missing, unusable, incompatible, or authentication state.
 
+**Choose an account and sign in**
+
+Codex, Claude Code, and Grok Build keep one account per data folder. With one of them selected, its accounts are listed under the model: the CLI's default first, then those in folders beside it that the CLI has used, such as `~/.claude-work` or `~/.codex-work`. Each shows whether it is signed in; Claude Code also says whose it is and its plan. The one you choose is used for checks and for every generation, and is remembered for all connected clients. If its folder is deleted, OpenTig says so instead of using another account.
+
+**Sign in** appears beside an account without a session. OpenTig runs the CLI's own sign-in on the computer where the backend runs and shows its link, which you can open on any device:
+
+- **Codex and Grok Build** also show a code to enter or confirm on that page.
+- **Claude Code** gives you a code there to paste back into OpenTig.
+
+A sign-in ends when you close its window or after 15 minutes. If Codex can't start it, signing in with a code may be turned off in ChatGPT's security settings. OpenTig doesn't create account folders or sign out; for OpenCode, run its login command in a terminal.
+
 **If OpenTig cannot find the CLI**
 
-Use **Check again** to refresh detection without reinstalling an existing service. In **Advanced CLI detection**, inspect the selected executable and its source, save an absolute path for that provider, or reset to **Automatic**.
+Use **Check again** to refresh detection without reinstalling an existing service. **Advanced CLI detection** lists every copy of that CLI it found with its version: leave **Automatic**, which uses the first that works, choose one, or enter an absolute path to another.
 
 Paths refer to the backend host. Windows does not automatically use CLIs inside WSL; run the backend inside WSL to use that environment.
 
 <details>
 <summary>Saved checks, installation locations, and environment refresh</summary>
 
-Availability/authentication checks and model catalogs are saved locally and reused after reopening Settings or restarting OpenTig. Checks run automatically if no saved result exists or an executable path changes. Switching provider or model does not repeat discovery; previous results stay visible during refresh.
+Availability/authentication checks and model catalogs are saved locally and reused after reopening Settings or restarting OpenTig. Checks run automatically if no saved result exists or an executable path or account changes. Switching provider or model does not repeat discovery; previous results stay visible during refresh.
 
 Discovery checks native user locations such as `~/.opencode/bin`, `~/.grok/bin`, and `~/.local/bin`, common package-manager launchers, and refreshed user `PATH` entries. OpenCode checks both `opencode` and `opencode2`, preferring compatible v2. An older or broken installation does not hide a later compatible one. Discovery and execution use the same environment.
 
@@ -61,7 +72,7 @@ OpenCode discovery tries a private server first. If the catalog is empty or unav
 
 </details>
 
-Generation always validates the CLI's current availability and authentication. Large commit and PR analyses can run for up to nine minutes. You can cancel in the interface; disconnecting the requesting client or reaching the execution time limit also cancels the run.
+Generation always validates the CLI's current availability and authentication. For OpenCode, whose free models need no session, authentication is checked by the generation itself. Large commit and PR analyses can run for up to nine minutes. You can cancel in the interface; disconnecting the requesting client or reaching the execution time limit also cancels the run.
 
 ## Commit messages and split proposals
 

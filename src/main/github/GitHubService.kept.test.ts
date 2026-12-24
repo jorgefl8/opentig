@@ -55,7 +55,7 @@ function server(file: string, options: { login?: string; remote?: string; clock?
     githubRepositoryAccounts: [],
     setGitHubAccount: async (_commonDir: string, selection: { login: string }) => { state.login = selection.login; },
   } as unknown as SettingsStore;
-  const resolver = { discover: async () => [{ executable: 'gh', alias: 'gh', source: 'process-path', env: {} }], warning: async () => undefined } as unknown as CliResolver;
+  const resolver = { accountHome: () => undefined, discover: async () => [{ executable: 'gh', alias: 'gh', source: 'process-path', env: {} }], warning: async () => undefined } as unknown as CliResolver;
   const git = {
     onInvalidate: () => undefined, readScope: (cwd: string) => cwd,
     run: async (cwd: string, args: string[]) => ({ stdout: Buffer.from(args.includes('core.sshCommand') || args[0] === 'config' ? '' : cwd === '/work/other' ? 'https://github.com/example/other.git' : state.remote) }),
