@@ -605,6 +605,8 @@ test.describe('files dropped from outside', () => {
 
     await dropFiles(page, readme, [file]);
     await dialog.getByRole('button', { name: 'Keep both' }).click();
+    // While it closes, it still covers the tree and would take the next drop.
+    await expect(dialog).toBeHidden();
     await expect(fileTree(page).getByRole('treeitem', { name: 'notes copy.md' })).toBeVisible();
     expect(await readText(repository, 'notes.md')).toBe('mine\n');
     expect(await readText(repository, 'notes copy.md')).toBe('new\n');
