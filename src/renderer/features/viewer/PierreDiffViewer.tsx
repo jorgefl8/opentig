@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { File, UnresolvedFile, Virtualizer } from '@pierre/diffs/react';
 import type { MergeConflictRegion, MergeConflictResolution } from '@pierre/diffs/react';
 import type { DiffResult, DiffViewPreference, FileResult, FileVersionsResult, ThemePreference } from '@shared/contracts';
+import { useCodeMetrics } from './code-metrics';
 import type { FileVersionsReader } from './whole-file-diff';
 import { Button } from '@/components/ui/button';
 import { ShimmeringText } from '@/components/ui/shimmering-text';
@@ -115,6 +116,7 @@ function ConflictViewer({ file, themeType, overflow, onUpdate, onResolve }: {
   onResolve(path: string, content: string): Promise<boolean>;
 }) {
   const [draftState, setDraftState] = useState(() => createConflictDraft(file.content));
+  const metrics = useCodeMetrics();
   const [applying, setApplying] = useState(false);
   const [saving, setSaving] = useState(false);
   const draft = draftState.draft;
@@ -176,6 +178,7 @@ function ConflictViewer({ file, themeType, overflow, onUpdate, onResolve }: {
           <File
             file={{ name: file.path, lang: resolvePierreLanguage(file.path), contents: draft, cacheKey }}
             options={{ themeType, theme: OPENTIG_CODE_THEMES, overflow, unsafeCSS: VIEWER_SCROLLBAR_CSS }}
+            metrics={metrics}
           />
         )}
       </Virtualizer>

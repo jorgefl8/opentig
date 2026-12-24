@@ -3,6 +3,7 @@ import type { MutableRefObject, Ref } from 'react';
 import { File, Virtualizer, useVirtualizer } from '@pierre/diffs/react';
 import type { EditorOptions } from '@pierre/diffs/edit';
 import type { FileResult, ThemePreference, WriteFileResult } from '@shared/contracts';
+import { useCodeMetrics } from './code-metrics';
 import { OPENTIG_CODE_THEMES } from './diffThemes';
 import { VIEWER_SCROLLBAR_CSS } from './patch-utils';
 import { EditReadyContext } from './edit-ready-context';
@@ -187,6 +188,7 @@ export function SourceCodeEditor({ path, cacheKey, value, themeType, wrapLines, 
     },
   }), []);
 
+  const metrics = useCodeMetrics();
   const [colorSwatches] = useState(createColorSwatchRegistry);
   const getEditorRoot = useCallback(() => {
     const root = virtualizerRef.current?.getRoot() ?? plainScrollRef.current;
@@ -199,6 +201,7 @@ export function SourceCodeEditor({ path, cacheKey, value, themeType, wrapLines, 
       <File
         file={file}
         options={options}
+        metrics={metrics}
         editorOptions={editorOptions}
         edit={editing}
       />
