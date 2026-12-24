@@ -15,6 +15,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useMobileChrome } from '@/components/mobile-chrome-context';
 import { useTruncatedText } from '@/lib/use-truncated-text';
 import { getVsCodeFileIconUrl } from '@/lib/vscode-icons';
+import { useCodeMetrics } from './code-metrics';
 import { useParsedDiff } from './useParsedDiff';
 import { FileHistoryContext } from '@/features/history/file-history-context';
 import { primeDiffsWhenIdle } from './diff-idle-prime';
@@ -223,7 +224,8 @@ function WholeFileDiff({ viewKey, fileKey, fileDiff, wholeFiles, read, options }
   viewKey: string; fileKey: string; fileDiff: FileDiffMetadata; wholeFiles: WholeFileDiffs; read: FileVersionsReader | undefined; options: DiffOptions;
 }) {
   const shown = useWholeFileDiff(fileKey, fileDiff, wholeFiles, read);
-  return <FileDiff key={viewKey} fileDiff={shown} options={options} />;
+  const metrics = useCodeMetrics();
+  return <FileDiff key={`${viewKey}:${metrics.lineHeight}`} fileDiff={shown} options={options} metrics={metrics} />;
 }
 
 function diffPathParts(path: string): { name: string; directory: string } {

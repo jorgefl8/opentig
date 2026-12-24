@@ -30,23 +30,26 @@ test('Back from a file opened in a commit returns to the commit, its unfolded fi
   if (await file.getAttribute('aria-expanded') !== 'true') await file.click();
   await expect(viewer.getByText('line 1 of the long file', { exact: true })).toBeVisible();
 
+  // The file unfolds over a few frames, and there is nowhere to scroll to until it has.
+  const height = () => diffScroller(page).evaluate((element) => element.scrollHeight);
+  let unfolded = -1;
+  await expect.poll(async () => {
+    const now = await height();
+    const settled = now > 400 * 20 && now === unfolded;
+    unfolded = now;
+    return settled;
+  }, { intervals: [100] }).toBe(true);
+
   // Read down to the middle of the file, with the wheel, as a person would.
   await diffScroller(page).hover();
   for (let turn = 0; turn < 12; turn++) await page.mouse.wheel(0, 400);
-  await expect.poll(() => diffScroller(page).evaluate((element) => element.scrollTop)).toBeGreaterThan(3000);
-  // The wheel's scroll goes on for a moment: the place being read is where it stops.
-  let readAt = -1;
-  await expect.poll(async () => {
-    const at = await diffScroller(page).evaluate((element) => element.scrollTop);
-    const stopped = at === readAt;
-    readAt = at;
-    return stopped;
-  }, { intervals: [200] }).toBe(true);
-  const lineHeld = viewer.getByText('line 200 of the long file', { exact: true });
-  const lineInView = await lineHeld.isVisible() && await lineHeld.evaluate((element) => {
-    const box = element.getBoundingClientRect();
-    return box.top >= 0 && box.bottom <= window.innerHeight;
-  }).catch(() => false);
+  // It goes down by just what the wheel turned: the code never moves under the reader as its lines are drawn.
+  const readAt = 12 * 400;
+  await expect.poll(() => diffScroller(page).evaluate((element) => element.scrollTop)).toBe(readAt);
+  // Nor does it change how long it is, whatever part of it is drawn.
+  expect(await height()).toBe(unfolded);
+  const lineHeld = viewer.getByText('line 220 of the long file', { exact: true });
+  await expect(lineHeld).toBeInViewport();
 
   await viewer.getByRole('button', { name: 'Open file' }).first().click();
   await expect(page.getByRole('tablist', { name: 'Open files' }).getByRole('tab', { name: /long\.txt/ })).toBeVisible();
@@ -54,9 +57,8 @@ test('Back from a file opened in a commit returns to the commit, its unfolded fi
   await back(page).click();
   await expect(list.getByRole('button', { name: 'Add the long file', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(file).toHaveAttribute('aria-expanded', 'true');
-  await expect.poll(() => diffScroller(page).evaluate((element) => element.scrollTop), { timeout: 5_000 }).toBeGreaterThan(readAt - 4);
-  expect(await diffScroller(page).evaluate((element) => element.scrollTop)).toBeLessThan(readAt + 4);
-  if (lineInView) await expect(lineHeld).toBeInViewport();
+  await expect.poll(() => diffScroller(page).evaluate((element) => element.scrollTop)).toBe(readAt);
+  await expect(lineHeld).toBeInViewport();
 
   // Forward goes to the file again, and the trail ends there.
   await expect(forward(page)).toBeEnabled();

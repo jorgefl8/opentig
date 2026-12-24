@@ -1,13 +1,25 @@
-import { createServer } from 'node:net';
+import { createServer, type AddressInfo, type Socket } from 'node:net';
 import { mkdtemp, mkdir, rm, writeFile, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { isAffirmative, offerPairing, publicOrigin, runCli, startOnConfiguredPort } from './cli';
-import type { OpenTigCliConfig } from './cli-config';
+import { isAffirmative, offerPairing, publicOrigin, refuseActiveRuntime, runCli, startOnConfiguredPort } from './cli';
+import { parseCliArguments, type OpenTigCliConfig } from './cli-config';
+import { loadOrCreateAdminToken, newInstanceId, prepareCliHome, readRuntimeState, resolveCliPaths, writeRuntimeState } from './cli-home';
 
 const directories: string[] = [];
 afterEach(async () => Promise.all(directories.splice(0).map((directory) => rm(directory, { recursive: true, force: true }))));
+
+/** The record a server leaves in its home, with this test's own process as the server's. */
+async function runtimeRecord(directory: string, port: number) {
+  const paths = resolveCliPaths(directory);
+  await prepareCliHome(paths);
+  await loadOrCreateAdminToken(paths.adminToken);
+  await writeRuntimeState(paths.runtimeState, {
+    pid: process.pid, host: '127.0.0.1', port, protocolVersion: 1, appVersion: 'test', instanceId: newInstanceId(), startedAt: new Date().toISOString(),
+  });
+  return paths;
+}
 
 describe('OpenTig CLI runtime helpers', () => {
   it('resets only saved access configuration in the selected home and leaves pairing and preferences intact', async () => {
@@ -54,6 +66,35 @@ describe('OpenTig CLI runtime helpers', () => {
     // Saved configuration overrides startup flags, including the error's port.
     await expect(startOnConfiguredPort(base, 0)).rejects.toThrow(`Port ${address.port}`);
     await new Promise<void>((resolve, reject) => blocker.close((error) => error ? reject(error) : resolve()));
+  });
+
+  it('starts over the record of a server that ended, though another program now has its process id', async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), 'opentig-cli-ended-'));
+    directories.push(directory);
+    const listener = createServer();
+    await new Promise<void>((resolve) => { listener.listen(0, '127.0.0.1', resolve); });
+    const { port } = listener.address() as AddressInfo;
+    await new Promise((resolve) => { listener.close(resolve); });
+    const paths = await runtimeRecord(directory, port);
+    // The id is this test's own process, which listens on nothing.
+    await refuseActiveRuntime(parseCliArguments(['serve', '--home', directory]), 'production', 300);
+    await expect(readRuntimeState(paths.runtimeState)).rejects.toMatchObject({ code: 'RUNTIME_MISSING' });
+  });
+
+  it('does not start beside a server that listens but does not answer', async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), 'opentig-cli-hung-'));
+    directories.push(directory);
+    const connections: Socket[] = [];
+    const hung = createServer((connection) => { connections.push(connection); });
+    await new Promise<void>((resolve) => { hung.listen(0, '127.0.0.1', resolve); });
+    try {
+      const paths = await runtimeRecord(directory, (hung.address() as AddressInfo).port);
+      await expect(refuseActiveRuntime(parseCliArguments(['serve', '--home', directory]), 'production', 300)).rejects.toThrow();
+      await expect(readRuntimeState(paths.runtimeState)).resolves.toMatchObject({ pid: process.pid });
+    } finally {
+      for (const connection of connections) connection.destroy();
+      await new Promise((resolve) => { hung.close(resolve); });
+    }
   });
 
   it('refuses pair when no runtime state exists', async () => {

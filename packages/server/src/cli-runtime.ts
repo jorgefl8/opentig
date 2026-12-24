@@ -1,5 +1,7 @@
 import { execFile } from 'node:child_process';
+import { connect } from 'node:net';
 import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { CliError, cliCommand } from './cli-errors';
 import { readAdminToken, readRuntimeState, resolveCliPaths, type OpenTigRuntimeState } from './cli-home';
 
@@ -45,6 +47,29 @@ export async function probeRuntime(home: string, runtime?: OpenTigRuntimeState, 
     throw new CliError('RUNTIME_MISMATCH', 'The running server identity or readiness does not match this home.', [`Check ${path.join(home, 'logs/server.log')} before restarting this instance.`]);
   }
   return state;
+}
+
+/** Long enough for a server that is closing to end; one that hangs still accepts connections. */
+const CLOSING_MS = 10_000;
+
+/** Whether a recorded server that did not answer has ended: its process is gone, or runs without its listener. */
+export async function runtimeIsGone(state: Pick<OpenTigRuntimeState, 'pid' | 'host' | 'port'>, closingMs = CLOSING_MS): Promise<boolean> {
+  for (const deadline = Date.now() + closingMs; ; await delay(100)) {
+    if (!isProcessRunning(state.pid)) return true;
+    if (Date.now() >= deadline) break;
+  }
+  return refusesConnections(state);
+}
+
+function refusesConnections({ host, port }: Pick<OpenTigRuntimeState, 'host' | 'port'>): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = connect({ port, host: new URL(publicOrigin(host, port)).hostname.replace(/^\[|\]$/g, '') });
+    const done = (refused: boolean) => { socket.destroy(); resolve(refused); };
+    // Windows takes about two seconds to report a refused connection.
+    socket.setTimeout(5_000, () => done(false));
+    socket.once('connect', () => done(false));
+    socket.once('error', (error: NodeJS.ErrnoException) => done(error.code === 'ECONNREFUSED'));
+  });
 }
 
 export function assertGitAvailable(): Promise<void> {

@@ -19,20 +19,22 @@ const installScriptFiles = new Set([
   'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml',
   '.github/workflows/ci.yml', '.github/workflows/headless-release.yml', 'scripts/ci-scope.mjs',
 ]);
+// What decides which package versions are installed, and so which advisories apply.
+const isDependencyPath = (file) => /(?:^|\/)package\.json$/.test(file) || file === 'pnpm-lock.yaml' || file === 'pnpm-workspace.yaml' || file === '.npmrc';
 const isInstallScriptPath = (file) => file.startsWith('packages/server/') || installScriptFiles.has(file);
 const isDocumentation = (file) => !applicationMarkdown.has(file)
   && /^(?:README\.md|CONTRIBUTING\.md|SECURITY\.md|AGENTS\.md|THIRD_PARTY_NOTICES\.md|docs\/.+\.md)$/.test(file);
 
 export function validationScope(eventName, event, head, cwd = process.cwd()) {
-  const both = { required: true, website: true, installScripts: true };
-  if (eventName === 'workflow_dispatch') return both;
+  const everything = { required: true, website: true, installScripts: true, dependencies: true };
+  if (eventName === 'workflow_dispatch') return everything;
   const base = eventName === 'pull_request' ? event.pull_request?.base?.sha : eventName === 'push' ? event.before : null;
-  if (!base || !/^[a-f0-9]{40}$/.test(base) || /^0+$/.test(base) || !head || !/^[a-f0-9]{40}$/.test(head)) return both;
+  if (!base || !/^[a-f0-9]{40}$/.test(base) || /^0+$/.test(base) || !head || !/^[a-f0-9]{40}$/.test(head)) return everything;
   try {
     // No rename detection: moving code into docs must include its old path.
     const files = execFileSync('git', ['diff', '--no-renames', '--name-only', '-z', base, head, '--'], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
       .split('\0').filter(Boolean);
-    if (!files.length) return both;
+    if (!files.length) return everything;
     return {
       required: files.some((file) => !isDocumentation(file) && !isWebsitePath(file)),
       website: files.some((file) => publishedSources.has(file) || ['website/', 'src/renderer/', 'src/shared/', 'public/'].some(prefix => file.startsWith(prefix)) || file === 'tsconfig.json' || [
@@ -40,10 +42,11 @@ export function validationScope(eventName, event, head, cwd = process.cwd()) {
         '.github/workflows/ci.yml', '.github/workflows/website.yml', 'scripts/ci-scope.mjs', 'scripts/change-scope.mjs',
       ].includes(file)),
       installScripts: files.some(isInstallScriptPath),
+      dependencies: files.some(isDependencyPath),
     };
   } catch {
     // Missing history must never silently skip validation.
-    return both;
+    return everything;
   }
 }
 
@@ -54,6 +57,6 @@ export function needsValidation(eventName, event, head, cwd = process.cwd()) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
   const scope = validationScope(process.env.GITHUB_EVENT_NAME, event, process.env.GITHUB_SHA);
-  appendFileSync(process.env.GITHUB_OUTPUT, `required=${scope.required}\nwebsite=${scope.website}\ninstall_scripts=${scope.installScripts}\n`);
-  console.log(`Validation required: application=${scope.required}, website=${scope.website}, install scripts=${scope.installScripts}.`);
+  appendFileSync(process.env.GITHUB_OUTPUT, `required=${scope.required}\nwebsite=${scope.website}\ninstall_scripts=${scope.installScripts}\ndependencies=${scope.dependencies}\n`);
+  console.log(`Validation required: application=${scope.required}, website=${scope.website}, install scripts=${scope.installScripts}, dependencies=${scope.dependencies}.`);
 }
