@@ -269,6 +269,8 @@ test('choosing a branch checked out in another worktree opens that worktree', as
   await option.click();
 
   await expect(branchPicker(page)).toContainText('hotfix');
+  // Away from the main worktree, the top bar names the one open instead of counting them.
+  await expect(page.getByRole('combobox', { name: /^Select worktree/ })).toContainText('sample-project-hotfix');
   // The main checkout stays on its branch; nothing was switched.
   expect(await currentBranch(repository)).toBe('main');
   expect(await repository.git('-C', worktreePath, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('hotfix');

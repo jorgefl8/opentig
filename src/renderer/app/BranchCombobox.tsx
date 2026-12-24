@@ -86,9 +86,9 @@ export function BranchCombobox({ branches, currentLabel, detached, disabled, rea
     onValueChange={selectValue}
     label="Select branch"
     triggerLabel={currentLabel}
-    icon={crumb ? undefined : <IconGitBranch />}
-    triggerIndicator={crumb ? <IconChevronDown className="toolbar-crumb-chevron" /> : undefined}
-    triggerClassName={crumb ? 'toolbar-crumb' : 'max-w-[220px]'}
+    icon={detached ? <IconGitCommit /> : <IconGitBranch />}
+    triggerIndicator={crumb ? <IconChevronDown className="toolbar-segment-chevron" /> : undefined}
+    triggerClassName={crumb ? 'toolbar-segment toolbar-segment-branch' : 'max-w-[220px]'}
     align={crumb ? 'start' : 'end'}
     placeholder="Search branches…"
     notice={detached ? <DetachedHeadNotice head={detached} /> : undefined}

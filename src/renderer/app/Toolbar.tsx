@@ -464,8 +464,8 @@ export const Toolbar = memo(function Toolbar(props: ToolbarProps) {
         icon={props.repositoryLoadPhase ? <Spinner /> : <RepositoryFaviconImage src={favicons.get(currentRepositoryKey)} />}
         triggerHint={`Switch repository (${repoSwitcherKey.toUpperCase()})`}
         shortcut={repoSwitcherKey.toUpperCase()}
-        triggerClassName={mobile ? 'max-w-[240px]' : 'toolbar-crumb toolbar-crumb-repository'}
-        triggerIndicator={mobile ? undefined : <><Kbd aria-hidden="true">{repoSwitcherKey.toUpperCase()}</Kbd><IconChevronDown className="toolbar-crumb-chevron" /></>}
+        triggerClassName={mobile ? 'max-w-[240px]' : 'toolbar-segment toolbar-segment-repository'}
+        triggerIndicator={mobile ? undefined : <><Kbd aria-hidden="true">{repoSwitcherKey.toUpperCase()}</Kbd><IconChevronDown className="toolbar-segment-chevron" /></>}
         contentClassName="repository-picker"
         align="start"
         placeholder="Search repositories…"
@@ -478,6 +478,7 @@ export const Toolbar = memo(function Toolbar(props: ToolbarProps) {
       />
   );
   const currentWorktreeName = currentWorktree?.path.split(/[\\/]/).pop() ?? props.repository.name;
+  const inLinkedWorktree = currentWorktree?.main === false;
   const worktreeControl = (
       <SearchablePicker
         groups={[{ id: 'worktrees', label: 'Worktrees', items: props.worktrees.map((item) => ({ item, agents: agentsAt(props.worktreeAgents, item.path), createdBy: creatorOf(props.worktreeAgents, item.path) })).map(({ item, agents, createdBy }) => ({
@@ -494,10 +495,11 @@ export const Toolbar = memo(function Toolbar(props: ToolbarProps) {
         value={currentWorktree?.path ?? props.repository.path}
         onValueChange={props.onWorktree}
         label={mobile ? 'Select worktree' : `Select worktree, in ${currentWorktreeName}`}
-        triggerLabel={mobile ? currentWorktreeName : String(props.worktrees.length)}
-        {...(mobile ? {} : { triggerHint: `Worktree: ${currentWorktreeName}`, triggerIndicator: <span className="hidden" />, align: 'start' as const })}
+        // The main worktree has the repository's name beside it already; another one says which it is.
+        triggerLabel={mobile || inLinkedWorktree ? currentWorktreeName : String(props.worktrees.length)}
+        {...(mobile ? {} : { triggerHint: `Worktree: ${currentWorktreeName}${inLinkedWorktree ? ` · ${props.worktrees.length} worktrees` : ''}`, triggerIndicator: <span className="hidden" />, align: 'start' as const })}
         icon={<IconHierarchy2 />}
-        triggerClassName={mobile ? 'max-w-[190px]' : 'toolbar-worktree-count'}
+        triggerClassName={mobile ? 'max-w-[190px]' : 'toolbar-segment toolbar-segment-worktree'}
         placeholder="Search worktrees…"
         management={[{ label: 'Manage worktrees…', onClick: () => openRefsManager('worktrees') }]}
         disabled={refsBusy}
@@ -527,16 +529,18 @@ export const Toolbar = memo(function Toolbar(props: ToolbarProps) {
       </div>
       <span className="toolbar-brand-divider" aria-hidden="true" />
       <div className="toolbar-crumbs">
+        {/* One box says where you are, each part with its own menu. */}
+        <div className="toolbar-context">
         {repositoryControl}
         {props.worktrees.length > 1 && worktreeControl}
-        <span className="toolbar-crumb-separator" aria-hidden="true">/</span>
         {branchControl}
-        {props.upstreamMismatch && (
-          <span className="toolbar-upstream-chip"><span className="sr-only">Tracks </span><span aria-hidden="true">→ </span>{props.upstreamMismatch.remote}/{props.upstreamMismatch.branch}</span>
-        )}
         {props.branchPullRequest && (
           <BranchPullRequestMenu repositoryId={props.repository.id} key={props.branchPullRequest.url} pullRequest={props.branchPullRequest} onOpenPullRequest={props.onOpenPullRequest}
             newCommits={props.branchPullRequestNewCommits} cleanUp={branchCleanUp} onCleanUp={startCleanUp} onCreatePullRequest={props.onCreatePullRequest} />
+        )}
+        </div>
+        {props.upstreamMismatch && (
+          <span className="toolbar-upstream-chip"><span className="sr-only">Tracks </span><span aria-hidden="true">→ </span>{props.upstreamMismatch.remote}/{props.upstreamMismatch.branch}</span>
         )}
       </div>
       <div className="toolbar-spacer" />

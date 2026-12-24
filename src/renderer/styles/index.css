@@ -336,9 +336,8 @@ html[data-mono-font="departure"] :where(code, kbd, pre, textarea, .status-code, 
   .toolbar-brand svg { width: 17px; height: 18px; flex: none; }
   .toolbar-brand-divider { width: 1px; height: 18px; flex: none; margin-inline: 4px; background: var(--border); }
   .toolbar-crumbs { display: flex; min-width: 0; flex: 0 1 auto; align-items: center; gap: 2px; }
-  .toolbar-crumb-separator { flex: none; color: var(--muted-foreground); font-size: var(--text-ui); }
   /* The branch tracks an upstream with another name: a push wouldn't land on its own branch. */
-  .toolbar-upstream-chip { flex: none; margin-left: 2px; padding: 1px 6px; border-radius: 999px; background: color-mix(in oklch, var(--warning) 14%, transparent); color: var(--warning); font-family: var(--font-mono); font-size: var(--text-meta); white-space: nowrap; }
+  .toolbar-upstream-chip { flex: none; margin-left: 4px; padding: 1px 6px; border-radius: 999px; background: color-mix(in oklch, var(--warning) 14%, transparent); color: var(--warning); font-family: var(--font-mono); font-size: var(--text-meta); white-space: nowrap; }
   .app-name { white-space: nowrap; }
   .app-name-dev { font-weight: var(--weight-strong); color: var(--foreground); background-image: repeating-linear-gradient(135deg, var(--dev-stripe-foreground) 0 .18em, var(--dev-stripe-yellow) .18em .36em); background-clip: text; -webkit-text-fill-color: transparent; -webkit-text-stroke: .35px color-mix(in oklch, var(--foreground) 65%, transparent); }
   .toolbar-spacer { min-width: 16px; flex: 1; }
@@ -2297,16 +2296,25 @@ html .mobile-float .mobile-main-action.pr-primary-progress:disabled { background
   .pull-item .pull-open-external, .pull-item .pull-open-external:hover { position: absolute; top: 50%; right: 6px; background: var(--secondary); translate: 0 -50%; }
 }
 
-/* Breadcrumb triggers in the top bar are text with a hover background. Unlayered
-   like the picker rules above, because they replace the trigger's utility classes. */
-.toolbar-crumb { flex: 0 1 auto; gap: 3px; border-color: transparent; background: transparent; font-weight: var(--weight-strong); }
-.toolbar-crumb:hover, .toolbar-crumb[aria-expanded="true"] { background: var(--row-hover); }
-.toolbar-crumb-repository { max-width: 240px; flex-shrink: 0; gap: 6px; background: var(--muted); }
-.toolbar-crumb-repository:hover, .toolbar-crumb-repository[aria-expanded="true"] { background: color-mix(in oklch, var(--foreground) 11%, transparent); }
-.toolbar-crumb:not(.toolbar-crumb-repository) { color: var(--muted-foreground); font-weight: var(--weight-regular); }
-.toolbar-worktree-count { flex: none; gap: 4px; border-color: transparent; background: transparent; padding-inline: 6px; color: var(--muted-foreground); font-size: var(--text-meta); }
-.toolbar-worktree-count:hover, .toolbar-worktree-count[aria-expanded="true"] { background: var(--row-hover); color: var(--foreground); }
-.toolbar-crumb-chevron { width: 12px; height: 12px; color: var(--muted-foreground); }
+/* The top bar's box: repository, worktree, branch, and its pull request side by side, each a
+   button of its own. Unlayered like the picker rules above, because they replace the trigger's
+   utility classes. */
+.toolbar-context { display: flex; min-width: 0; height: 28px; overflow: hidden; border-radius: var(--radius-md); background: var(--muted); }
+.toolbar-context .toolbar-branch-pr-group { gap: 0; }
+.toolbar-context :is(.toolbar-segment, .toolbar-branch-pr, .pr-stack-trigger) { position: relative; height: 28px; border: 0; border-radius: 0; background: transparent; padding: 0 8px; }
+.toolbar-context :is(.toolbar-segment, .toolbar-branch-pr, .pr-stack-trigger):is(:hover, [aria-expanded="true"], [data-popup-open]) { background: color-mix(in oklch, var(--foreground) 11%, transparent); }
+/* The box clips what leaves it, so the focus ring stays inside its part. */
+.toolbar-context :is(.toolbar-segment, .toolbar-branch-pr, .pr-stack-trigger):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; box-shadow: none; }
+.toolbar-context :is(.toolbar-segment:not(.toolbar-segment-repository), .toolbar-branch-pr, .pr-stack-trigger)::before { content: ''; position: absolute; top: 6px; bottom: 6px; left: 0; width: 1px; background: color-mix(in oklch, var(--foreground) 16%, transparent); }
+.toolbar-segment { gap: 5px; color: var(--muted-foreground); font-weight: var(--weight-regular); }
+.toolbar-segment:is(:hover, [aria-expanded="true"]) { color: var(--foreground); }
+.toolbar-segment svg:not([class*='size-']) { width: 14px; height: 14px; }
+.toolbar-segment svg.toolbar-segment-chevron { width: 12px; height: 12px; color: var(--muted-foreground); }
+.toolbar-segment-repository { max-width: 240px; flex: none; gap: 6px; color: var(--foreground); font-weight: var(--weight-strong); }
+/* Short of room, the worktree gives way before the branch. */
+.toolbar-segment-worktree { min-width: 72px; max-width: 160px; flex: 0 4 auto; }
+.toolbar-segment-branch { min-width: 72px; flex: 0 1 auto; }
+.toolbar-context .toolbar-pr-tag.neutral { background: color-mix(in oklch, var(--foreground) 10%, transparent); }
 /* A select on one line of text, for rows and filters where a box would be noise. */
 .plain-select { width: auto; max-width: 100%; height: 28px; border-color: transparent; background: transparent; padding-inline: 8px; font-weight: var(--weight-regular); }
 .plain-select:hover, .plain-select[aria-expanded="true"] { background: var(--row-hover); }
