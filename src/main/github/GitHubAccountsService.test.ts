@@ -91,7 +91,7 @@ describe('GitHub account inventory and repository policy', () => {
     expect(f.run.mock.calls).toHaveLength(calls);
     const saved = await new GitHubStatusStore(f.statusFile).load();
     // The first check adopts the only authenticated account as the default.
-    expect({ ...saved, defaultLogin: 'bob', repositoryAccounts: [] }).toEqual(first);
+    expect({ ...saved, defaultLogin: 'bob', repositoryAccounts: [], organizations: [] }).toEqual(first);
   });
 
   it('keeps saved global and environment authentication distinct', async () => {
@@ -350,8 +350,8 @@ describe('OpenTig default account', () => {
     await f.accounts.setDefaultAccount('alice');
     expect(authenticated.auth.env?.GH_TOKEN).toBe(token('bob'));
     expect(f.accounts.selection({ ...repo, id: 'worktree', path: '/fixture/worktree' })).toEqual({ mode: 'default' });
-    expect(f.accounts.resolve(repo)).toEqual({ login: 'alice', source: 'default' });
-    expect(f.accounts.resolve(fixed)).toEqual({ login: 'bob', source: 'repository' });
+    expect(f.accounts.resolve(repo, remote)).toEqual({ login: 'alice', source: 'default' });
+    expect(f.accounts.resolve(fixed, remote)).toEqual({ login: 'bob', source: 'repository' });
     expect(f.accounts.revisionFor(repo)).toBeGreaterThan(reviewed);
     expect(f.accounts.revisionFor(fixed)).toBe(fixedRevision);
     f.setActive('bob');
@@ -365,18 +365,50 @@ describe('OpenTig default account', () => {
     const f = await fixture({ https: true });
     await f.accounts.setDefaultAccount('bob');
     await f.accounts.setSelection(repo, { mode: 'git' });
-    expect(f.accounts.resolve(repo)).toEqual({ login: null, source: 'git' });
+    expect(f.accounts.resolve(repo, remote)).toEqual({ login: null, source: 'git' });
     const authenticated = await f.accounts.authenticate(repo, 'https://github.com/org/demo.git', 'org/demo', 'read');
     expect(authenticated.context).toMatchObject({ login: 'alice', source: 'global' });
   });
   it('adopts the first authenticated account as the default once and keeps it when the active gh account changes', async () => {
     const f = await fixture({ https: true });
-    expect(f.accounts.resolve(repo)).toEqual({ login: null, source: 'git' });
+    expect(f.accounts.resolve(repo, remote)).toEqual({ login: null, source: 'git' });
     expect((await f.accounts.status(true)).defaultLogin).toBe('bob');
-    expect(f.accounts.resolve(repo)).toEqual({ login: 'bob', source: 'default' });
+    expect(f.accounts.resolve(repo, remote)).toEqual({ login: 'bob', source: 'default' });
     f.setActive('alice');
     await f.accounts.status(true);
     expect(f.settings.githubDefaultLogin).toBe('bob');
+  });
+  it('follows its own account, its organization’s, the one its address names, the one found for it, then the default', async () => {
+    const f = await fixture({ https: true });
+    const address = 'https://bob@github.com/organisation/demo.git';
+    const uses = (url = address) => { const { login, source } = f.accounts.resolve(repo, url); return `${login} ${source}`; };
+    await f.accounts.status(true);
+    await f.accounts.setDefaultAccount('carol');
+    await f.accounts.setSelection(repo, { mode: 'account', host: 'github.com', login: 'dave', detected: true });
+    expect(uses('https://github.com/organisation/demo.git')).toBe('dave detected');
+    expect(uses()).toBe('bob address');
+    // alice needs to connect again, so an address naming her doesn't choose her.
+    expect(uses('https://alice@github.com/organisation/demo.git')).toBe('dave detected');
+    const reviewed = f.accounts.revisionFor(repo);
+    const status = await f.accounts.setOrganizationAccount('Organisation', 'erin');
+    expect(status.organizations).toEqual([{ owner: 'Organisation', login: 'erin', repositories: 0 }]);
+    expect(uses()).toBe('erin organization');
+    // An SSH remote belongs to its organization too, once its configuration says it is on GitHub.
+    expect(f.accounts.resolve(repo, remote, 'organisation/demo').login).toBe('erin');
+    expect(f.accounts.revisionFor(repo)).toBeGreaterThan(reviewed);
+    await f.accounts.setSelection(repo, { mode: 'account', host: 'github.com', login: 'frank' });
+    expect(uses()).toBe('frank repository');
+    const own = f.accounts.revisionFor(repo);
+    await f.accounts.setOrganizationAccount('organisation', null);
+    expect(f.accounts.revisionFor(repo)).toBe(own);
+    expect(f.accounts.context(repo, address, 'organisation/demo').inherited).toEqual({ login: 'bob', source: 'address' });
+  });
+  it('never replaces an organization’s account with another that has access', async () => {
+    const f = await fixture({ https: true, accessFor: ['bob'] });
+    await f.accounts.setDefaultAccount('bob');
+    await f.accounts.setOrganizationAccount('organisation', 'alice');
+    expect(await f.accounts.adoptAccountWithAccess(repo, 'https://github.com/organisation/demo.git', 'organisation/demo', 'test')).toBeNull();
+    expect(f.accounts.resolve(repo, 'https://github.com/organisation/demo.git')).toEqual({ login: 'alice', source: 'organization' });
   });
   it('rejects a repository choice changed since it was reviewed', async () => {
     const f = await fixture({ https: true });
@@ -389,7 +421,7 @@ describe('OpenTig default account', () => {
     const f = await fixture({ https: true, missing: true });
     await f.accounts.setDefaultAccount('bob');
     await expect(f.accounts.authenticate(repo, 'https://github.com/org/demo.git', 'org/demo', 'read')).rejects.toThrow();
-    expect(f.accounts.resolve(repo)).toMatchObject({ login: 'bob' });
+    expect(f.accounts.resolve(repo, remote)).toMatchObject({ login: 'bob' });
     const tokenCalls = f.run.mock.calls.filter(([, args]) => args[0] === 'auth' && args[1] === 'token');
     expect(tokenCalls.every(([, args]) => args.at(-1) === 'bob')).toBe(true);
   });
@@ -458,7 +490,7 @@ describe('finding an account with access', () => {
     f.changed.mockClear();
     expect(await f.service.listPullRequests('repo', ['OPEN'])).toEqual([]);
     expect(f.accounts.selection(repo)).toEqual({ mode: 'account', host: 'github.com', login: 'bob', detected: true });
-    expect(f.accounts.resolve(repo)).toEqual({ login: 'bob', source: 'detected' });
+    expect(f.accounts.resolve(repo, remote)).toEqual({ login: 'bob', source: 'detected' });
     expect(f.changed).toHaveBeenCalledWith(repo, false, { login: 'bob', previousLogin: 'alice' });
     const prCalls = f.run.mock.calls.filter(([, args]) => args[0] === 'pr' && args[1] === 'list');
     expect(prCalls.at(-1)?.[2]?.env?.GH_TOKEN).toBe(token('bob'));
@@ -479,7 +511,7 @@ describe('finding an account with access', () => {
     expect(none.accounts.selection(repo)).toEqual({ mode: 'default' });
     const owned = await fixture({ https: true, accessFor: ['bob'] });
     await owned.accounts.setDefaultAccount('bob');
-    expect(await owned.accounts.adoptAccountWithAccess(repo, 'organisation/demo', 'test')).toBeNull();
+    expect(await owned.accounts.adoptAccountWithAccess(repo, remote, 'organisation/demo', 'test')).toBeNull();
     expect(owned.accounts.selection(repo)).toEqual({ mode: 'default' });
   });
 });

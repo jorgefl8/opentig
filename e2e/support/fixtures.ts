@@ -39,6 +39,8 @@ export interface StandInPullRequest {
 /** What the stand-in GitHub CLI answers with: the signed-in account, the repository and its open pull requests. */
 export interface GitHubWorld {
   login: string;
+  /** Other accounts connected in GitHub CLI, besides the active `login`. */
+  otherLogins?: string[];
   nameWithOwner: string;
   pulls: StandInPullRequest[];
   /** The clone whose Git answers `gh pr diff`, as GitHub's own diff would. */

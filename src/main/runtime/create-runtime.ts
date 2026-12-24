@@ -86,6 +86,8 @@ export async function createOpenTigRuntime(
   const githubAccounts = new GitHubAccountsService(cliResolver, cliRunner, git, settings,
     new GitHubStatusStore(path.join(path.dirname(options.settingsPath), 'github-status.json')),
     (repository, defaultOnly, detected) => runtime?.publishGitHubAccountsChange(repository?.commonDir, defaultOnly, detected));
+  // Known before the first read, which an address that names an account depends on.
+  await githubAccounts.ready();
   const gitAccess = new RepositoryGitAccess(git, repositories, githubAccounts, cliRunner);
   gitAccess.install();
   operations.access = gitAccess;

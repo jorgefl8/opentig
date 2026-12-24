@@ -1,4 +1,4 @@
-import type { AccessCheck, RepositoryAccess } from '@shared/repository-access';
+import type { AccessCheck, PublicationContext, RepositoryAccess } from '@shared/repository-access';
 import type { GitHubRepositoryAccount } from '@shared/github-accounts';
 import { formatDateTime } from '@shared/date-format';
 import { publicationDestination } from '@/features/refs/publication-context';
@@ -19,12 +19,21 @@ export function gitHttpsModeLabel(mode: 'managed' | 'external', login: string | 
 export function accountSourceLabel(source: GitHubRepositoryAccount['source']): string {
   switch (source) {
     case 'repository': return 'Chosen for this repository';
+    case 'organization': return 'Chosen for its organization';
+    case 'address': return 'Named by the repository’s address';
     case 'detected': return 'Chosen automatically for this repository';
     case 'default': return 'Default account';
     case 'ssh': return 'Git’s own credentials · identity verified through SSH';
     case 'environment': return 'Credentials from the backend environment';
     default: return 'Active GitHub CLI credentials';
   }
+}
+
+/** Why fetch and push don't use the repository's account although it has one. */
+export function externalDestinationReason(publication: Pick<PublicationContext, 'urls' | 'embeddedCredentials'>): string {
+  if (publication.embeddedCredentials) return 'This address carries a password or token, so Git uses it.';
+  if (publication.urls[0]?.startsWith('https://github.com/')) return `This address names a user who isn’t connected in OpenTig, so Git uses its own credentials on ${gitCredentialsLocation()}.`;
+  return `This destination isn’t GitHub HTTPS, so Git uses its own credentials or SSH key on ${gitCredentialsLocation()}.`;
 }
 
 export function gitCredentialsLocation(): string {

@@ -19,12 +19,30 @@ export const DEFAULT_GITHUB_ACCOUNT: GitHubAccountSelection = { mode: 'default' 
 export interface GitHubAccountDetection { login: string; previousLogin: string | null }
 
 /** Where the account a repository uses comes from. */
-export type GitHubAccountSource = 'repository' | 'detected' | 'default' | 'git';
+export type GitHubAccountSource = 'repository' | 'organization' | 'address' | 'detected' | 'default' | 'git';
+export interface ResolvedGitHubAccount { login: string | null; source: GitHubAccountSource }
 
-/** The account a selection uses; without a default account, `default` falls back to Git's own credentials. */
-export function resolveGitHubAccount(selection: GitHubAccountSelection, defaultLogin: string | null): { login: string | null; source: GitHubAccountSource } {
-  if (selection.mode === 'account') return { login: selection.login, source: selection.detected ? 'detected' : 'repository' };
-  if (selection.mode === 'default' && defaultLogin) return { login: defaultLogin, source: 'default' };
+/** What applies to a repository that doesn't choose its own account. */
+export interface InheritedGitHubAccounts {
+  defaultLogin: string | null;
+  /** The account chosen for the organization or user that owns the repository. */
+  organizationLogin?: string | null;
+  /** The connected account the remote's address names, as in `https://alice@github.com/…`. */
+  addressLogin?: string | null;
+}
+
+/**
+ * The account a repository uses, from the most specific choice to the least:
+ * its own, its organization's, the one its address names, the one OpenTig found
+ * for it, and the default. Without any, Git keeps its own credentials.
+ */
+export function resolveGitHubAccount(selection: GitHubAccountSelection, { defaultLogin, organizationLogin, addressLogin }: InheritedGitHubAccounts): ResolvedGitHubAccount {
+  if (selection.mode === 'git') return { login: null, source: 'git' };
+  if (selection.mode === 'account' && !selection.detected) return { login: selection.login, source: 'repository' };
+  if (organizationLogin) return { login: organizationLogin, source: 'organization' };
+  if (addressLogin) return { login: addressLogin, source: 'address' };
+  if (selection.mode === 'account') return { login: selection.login, source: 'detected' };
+  if (defaultLogin) return { login: defaultLogin, source: 'default' };
   return { login: null, source: 'git' };
 }
 
@@ -40,6 +58,11 @@ export function parseStoredGitHubAccount(value: unknown): GitHubAccountSelection
   // Unknown fields, including the former Git mode, are dropped by the schema.
   const parsed = githubAccountSelectionSchema.safeParse(value);
   return parsed.success ? parsed.data : null;
+}
+
+/** Whether the user chose what this repository uses, so nothing it would follow otherwise changes it. */
+export function hasOwnGitHubAccount(selection: GitHubAccountSelection): boolean {
+  return selection.mode === 'git' || (selection.mode === 'account' && !selection.detected);
 }
 
 /** Git common directories identify repositories across their worktrees. */
@@ -61,6 +84,8 @@ export interface GitHubAccountsStatus {
   /** OpenTig default for repositories without their own account; independent of the active gh account. */
   defaultLogin?: string | null;
   repositoryAccounts?: Array<{ repositoryId: string; name: string; login: string | null; source: GitHubAccountSource }>;
+  /** Owners on GitHub of the registered repositories, and any other with an account; `login` is the account chosen for it. */
+  organizations?: Array<{ owner: string; login: string | null; repositories: number }>;
   installationStatus: 'unchecked' | 'available' | 'not-found' | 'not-executable' | 'incompatible' | 'inspection-failed';
   version?: string;
   accounts: GitHubAccount[];
@@ -72,6 +97,8 @@ export interface GitHubAccountsStatus {
 
 export interface GitHubRepositoryAccount {
   selection: GitHubAccountSelection;
+  /** What the repository uses without an account of its own. */
+  inherited?: ResolvedGitHubAccount;
   nameWithOwner: string | null;
   /** The account OpenTig uses for this repository, or the verified identity of Git's own credentials. */
   login: string | null;

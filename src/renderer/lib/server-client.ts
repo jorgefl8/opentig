@@ -231,6 +231,7 @@ export function createOpenTigServerClient(options: ServerClientOptions = {}): Op
     },
     github: {
       setDefaultAccount: (login) => invoke(IPC.githubSetDefaultAccount, login),
+      setOrganizationAccount: (owner, login) => invoke(IPC.githubSetOrganizationAccount, owner, login),
       accountsStatus: (forceRefresh) => invoke(IPC.githubAccountsStatus, forceRefresh),
       repositoryAccount: (repositoryId, forceRefresh) => invoke(IPC.githubRepositoryAccount, repositoryId, forceRefresh),
       setRepositoryAccount: (repositoryId, selection, expectedRevision) => expectedRevision === undefined ? invoke(IPC.githubSetRepositoryAccount, repositoryId, selection) : invoke(IPC.githubSetRepositoryAccount, repositoryId, selection, expectedRevision),

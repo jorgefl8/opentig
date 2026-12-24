@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import os from 'node:os';
-import { DEFAULT_GITHUB_ACCOUNT, githubRepositoryKey, resolveGitHubAccount, type GitHubAccountDetection, type GitHubAccountSource, type GitHubAccountsStatus, type GitHubAccountSelection, type GitHubRepositoryAccount } from '../../shared/github-accounts';
+import { DEFAULT_GITHUB_ACCOUNT, githubRepositoryKey, hasOwnGitHubAccount, resolveGitHubAccount, type GitHubAccount, type GitHubAccountDetection, type GitHubAccountsStatus, type GitHubAccountSelection, type GitHubRepositoryAccount, type ResolvedGitHubAccount } from '../../shared/github-accounts';
 import { GhOperationError } from '../../shared/errors';
 import type { RepositoryInfo } from '../../shared/contracts';
 import type { CliCandidate, CliResolver } from '../ai/CliResolver';
@@ -12,10 +12,14 @@ import type { GitHubStatusStore } from '../persistence/GitHubStatusStore';
 import { accountAuthentication, GH_ENV, GH_PRIVATE_ENV, identifySshAccount, redactCommandToken, type GitHubCommandAuth } from './GitHubAccountAuth';
 import { GITHUB_LOGIN, parseGitHubAuthStatus } from './GitHubAuthStatusParser';
 import { classifyFailure } from './GitHubFailure';
-import { parseSshRemote } from './GitHubRemoteParser';
+import { addressUser, parseGitHubRemote, parseSshRemote } from './GitHubRemoteParser';
+import { readGitHubRemote } from './GitHubRemote';
+import { managedGitHubPath } from '../git/GitCredentialBroker';
 import { notePerformance } from '../performance/PerformanceLog';
 
 const CACHE_MS = 60_000;
+/** Repositories whose remote is read at once to list who uses each account. */
+const REMOTE_READS = 4;
 /**
  * How long an account's token is reused. It is held in this process's memory
  * only: never saved, logged, or sent to a client, and dropped at once when an
@@ -26,9 +30,13 @@ export const TOKEN_REUSE_MS = 5 * 60_000;
 const emptyStatus = (): GitHubAccountsStatus => ({ installationStatus: 'unchecked', accounts: [], activeLogin: null,
   environment: { present: false, login: null, state: 'unknown' }, checkedAt: null });
 
+export interface AccountRules { defaultLogin: string | null; organizations: Array<{ owner: string; login: string }>; accounts: GitHubAccount[] }
+
 export class GitHubAccountsService {
   private inventory: GitHubAccountsStatus | null = null;
-  private loading: Promise<GitHubAccountsStatus> | null = null;
+  private stored: Promise<void> | null = null;
+  private readonly remotes = new Map<string, { at: number; url: string }>();
+  private loading: Promise<void> | null = null;
   private checking: Promise<GitHubAccountsStatus> | null = null;
   private detection: { at: number; promise: Promise<CliDetection> } | null = null;
   private revision = 0;
@@ -38,7 +46,7 @@ export class GitHubAccountsService {
   revisionFor(repository: RepositoryInfo): number {
     const selection = this.selection(repository);
     return Math.max(this.revisions.get(githubRepositoryKey(repository.commonDir)) ?? 0,
-      selection.mode === 'default' ? this.defaultRevision : 0);
+      hasOwnGitHubAccount(selection) ? 0 : this.defaultRevision);
   }
   private contexts = new Map<string, { remote: string; value: GitHubRepositoryAccount }>();
   private ssh = new Map<string, { at: number; promise: Promise<string | null> }>();
@@ -69,22 +77,58 @@ export class GitHubAccountsService {
     }
   }
 
-  status(force = false): Promise<GitHubAccountsStatus> {
-    if (force) {
-      this.checking ??= this.check().finally(() => { this.checking = null; });
-      return this.checking.then((value) => ({ ...structuredClone(value), ...this.accountPreferences() }));
-    }
-    this.loading ??= (async () => {
-      this.inventory ??= await this.store?.load() ?? emptyStatus();
-      await this.adoptDefault(this.inventory);
-      return this.inventory;
-    })();
-    return this.loading.then(() => ({ ...structuredClone(this.inventory ?? emptyStatus()), ...this.accountPreferences() }));
+  async status(force = false): Promise<GitHubAccountsStatus> {
+    if (force) this.remotes.clear();
+    const value = await this.savedAccounts(force);
+    const usage = await this.accountUsage();
+    return { ...value, defaultLogin: this.settings?.githubDefaultLogin ?? null, ...usage };
   }
 
-  private accountPreferences() {
-    return { defaultLogin: this.settings?.githubDefaultLogin ?? null,
-      repositoryAccounts: this.settings?.githubRepositoryAccounts ?? [] };
+  /** The accounts last found in GitHub CLI, or found now when `force`. */
+  private savedAccounts(force = false): Promise<GitHubAccountsStatus> {
+    if (force) {
+      this.checking ??= this.check().finally(() => { this.checking = null; });
+      return this.checking.then((value) => structuredClone(value));
+    }
+    this.loading ??= (async () => {
+      await this.ready();
+      await this.adoptDefault(this.inventory!);
+    })();
+    return this.loading.then(() => structuredClone(this.inventory ?? emptyStatus()));
+  }
+
+  /** Resolves once the accounts saved from the last check are known, which an address naming one needs. */
+  ready(): Promise<void> {
+    this.stored ??= (async () => {
+      const saved = this.inventory ? null : await this.store?.load().catch(() => null) ?? null;
+      this.inventory ??= saved ?? emptyStatus();
+    })();
+    return this.stored;
+  }
+
+  /** Which account each registered repository uses, and the organizations they belong to. */
+  private async accountUsage(): Promise<Pick<GitHubAccountsStatus, 'repositoryAccounts' | 'organizations'>> {
+    const repositories = this.settings?.githubRepositories ?? [];
+    const waiting = [...repositories];
+    await Promise.all(Array.from({ length: REMOTE_READS }, async () => {
+      for (let repository = waiting.shift(); repository; repository = waiting.shift()) {
+        const key = githubRepositoryKey(repository.commonDir);
+        const known = this.remotes.get(key);
+        if (!known || Date.now() - known.at > CACHE_MS) this.remotes.set(key, { at: Date.now(), url: (await readGitHubRemote(this.git, repository.path)).url });
+      }
+    }));
+    const organizations = new Map((this.settings?.githubOrganizationAccounts ?? []).map(({ owner, login }) =>
+      [owner.toLowerCase(), { owner, login: login as string | null, repositories: 0 }]));
+    const repositoryAccounts = repositories.map((repository) => {
+      const remote = this.remotes.get(githubRepositoryKey(repository.commonDir))?.url ?? '';
+      const owner = parseGitHubRemote(remote)?.nameWithOwner.split('/')[0];
+      if (owner) {
+        const known = organizations.get(owner.toLowerCase()) ?? { owner, login: null, repositories: 0 };
+        organizations.set(owner.toLowerCase(), { ...known, repositories: known.repositories + 1 });
+      }
+      return { repositoryId: repository.id, name: repository.repositoryName || repository.name, ...this.resolve(repository, remote) };
+    });
+    return { repositoryAccounts, organizations: [...organizations.values()].sort((a, b) => a.owner.localeCompare(b.owner)) };
   }
 
   /**
@@ -109,9 +153,47 @@ export class GitHubAccountsService {
     return this.settings?.githubAccount(repository.commonDir) ?? { ...DEFAULT_GITHUB_ACCOUNT };
   }
 
-  /** The account a repository uses for GitHub and HTTPS Git, or null for Git's own credentials. */
-  resolve(repository: RepositoryInfo): { login: string | null; source: GitHubAccountSource } {
-    return resolveGitHubAccount(this.selection(repository), this.settings?.githubDefaultLogin ?? null);
+  /**
+   * The account a repository uses for GitHub and HTTPS Git at `remote`, or null
+   * for Git's own credentials. The destination decides, not only the repository:
+   * a fork of an organization's repository pushes to its own owner.
+   */
+  resolve(repository: Pick<RepositoryInfo, 'commonDir'>, remote: string, nameWithOwner?: string | null): ResolvedGitHubAccount {
+    return this.resolveSelection(this.settings?.githubAccount(repository.commonDir) ?? DEFAULT_GITHUB_ACCOUNT, remote, nameWithOwner);
+  }
+
+  /** `nameWithOwner` is for remotes that only their SSH configuration links to GitHub. */
+  private resolveSelection(selection: GitHubAccountSelection, remote: string, nameWithOwner?: string | null, rules = this.accountRules()): ResolvedGitHubAccount {
+    const owner = (nameWithOwner ?? parseGitHubRemote(remote)?.nameWithOwner)?.split('/')[0]?.toLowerCase();
+    const user = addressUser(remote)?.toLowerCase();
+    return resolveGitHubAccount(selection, {
+      defaultLogin: rules.defaultLogin,
+      organizationLogin: rules.organizations.find(item => item.owner.toLowerCase() === owner)?.login ?? null,
+      // As GitHub CLI spells it, and only when that account is connected.
+      addressLogin: rules.accounts.find(account => account.state === 'authenticated' && account.login.toLowerCase() === user)?.login ?? null,
+    });
+  }
+
+  /**
+   * The account that authenticates Git at this address, or null when Git keeps
+   * its own credentials. An address naming a user who isn't connected keeps
+   * them too, unless an account was chosen for the repository or its
+   * organization: Git may hold credentials for that user.
+   */
+  gitAccount(repository: Pick<RepositoryInfo, 'commonDir'> | null, url: string): ResolvedGitHubAccount {
+    const selection = repository ? this.settings?.githubAccount(repository.commonDir) : undefined;
+    return this.gitAccountFor(selection ?? DEFAULT_GITHUB_ACCOUNT, url, this.accountRules());
+  }
+
+  /** The choices that decide accounts, as they are now: an operation under way keeps the ones it began with. */
+  accountRules(): AccountRules {
+    return { defaultLogin: this.settings?.githubDefaultLogin ?? null, organizations: this.settings?.githubOrganizationAccounts ?? [], accounts: this.inventory?.accounts ?? [] };
+  }
+
+  gitAccountFor(selection: GitHubAccountSelection, url: string, rules: AccountRules): ResolvedGitHubAccount {
+    const resolved = this.resolveSelection(selection, url, null, rules);
+    const followsAddress = resolved.source === 'default' || resolved.source === 'detected';
+    return managedGitHubPath(url) && !(followsAddress && addressUser(url)) ? resolved : { login: null, source: 'git' };
   }
 
   /** The account new repositories follow, or null when Git keeps its own credentials. */
@@ -137,8 +219,8 @@ export class GitHubAccountsService {
     const cached = this.contexts.get(repository.id);
     if (cached?.remote === remote && cached.value.revision === this.revisionFor(repository)) return structuredClone(cached.value);
     const selection = this.selection(repository);
-    const resolved = this.resolve(repository);
-    return { selection, nameWithOwner, login: resolved.login, source: resolved.login ? resolved.source : null,
+    const resolved = this.resolve(repository, remote, nameWithOwner);
+    return { selection, inherited: this.resolveSelection(DEFAULT_GITHUB_ACCOUNT, remote, nameWithOwner), nameWithOwner, login: resolved.login, source: resolved.login ? resolved.source : null,
       state: 'unchecked', checkedAt: null, revision: this.revisionFor(repository) };
   }
 
@@ -162,8 +244,8 @@ export class GitHubAccountsService {
     const cached = this.access.get(key);
     if (cached && Date.now() - cached.at < CACHE_MS) return cached.promise;
     const promise = (async () => {
-      let inventory = await this.status();
-      if (!inventory.accounts.some(account => account.state === 'authenticated')) inventory = await this.status(true);
+      let inventory = await this.savedAccounts();
+      if (!inventory.accounts.some(account => account.state === 'authenticated')) inventory = await this.savedAccounts(true);
       const detection = await this.detect(false, true);
       const executable = detection.candidate;
       if (detection.state !== 'available' || !executable) return [];
@@ -190,13 +272,13 @@ export class GitHubAccountsService {
    * For a repository following the default account, chooses a connected
    * account that can access it when the default cannot, and saves it as the
    * repository's account. Returns the chosen login, or null when nothing changed:
-   * the repository has its own account, the default already has access, no
+   * another account was chosen for it, the default already has access, no
    * account has access, or the choice changed meanwhile.
    */
-  async adoptAccountWithAccess(repository: RepositoryInfo, nameWithOwner: string, operation: string): Promise<string | null> {
-    if (this.selection(repository).mode !== 'default') return null;
+  async adoptAccountWithAccess(repository: RepositoryInfo, remote: string, nameWithOwner: string, operation: string): Promise<string | null> {
+    const { login: previousLogin, source } = this.resolve(repository, remote, nameWithOwner);
+    if (this.selection(repository).mode !== 'default' || source === 'organization' || source === 'address') return null;
     const revision = this.revisionFor(repository);
-    const previousLogin = this.resolve(repository).login;
     const candidates = await this.accountsWithAccess(nameWithOwner, operation);
     if (!candidates.length || candidates.some(candidate => candidate.login.toLowerCase() === previousLogin?.toLowerCase())) return null;
     if (revision !== this.revisionFor(repository) || this.selection(repository).mode !== 'default') return null;
@@ -211,6 +293,16 @@ export class GitHubAccountsService {
     this.defaultRevision = ++this.revision;
     this.tokens.clear();
     try { await this.settings.setGitHubDefaultLogin(login); }
+    finally { this.notify(); this.changed(undefined, true); }
+    return this.status();
+  }
+
+  async setOrganizationAccount(owner: string, login: string | null): Promise<GitHubAccountsStatus> {
+    if (!this.settings) throw new Error('GitHub account settings are unavailable.');
+    // Like the default account, it concerns the repositories without their own.
+    this.defaultRevision = ++this.revision;
+    this.tokens.clear();
+    try { await this.settings.setGitHubOrganizationAccount(owner, login); }
     finally { this.notify(); this.changed(undefined, true); }
     return this.status();
   }
@@ -300,9 +392,11 @@ export class GitHubAccountsService {
    * GitHub CLI for the token again and waits for an identity checked within the minute.
    */
   async authenticate(repository: RepositoryInfo, remote: string, nameWithOwner: string, operation: string, fresh = false) {
+    await this.ready();
     const revision = this.revisionFor(repository);
     const selection = this.selection(repository);
-    const resolved = this.resolve(repository);
+    const resolved = this.resolve(repository, remote, nameWithOwner);
+    const inherited = this.resolveSelection(DEFAULT_GITHUB_ACCOUNT, remote, nameWithOwner);
     let login: string | null = resolved.login;
     let source: GitHubRepositoryAccount['source'] = resolved.login ? resolved.source : null;
     try {
@@ -335,9 +429,11 @@ export class GitHubAccountsService {
       if (login && login.toLowerCase() !== verified.toLowerCase()) throw new GhOperationError({ code: 'GH_AUTH_REQUIRED', operation,
         message: `The saved credentials for @${login} authenticate a different account. Authenticate @${login} again and check Settings → GitHub.` });
       login = verified;
-      const context: GitHubRepositoryAccount = { selection, nameWithOwner, login, source, state: 'ready', checkedAt: new Date().toISOString(), revision };
+      const context: GitHubRepositoryAccount = { selection, inherited, nameWithOwner, login, source, state: 'ready', checkedAt: new Date().toISOString(), revision };
       if (revision === this.revisionFor(repository)) {
-        const previous = this.contexts.get(repository.id)?.value;
+        // A fork and the repository it came from can use different accounts.
+        const known = this.contexts.get(repository.id);
+        const previous = known?.remote === remote ? known.value : undefined;
         if (previous?.state === 'ready' && previous.revision === revision && (previous.login?.toLowerCase() !== login.toLowerCase() || previous.source !== source)) {
           // External gh/SSH changes discovered by any operation invalidate old-account reads.
           this.invalidate(repository);
@@ -348,7 +444,7 @@ export class GitHubAccountsService {
       return { auth, executable, context };
     } catch (error) {
       const message = error instanceof GhOperationError ? error.message : 'Could not inspect GitHub authentication. Check Settings → GitHub again.';
-      if (revision === this.revisionFor(repository)) this.contexts.set(repository.id, { remote, value: { selection, nameWithOwner, login, source,
+      if (revision === this.revisionFor(repository)) this.contexts.set(repository.id, { remote, value: { selection, inherited, nameWithOwner, login, source,
         state: 'error', checkedAt: new Date().toISOString(), message, revision } });
       if (error instanceof GhOperationError) throw error;
       throw new GhOperationError({ code: 'GH_PROCESS_FAILED', operation, message, retryable: true });
@@ -357,7 +453,8 @@ export class GitHubAccountsService {
 
   /** The account last verified for this repository, including one from the environment or SSH. */
   verifiedLogin(repository: RepositoryInfo): string | null {
-    return this.contexts.get(repository.id)?.value.login ?? this.resolve(repository).login;
+    const context = this.contexts.get(repository.id);
+    return context?.value.login ?? this.resolve(repository, context?.remote ?? '').login;
   }
 
   /**
@@ -412,7 +509,7 @@ export class GitHubAccountsService {
   }
 
   private async check(): Promise<GitHubAccountsStatus> {
-    await this.status();
+    await this.savedAccounts();
     this.refreshAuthentication();
     const checkedAt = new Date().toISOString();
     const detection = await this.detect(true);

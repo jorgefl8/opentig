@@ -14,6 +14,7 @@ import type { CliProcessRunner, CliRunResult } from '../ai/CliProcessRunner';
 import type { CliResolver } from '../ai/CliResolver';
 import type { GitProcess } from '../git/GitProcess';
 import type { RepositoryService } from '../git/RepositoryService';
+import { readGitHubRemote } from './GitHubRemote';
 import { parseGitHubRemote, parseSshRemote } from './GitHubRemoteParser';
 import { GH_ENV, redactCommandToken, type GitHubCommandAuth } from './GitHubAccountAuth';
 import { parsePullRequestLiveState, PR_LIVE_STATE_QUERY } from './PullRequestLiveStateParser';
@@ -390,8 +391,8 @@ export class GitHubService {
 
   private async adoptAccountWithAccess(repositoryId: string): Promise<boolean> {
     try {
-      const { info } = await this.routing(repositoryId);
-      return Boolean(info.nameWithOwner && await this.accounts.adoptAccountWithAccess(this.repositories.get(repositoryId), info.nameWithOwner, 'gh-detect-account'));
+      const { remote, info } = await this.routing(repositoryId);
+      return Boolean(info.nameWithOwner && await this.accounts.adoptAccountWithAccess(this.repositories.get(repositoryId), remote.url, info.nameWithOwner, 'gh-detect-account'));
     } catch { return false; }
   }
 
@@ -424,28 +425,6 @@ export class GitHubService {
     return this.repositoryAccount(repositoryId);
   }
 
-  /**
-   * The remote whose GitHub repository holds the pull requests: the one chosen
-   * with `gh repo set-default` (saved by GitHub CLI as
-   * `remote.<name>.gh-resolved = base`), otherwise `origin`. In a fork whose
-   * `origin` is the fork, that lets PRs come from the upstream repository.
-   */
-  private async remote(repositoryId: string): Promise<{ name: string; url: string }> {
-    const repository = this.repositories.get(repositoryId);
-    const read = { operation: 'github-remote-url', readOnly: true, maxOutputBytes: 64 * 1024 };
-    const url = async (name: string) => {
-      try { return (await this.git.run(repository.path, ['remote', 'get-url', '--', name], read)).stdout.toString('utf8').trim(); }
-      catch { return ''; }
-    };
-    let resolved: string | undefined;
-    try {
-      const output = (await this.git.run(repository.path, ['config', '--get-regexp', '^remote\\..+\\.gh-resolved$'], read)).stdout.toString('utf8');
-      resolved = output.split(/\r?\n/).map(line => /^remote\.(.+)\.gh-resolved\s+base$/.exec(line.trim())?.[1]).find(Boolean);
-    } catch { /* No default chosen with GitHub CLI. */ }
-    const chosen = resolved ? await url(resolved) : '';
-    return chosen ? { name: resolved!, url: chosen } : { name: 'origin', url: await url('origin') };
-  }
-
   /** The GitHub repository of `origin`, when it differs from the PR repository (a fork). */
   private async originRepository(repositoryId: string, nameWithOwner: string): Promise<string | null> {
     const { remote } = await this.routing(repositoryId);
@@ -467,7 +446,7 @@ export class GitHubService {
 
   private routing(repositoryId: string) {
     return this.shareRead(repositoryId, ['routing'], async () => {
-      const remote = await this.remote(repositoryId);
+      const remote = await readGitHubRemote(this.git, this.repositories.get(repositoryId).path);
       return { remote, info: await this.infoForRemote(remote.url) };
     });
   }
