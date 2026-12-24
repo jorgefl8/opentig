@@ -32,6 +32,7 @@ jobs:
       - run: pnpm run verify:packaged-desktop
       - run: pnpm run verify:packaged-server
       - run: ./scripts/verify-windows-install.ps1
+      - run: pnpm run verify:packaged-startup
       - run: pnpm run verify:packaged-utility
       - run: pnpm run verify:packaged-trash
       - run: pnpm run verify:clipboard

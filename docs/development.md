@@ -240,6 +240,10 @@ The one-click installer installs for the current user, creates desktop/Start men
 
 **Existing Squirrel installations are not automatically migrated or removed.** Check installer migration and Windows behavior on Windows before release.
 
+### Start-up verification
+
+`pnpm run verify:packaged-startup` opens the packaged app four times and prints how long each start takes to request its page, paint, and show its interface. It fails if the interface never shows. Pass `--dev` for a Dev package. On Windows the app always opens the real application data, so there it runs only on a disposable GitHub runner, as part of the manual desktop and release workflows. On Linux it uses temporary data and needs a display, such as `xvfb-run`.
+
 ### Native clipboard verification
 
 `pnpm run verify:clipboard` checks native file references, text-path fallbacks, PNG images, and the asynchronous Electron host adapter. On Windows it also reads file drops and images written by Windows Forms. This command replaces the system clipboard; use a disposable desktop or CI session. It runs in the manual Windows desktop and release workflows.

@@ -16,6 +16,7 @@
     "verify:packaged-trash": "electron scripts/verify-packaged-trash.mjs",
     "verify:clipboard": "node scripts/verify-clipboard.mjs",
     "verify:packaged-server": "node scripts/verify-packaged-server.mjs",
+    "verify:packaged-startup": "node scripts/verify-packaged-startup.mjs",
     "verify:packaged-utility": "electron scripts/verify-packaged-utility.mjs",
     "release:pack:headless": "pnpm run build:server && node scripts/pack-headless.mjs",
     "release:inspect:headless": "node scripts/inspect-headless.mjs",
