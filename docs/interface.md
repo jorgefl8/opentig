@@ -2,7 +2,7 @@
 
 [← Documentation](README.md) · [Feature guide](features.md) · [Keyboard shortcuts](features.md#keyboard-shortcuts)
 
-Use **Settings → General** to change themes, fonts, file views, and remote checks. Use **Settings → Shortcuts** to customize keyboard controls.
+Use **Settings → Appearance** for themes and fonts, **Settings → General** for file views and remote checks, and **Settings → Shortcuts** for keyboard controls.
 
 On desktop, navigation, file lists, and the commit composer sit in a resizable sidebar; editors, diffs, commits, PRs, releases, and workflow runs open in the viewer. Phone browsers show one pane at a time. Both clients connect to the same repository backend. Native desktop controls are available only in the desktop app.
 
@@ -30,7 +30,18 @@ The desktop app keeps the last 100 steps of the session. In a browser, the trail
 
 ## Appearance and settings
 
-General settings start with **Getting started**, whose **Repeat onboarding** shows the [start screen and checklist](getting-started.md#first-launch) again, then group controls under **Appearance**, **Files & viewer**, and **Repository sync**. Changes apply immediately and preserve your existing selections.
+Settings lists its pages in groups. Changes apply immediately and preserve your existing selections.
+
+| Group | Pages |
+| --- | --- |
+| **App** | **General**, for lists, the viewer, remote checks, and **Show again** for the [start screen and checklist](getting-started.md#first-launch); **Appearance**; and **Shortcuts** |
+| **Connections** | **GitHub accounts**, **AI assistance**, and **Web access** |
+| **This repository** | The open repository, by name: its GitHub account, commit author, access, and whether AI follows its instructions |
+| **OpenTig** | **About**, with updates and the problem history |
+
+**To find a setting, type in Search settings.** It looks at each setting's name and related words, such as **dark** for the theme. Click a result, or press Enter for the first, to open its page with that setting marked and the keyboard on it, even if it was folded away. Escape clears the search.
+
+**Appearance** has these controls:
 
 | Control | Choices |
 | --- | --- |
@@ -81,7 +92,7 @@ OpenTig starts in **Files** on first use, then reopens your last active section:
 
 ### Remote checks and refresh
 
-Set **Settings → General → Repository sync → Remote check interval** to control periodic checks:
+Set **Settings → General → Check remotes every** to control periodic checks:
 
 | Interval | Behavior |
 | --- | --- |
@@ -198,7 +209,7 @@ Actions that ask first do so in a sheet with the same checks as on desktop: merg
 
 Pull requests and releases scroll as one: the header goes away with the content, and the tabs stick to the top of the screen. On **Code** the header gives way to the tabs alone and the code has its own scroller. Its files start as a list with lines added and removed, under a **Filter files** field; tap one to read its diff.
 
-**Settings opens as a tall sheet.** It leads with the general settings, followed by a row for each other section. Tap a row to drill in, and use the back arrow to return. **Every other dialog is a sheet too:** short ones are as tall as what they ask, and **Branches and worktrees**, **Create pull request** and **Open a repository** fill the screen. The main button is at the bottom with **Cancel** under it, and the two share a row while the keyboard is open.
+**Settings opens as a tall sheet.** It starts with the search and the list of pages. Tap one to open it, and use the back arrow to return. **Shortcuts** isn't listed in a phone browser. **Every other dialog is a sheet too:** short ones are as tall as what they ask, and **Branches and worktrees**, **Create pull request** and **Open a repository** fill the screen. The main button is at the bottom with **Cancel** under it, and the two share a row while the keyboard is open.
 
 The tabs float over the content in a glass bar. The current section shows its name and the others show an icon, with their names still available to screen readers. A dot on **Changes** means the worktree has changes while you are in another section. A dot on **Files** means a file has unsaved edits. Lists and viewers scroll under the bar and leave room at their end, so the last row or line can always be scrolled clear of it. The bar is solid instead of glass when the device asks for reduced transparency, when the browser has no background blur, and on low-end Android phones.
 

@@ -301,8 +301,8 @@ export function WebAccessSettings() {
 
   return (
     <div>
-      {status && <>
-        <SettingRow label="Web access" description={<>Allow paired browsers to use OpenTig. Turning this off disconnects browsers but keeps paired devices.{isBrowser ? '' : ' Enable it again to restore their access; the desktop stays connected.'}</>}>
+      {status && <SettingGroup>
+        <SettingRow label="Web access" description={<>Paired browsers can use OpenTig. Turning it off disconnects them but keeps them paired.{isBrowser ? '' : ' Enable it again to restore their access; the desktop stays connected.'}</>}>
           <button
             type="button"
             role="switch"
@@ -314,35 +314,16 @@ export function WebAccessSettings() {
           ><span /></button>
         </SettingRow>
 
-        <div className="web-access-facts" aria-live="polite">
-          <WebAccessFact label="Server status"><StatusWord tone={STATUS_TONE[status.serverState]}>{STATUS_COPY[status.serverState]}</StatusWord></WebAccessFact>
-          <WebAccessFact label="Actual port"><code>{status.actualPort ?? 'Unavailable'}</code></WebAccessFact>
-          <WebAccessFact label="Listening on"><span>{status.listenerHost ?? (status.listeningOnLan ? 'All network interfaces' : 'This computer (loopback)')}</span></WebAccessFact>
-          <WebAccessFact label="Local endpoint"><Endpoint value={status.localEndpoint} /></WebAccessFact>
-          <SettingRow label="LAN access" description={<>Allow direct connections from the server&apos;s network. A tunnel on the same host works with LAN access off. Changing LAN access reconnects clients.</>}>
-            <button type="button" role="switch" aria-label="LAN access" aria-checked={status.listeningOnLan} className="settings-switch"
-              disabled={!status.webAccessEnabled || action !== null || !ready} onClick={() => isBrowser ? setLanConfirmation(!status.listeningOnLan) : void changeLan(!status.listeningOnLan)}><span /></button>
-          </SettingRow>
-          <WebAccessFact label="LAN endpoints">
-            <div className="web-access-endpoints">
-              {status.networkEndpoints.length === 0
-                ? <span>None detected</span>
-                : status.networkEndpoints.map((endpoint) => <Endpoint key={endpoint} value={endpoint} muted={!status.webAccessEnabled || !status.listeningOnLan} />)}
-            </div>
-          </WebAccessFact>
-        </div>
-
-        <ListenerSettings status={status} disabled={action !== null || !ready} onChange={setStatus} />
 
         {status.restartError && <p className="settings-error" role="alert">{status.restartError}</p>}
 
         {!status.webAccessEnabled && <p className="settings-note">Browser access is paused, including through tunnels. Paired devices are saved; the private desktop session stays connected.</p>}
+        {status.serverState !== 'ready' && <SettingRow label="Server"><StatusWord tone={STATUS_TONE[status.serverState]}>{STATUS_COPY[status.serverState]}</StatusWord></SettingRow>}
+      </SettingGroup>}
 
-      </>}
-
-      {webAccessEnabled && <SettingGroup title="Pair a browser" className="web-access-actions">
+      {webAccessEnabled && <SettingGroup title="Pair a browser" setting="Pair a browser" className="web-access-actions">
         {status && <>
-          <SettingRow label="Destination" description="Choose where to open your five-minute, one-use link.">
+          <SettingRow label="Address" description="Where the link opens. It works once, for five minutes.">
             <fieldset className="plain-options" disabled={action !== null}>
               <legend className="sr-only">Pairing destination</legend>
               {destinations.map(({ value, label }) => (
@@ -361,7 +342,7 @@ export function WebAccessSettings() {
                   onChange={(event) => { setPublicOriginInput(event.target.value); setOriginError(null); }} placeholder="https://git.example.com"
                   aria-invalid={originError !== null} aria-describedby={`web-access-origin-help${originError ? ' web-access-origin-error' : ''}`}
                   maxLength={2_048} disabled={action !== null} autoComplete="off" spellCheck={false} inputMode="url" />
-                <p id="web-access-origin-help" className="settings-note">Your tunnel address, without a path. It will be used in the link and QR. Point your tunnel at the local endpoint shown above.</p>
+                <p id="web-access-origin-help" className="settings-note">Your tunnel address, without a path. It will be used in the link and QR. Point your tunnel at the local endpoint in Network details.</p>
                 {originError && <p id="web-access-origin-error" className="settings-error" role="alert">{originError}</p>}
                 <div className="settings-actions">
                   <Button type="submit" variant="ghost" size="sm" disabled={action !== null || !publicOriginInput.trim()}>Save and use</Button>
@@ -418,8 +399,8 @@ export function WebAccessSettings() {
         )}
       </SettingGroup>}
 
-      <SettingGroup title="Owner sessions">
-        <SettingRow label="Paired browsers" description={<>{isBrowser ? '' : 'Desktop authentication stays private. '}Paired browsers can be renamed or disconnected individually.</>}>
+      <SettingGroup title="Paired browsers">
+        <SettingRow label="Paired browsers" description={<>{isBrowser ? '' : 'Desktop authentication stays private. '}Rename or disconnect one below, or all at once.</>}>
           <Button variant="ghost" size="sm" className="danger-action" onClick={() => setRevokeTarget('all')} disabled={browserSessions.length === 0 || action !== null}>
             Revoke browsers
           </Button>
@@ -450,6 +431,30 @@ export function WebAccessSettings() {
             ))}
         </div>
       </SettingGroup>
+
+      {status && <SettingGroup className="web-access-network">
+        <details className="settings-disclosure">
+          <summary>Network details</summary>
+          <div className="web-access-facts" aria-live="polite">
+            <SettingRow label="LAN access" description={<>Direct connections from the server&apos;s network. A tunnel on the same host doesn&apos;t need it. Changing it reconnects clients.</>}>
+              <button type="button" role="switch" aria-label="LAN access" aria-checked={status.listeningOnLan} className="settings-switch"
+                disabled={!status.webAccessEnabled || action !== null || !ready} onClick={() => isBrowser ? setLanConfirmation(!status.listeningOnLan) : void changeLan(!status.listeningOnLan)}><span /></button>
+            </SettingRow>
+            <WebAccessFact label="Server status"><StatusWord tone={STATUS_TONE[status.serverState]}>{STATUS_COPY[status.serverState]}</StatusWord></WebAccessFact>
+            <WebAccessFact label="Actual port"><code>{status.actualPort ?? 'Unavailable'}</code></WebAccessFact>
+            <WebAccessFact label="Listening on"><span>{status.listenerHost ?? (status.listeningOnLan ? 'All network interfaces' : 'This computer (loopback)')}</span></WebAccessFact>
+            <WebAccessFact label="Local endpoint"><Endpoint value={status.localEndpoint} /></WebAccessFact>
+            <WebAccessFact label="LAN endpoints">
+              <div className="web-access-endpoints">
+                {status.networkEndpoints.length === 0
+                  ? <span>None detected</span>
+                  : status.networkEndpoints.map((endpoint) => <Endpoint key={endpoint} value={endpoint} muted={!status.webAccessEnabled || !status.listeningOnLan} />)}
+              </div>
+            </WebAccessFact>
+            <ListenerSettings status={status} disabled={action !== null || !ready} onChange={setStatus} />
+          </div>
+        </details>
+      </SettingGroup>}
 
       <ConfirmDialog
         open={lanConfirmation !== null}

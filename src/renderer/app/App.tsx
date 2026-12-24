@@ -120,7 +120,7 @@ import { aboutRepository, needsBranchPublication, nothingPushedCopy, projectPull
 import { aiModelLabel, harnessLabel } from '@/features/ai/harness-copy';
 import { DesktopUpdateIndicator } from '@/features/settings/UpdateSettings';
 import { updatesApi } from '@/features/settings/update-api';
-import type { SettingsSection } from '@/features/settings/SettingsDialog';
+import type { SettingsSection } from '@/features/settings/settings-sections';
 import { CommitAuthorshipDialog } from '@/features/settings/CommitAuthorshipDialog';
 import { RepositoryLinksContext, repositoryLinkUrl, type RepositoryLinks } from '@/components/repository-links';
 import { Spinner } from '@/components/ui/spinner';
@@ -312,7 +312,7 @@ export default function App({ initialView, initialSelection, pullRequestCreation
   const [cloneOpen, setCloneOpen] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsSection, setSettingsSection] = useState<SettingsSection>('general');
+  const [settingsSection, setSettingsSection] = useState<SettingsSection>('home');
   const [generating, setGenerating] = useState<string | null>(null);
   const [undoCommit, setUndoCommit] = useState<CommitInfo | null>(null);
   const [undoingCommit, setUndoingCommit] = useState(false);
@@ -492,7 +492,7 @@ export default function App({ initialView, initialSelection, pullRequestCreation
     sileo.success({
       title: `Now using @${detected.login}`,
       ...aboutRepository(current.repositoryName, detected.previousLogin ? `The default account @${detected.previousLogin} can’t access this repository.` : 'No default account could access this repository.'),
-      button: { title: 'Change', onClick: () => { setSettingsSection('github'); setSettingsOpen(true); } },
+      button: { title: 'Change', onClick: () => { setSettingsSection('repository'); setSettingsOpen(true); } },
     });
   }), [appQueryClient]);
   useEffect(() => opentig.events.onReconnected(() => { void refreshGitHubQueries(appQueryClient, repositoryRef.current?.id ?? null); }), [appQueryClient]);
@@ -3221,7 +3221,7 @@ export default function App({ initialView, initialSelection, pullRequestCreation
   const handleRemoteAccessAction = async (action: RemoteAccessAction, push = false) => {
     const current = repositoryRef.current;
     if (!current) return;
-    if (action.kind === 'settings') { setSettingsSection('github'); setSettingsOpen(true); return; }
+    if (action.kind === 'settings') { setSettingsSection('repository'); setSettingsOpen(true); return; }
     if (action.kind === 'sso') { openOnGitHub(action.url); return; }
     if (action.kind === 'push-again') { void pushUpdates(); return; }
     try {
@@ -3250,7 +3250,7 @@ export default function App({ initialView, initialSelection, pullRequestCreation
       { title: 'Pull and push', onClick: closing(() => void pullAndPush(target, result.status === 'diverged' ? result : {})) },
       { title: 'Pull only', onClick: pullOnly },
     ] : copy.action === 'pull' ? [{ title: 'Pull', onClick: pullOnly }]
-      : copy.action === 'access' ? [{ title: 'Repository access', onClick: () => { setSettingsSection('github'); setSettingsOpen(true); } }]
+      : copy.action === 'access' ? [{ title: 'Repository access', onClick: () => { setSettingsSection('repository'); setSettingsOpen(true); } }]
       : copy.action === 'conflicts' && !row && result.status === 'blocked-conflicts' ? [{ title: 'View conflicts', onClick: () => showConflicts(result.files) }]
       : []);
   };
@@ -3744,7 +3744,7 @@ export default function App({ initialView, initialSelection, pullRequestCreation
     onReplaced: () => { void refresh({ background: true }); },
   });
   const pullsHandlers = useStableHandlers({
-    onOpenGitHubSettings: () => { setSettingsSection('github'); setSettingsOpen(true); },
+    onOpenGitHubSettings: () => { setSettingsSection('repository'); setSettingsOpen(true); },
     onRefresh: () => void loadPulls(pullRequestStates, true),
     onStateChange: (state: PullRequestState, checked: boolean) => {
       const order: PullRequestState[] = ['OPEN', 'CLOSED', 'MERGED'];
@@ -4012,7 +4012,7 @@ export default function App({ initialView, initialSelection, pullRequestCreation
             open={createPrOpen}
             onOpenChange={setCreatePrOpen}
             repositoryId={repository.id}
-            onOpenGitHubSettings={() => { setCreatePrOpen(false); setSettingsSection('github'); setSettingsOpen(true); }}
+            onOpenGitHubSettings={() => { setCreatePrOpen(false); setSettingsSection('repository'); setSettingsOpen(true); }}
             branches={branches}
             status={status}
             preferences={bootstrap.preferences}

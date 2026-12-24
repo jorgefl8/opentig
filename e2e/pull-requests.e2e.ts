@@ -210,14 +210,13 @@ test('a repository follows the account its address names, then its organizationâ
   await openRepository(page, repository);
 
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  const settings = page.getByRole('dialog', { name: 'GitHub' });
-  await page.getByRole('dialog').getByRole('button', { name: 'GitHub', exact: true }).click();
-  const tab = (name: string) => settings.getByRole('tab', { name, exact: true }).click();
+  const settings = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'Close settings' }) });
+  const tab = (name: string) => settings.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name, exact: true }).click();
   const own = settings.getByRole('combobox', { name: 'GitHub account for this repository' });
-  await tab('Accounts');
+  await tab('GitHub accounts');
   await settings.getByRole('button', { name: 'Refresh accounts' }).click();
   await expect(settings.getByRole('combobox', { name: 'Default account' })).toContainText('@personal');
-  await tab('This repository');
+  await tab(repository.name);
   await expect(own).toContainText('From the address Â· @work');
 
   await own.click();

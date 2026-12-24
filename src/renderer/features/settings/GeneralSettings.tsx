@@ -81,24 +81,16 @@ function intervalLabel(seconds: number): string {
   return `${seconds} seconds`;
 }
 
-export function GeneralSettings({ preferences, onPreference, showRepositoryOptions = true, onOnboarding }: {
-  preferences: Preferences; onPreference(partial: Partial<Preferences>): void; showRepositoryOptions?: boolean;
-  onOnboarding?(): void;
-}) {
+export function AppearanceSettings({ preferences, onPreference }: { preferences: Preferences; onPreference(partial: Partial<Preferences>): void }) {
   const id = useId();
-  const intervalTrigger = useRef<HTMLButtonElement>(null);
-  const [customInterval, setCustomInterval] = useState<string | null>(null);
-  const [intervalError, setIntervalError] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
-  const interval = preferences.remoteFetchIntervalSeconds;
-  const closeCustomInterval = () => { setCustomInterval(null); setIntervalError(false); intervalTrigger.current?.focus(); };
-
-  return <div className="settings-general">
-    {onOnboarding && <SettingGroup title="Getting started" className="settings-group-onboarding"><SettingRow label="Onboarding" description="Show the start screen and the first-commit checklist again."><Button variant="ghost" size="sm" onClick={onOnboarding}>Repeat onboarding</Button></SettingRow></SettingGroup>}
-    <SettingGroup title="Appearance">
+  return <div className="settings-appearance">
+    <SettingGroup title="Colors">
       <SettingRow label="Theme">
         <ChoiceGroup label="Theme" options={THEME_OPTIONS} value={preferences.theme} onChange={(theme) => onPreference({ theme })} />
       </SettingRow>
+    </SettingGroup>
+    <SettingGroup title="Text">
       <SettingRow label="Interface font">
         <FontPicker label="Interface font" options={UI_FONTS} value={preferences.uiFont} onChange={(uiFont) => onPreference({ uiFont })} />
       </SettingRow>
@@ -112,26 +104,41 @@ export function GeneralSettings({ preferences, onPreference, showRepositoryOptio
         </div>
       </SettingRow>
       <SettingRow label="Text preview">
-        <Button variant="ghost" size="xs" aria-label="Text preview" aria-expanded={previewOpen} aria-controls={`${id}-preview`} onClick={() => setPreviewOpen(!previewOpen)}>{previewOpen ? 'Hide' : 'Show'}</Button>
+        <Button variant="ghost" size="sm" aria-label="Text preview" aria-expanded={previewOpen} aria-controls={`${id}-preview`} onClick={() => setPreviewOpen(!previewOpen)}>{previewOpen ? 'Hide' : 'Show'}</Button>
       </SettingRow>
       {previewOpen && <div id={`${id}-preview`} className="settings-preview">
         <span>src / components / Button.tsx</span>
         <code>const changes = files.filter(isModified);</code>
       </div>}
     </SettingGroup>
-    <SettingGroup title="Files &amp; viewer">
+  </div>;
+}
+
+export function GeneralSettings({ preferences, onPreference, showRepositoryOptions = true, onOnboarding }: {
+  preferences: Preferences; onPreference(partial: Partial<Preferences>): void; showRepositoryOptions?: boolean;
+  onOnboarding?(): void;
+}) {
+  const id = useId();
+  const intervalTrigger = useRef<HTMLButtonElement>(null);
+  const [customInterval, setCustomInterval] = useState<string | null>(null);
+  const [intervalError, setIntervalError] = useState(false);
+  const interval = preferences.remoteFetchIntervalSeconds;
+  const closeCustomInterval = () => { setCustomInterval(null); setIntervalError(false); intervalTrigger.current?.focus(); };
+
+  return <div className="settings-general">
+    <SettingGroup title="Lists and viewer">
       <SettingRow label="Changes layout">
         <ChoiceGroup label="Changes layout" options={LAYOUT_OPTIONS} value={preferences.changesLayout} onChange={(changesLayout) => onPreference({ changesLayout })} />
       </SettingRow>
-      <SettingRow label="Wrap long lines" description="Fit lines to the viewer width.">
+      <SettingRow label="Wrap long lines">
         <button type="button" role="switch" aria-label="Wrap long lines" aria-checked={preferences.wrapLines} className="settings-switch" onClick={() => onPreference({ wrapLines: !preferences.wrapLines })}><span /></button>
       </SettingRow>
       {showRepositoryOptions && <SettingRow label="Show ignored files">
         <button type="button" role="switch" aria-label="Show ignored files" aria-checked={preferences.showDotEnvFiles} className="settings-switch" onClick={() => onPreference({ showDotEnvFiles: !preferences.showDotEnvFiles })}><span /></button>
       </SettingRow>}
     </SettingGroup>
-    {showRepositoryOptions && <SettingGroup title="Repository sync">
-      <SettingRow label="Remote check interval" description="Keeps ahead and behind counts current. Off disables periodic fetch; remote checks still run when you pull or push.">
+    {showRepositoryOptions && <SettingGroup title="Sync">
+      <SettingRow label="Check remotes every" description="Keeps the counts of commits to pull and push up to date.">
         <Select value={String(interval)} onValueChange={(value) => {
           setIntervalError(false);
           if (value === 'custom') setCustomInterval(String(interval || 30));
@@ -140,7 +147,7 @@ export function GeneralSettings({ preferences, onPreference, showRepositoryOptio
             onPreference({ remoteFetchIntervalSeconds: Number(value) });
           }
         }}>
-          <SelectTrigger ref={intervalTrigger} className="plain-select text-xs font-normal" aria-label="Remote check interval"><SelectValue>{intervalLabel(interval)}</SelectValue></SelectTrigger>
+          <SelectTrigger ref={intervalTrigger} className="plain-select text-xs font-normal" aria-label="Check remotes every"><SelectValue>{intervalLabel(interval)}</SelectValue></SelectTrigger>
           <SelectContent align="end" alignItemWithTrigger={false} className="min-w-[14rem]">
             {REMOTE_INTERVALS.map((value) => <SelectItem key={value} value={String(value)} className="min-h-8 text-xs font-normal">
               {intervalLabel(value)}{value === 30 && <small className="settings-option-note">Default</small>}
@@ -173,5 +180,6 @@ export function GeneralSettings({ preferences, onPreference, showRepositoryOptio
         <p id={`${id}-interval-range`} className={intervalError ? 'settings-error' : 'settings-note'} role={intervalError ? 'alert' : undefined}>Choose 5–300 seconds, in steps of 5.</p>
       </form>}
     </SettingGroup>}
+    {onOnboarding && <SettingGroup title="Start"><SettingRow label="Onboarding" description="The start screen and the first-commit checklist."><Button variant="ghost" size="sm" onClick={onOnboarding}>Show again</Button></SettingRow></SettingGroup>}
   </div>;
 }

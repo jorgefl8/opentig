@@ -26,14 +26,17 @@ beforeEach(() => { calls.authorship.mockResolvedValue(identity); });
 const settle = async () => { for (let hop = 0; hop < 5; hop++) await new Promise((resolve) => setTimeout(resolve, 0)); };
 afterEach(() => { vi.unstubAllGlobals(); vi.resetAllMocks(); });
 
+let show: (scope: 'repository' | 'accounts') => Promise<void>;
 async function mount(repo: RepositoryInfo | null = repository) {
+  let scope: 'repository' | 'accounts' = repo ? 'repository' : 'accounts';
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const container = document.createElement('div'); document.body.append(container);
   let root = createRoot(container);
-  const render = () => root.render(createElement(QueryClientProvider, { client }, createElement(GitHubSettings, { repository: repo })));
+  const render = () => root.render(createElement(QueryClientProvider, { client }, createElement(GitHubSettings, { repository: repo, scope, onManageAccounts: () => { scope = 'accounts'; render(); } })));
+  show = async (next) => { scope = next; await act(async () => { render(); await settle(); }); await act(settle); };
   await act(async () => { render(); await settle(); }); await act(settle);
   return { container, client,
     switchRepository: async (next: RepositoryInfo) => { repo = next; await act(async () => { render(); await settle(); }); await act(settle); },
@@ -47,18 +50,12 @@ async function click(text: string) {
   await act(async () => { button!.click(); await settle(); }); await act(settle);
 }
 
-async function scopeTab(name: 'This repository' | 'Accounts') {
-  const tab = [...document.querySelectorAll<HTMLButtonElement>('[role=tab]')].find(item => item.textContent === name);
-  expect(tab).toBeDefined();
-  await act(async () => { tab!.click(); await settle(); });
-}
-
 it('opens and reopens saved accounts without authentication checks and distinguishes both identities', async () => {
   calls.accountsStatus.mockResolvedValue(saved); calls.repositoryAccount.mockResolvedValue(context);
   const view = await mount();
   try {
     expect(view.container.querySelector('.github-access-card')?.textContent).toContain('@bob');
-    await scopeTab('Accounts');
+    await show('accounts');
     expect(view.container.querySelector('.github-cli-section')?.textContent).toContain('GitHub CLI2.88.0Available');
     expect(view.container.querySelector('.github-cli-section')?.closest('details')).toBeNull();
     expect(view.container.textContent).toContain('06/10/2026');
@@ -76,13 +73,13 @@ it('refreshes explicitly, retaining saved state during the check and updating th
   try {
     await click('Check access');
     expect(view.container.textContent).toContain('Checking…');
-    await scopeTab('Accounts');
+    await show('accounts');
     expect(view.container.querySelector('.github-cli-version')?.textContent).toContain('2.88.0');
     await act(async () => { release({ ...saved, checkedAt: '2026-10-07T10:00:00.000Z' }); await settle(); }); await act(settle);
     expect(calls.accountsStatus).toHaveBeenLastCalledWith(true);
     expect(calls.repositoryAccount).toHaveBeenLastCalledWith('repo', true);
     expect(view.container.textContent).toContain('07/10/2026');
-    await scopeTab('This repository');
+    await show('repository');
     expect(view.container.querySelector('.github-access-card')?.textContent).toContain('@alice');
   } finally { await view.close(); }
 });
@@ -93,7 +90,7 @@ it('guides external login without running it and offers a voluntary global resto
   calls.repositoryAccount.mockResolvedValue(context);
   const view = await mount();
   try {
-    await scopeTab('Accounts'); await click('Add account');
+    await show('accounts'); await click('Add account');
     expect(document.body.textContent).toContain('GitHub CLI activates the account you connect');
     await click('View instructions');
     const command = document.querySelector<HTMLButtonElement>('[aria-label="Copy GitHub login command"]');
@@ -113,7 +110,7 @@ it('keeps the previous inventory when a manual request fails', async () => {
   const view = await mount();
   try {
     await click('Check access');
-    await scopeTab('Accounts');
+    await show('accounts');
     expect(view.container.querySelector('.github-cli-version')?.textContent).toContain('2.88.0');
     expect(calls.error).toHaveBeenCalledWith(expect.objectContaining({ description: 'Disconnected' }));
   } finally { await view.close(); }
@@ -128,14 +125,12 @@ async function input(id: string, value: string) {
   });
 }
 
-it('places repository and Git identities first and requires review before applying local authorship', async () => {
+it('shows the Git identity and requires review before applying local authorship', async () => {
   calls.accountsStatus.mockResolvedValue(saved); calls.repositoryAccount.mockResolvedValue(context);
   calls.setAuthorship.mockResolvedValue({ ...identity, source: 'local', author: { name: 'Bob Contributor', email: 'bob@example.com' } });
   const view = await mount();
   try {
-    expect(view.container.querySelector('.github-repository-heading')?.textContent).toContain('demo');
     expect(view.container.querySelector('.github-authorship-card')?.textContent).toContain('Alice Sample');
-    expect(view.container.querySelector('.github-repository-heading')).toBe(view.container.querySelector('[role=tabpanel]')?.firstElementChild);
     await click('Edit authorship');
     expect(document.getElementById('commit-author-name')).toHaveProperty('value', 'Alice Sample');
     expect(calls.setAuthorship).not.toHaveBeenCalled();
@@ -198,7 +193,7 @@ it('keeps unavailable explicit accounts visible instead of displaying another id
   try {
     expect(view.container.querySelector('.github-access-card')?.textContent).toContain('@missing');
     expect(view.container.textContent).toContain('The selected account is not saved in gh.');
-    await scopeTab('Accounts');
+    await show('accounts');
     expect(view.container.querySelector('.github-accounts-list')?.textContent).toContain('@alice');
   } finally { await view.close(); }
 });
@@ -207,8 +202,6 @@ it('requires an open repository for identity editing and keeps global accounts a
   calls.accountsStatus.mockResolvedValue(saved);
   const view = await mount(null);
   try {
-    expect(view.container.querySelector('[role=tab][data-disabled]')?.textContent).toBe('This repository');
-    expect(view.container.querySelector('.github-repository-heading')).toBeNull();
     expect(view.container.textContent).not.toContain('Edit authorship');
     expect(calls.authorship).not.toHaveBeenCalled();
     expect(calls.repositoryAccount).not.toHaveBeenCalled();
@@ -222,7 +215,7 @@ it('keeps the login instructions open when adding an account fails', async () =>
   calls.repositoryAccount.mockResolvedValue(context);
   const view = await mount();
   try {
-    await scopeTab('Accounts'); await click('Add account'); await click('View instructions'); await click('I have finished');
+    await show('accounts'); await click('Add account'); await click('View instructions'); await click('I have finished');
     expect(document.body.textContent).toContain('I have finished');
     expect(document.body.textContent).not.toContain('Newly detected accounts');
     expect(calls.setRepositoryAccount).not.toHaveBeenCalled();
@@ -305,14 +298,14 @@ it('keeps technical details collapsed while showing the destination and external
     expect(view.container.querySelector('.github-repository-destination')?.textContent).not.toContain('@bob');
     expect(view.container.querySelector('.github-access-grid')).toBeNull();
     expect(view.container.querySelector('.github-authentication-details')).toHaveProperty('open', false);
-    expect(view.container.querySelector('.github-authentication-details summary')?.textContent).toBe('Advanced · Git');
+    expect(view.container.querySelector('.github-authentication-details summary')?.textContent).toBe('Git details');
     expect(view.client.getQueryData(['repository', 'repo', 'push-context'])).toBeUndefined();
     await act(async () => { view.container.querySelector<HTMLElement>('.github-authentication-details summary')!.click(); });
     expect(view.container.querySelector('.github-authentication-details')).toHaveProperty('open', true);
     expect(view.container.textContent).not.toContain(publication.urls[0]);
     await click('Copy diagnostics');
     expect(calls.copy).toHaveBeenCalledWith(expect.stringContaining('https://github.com/alice/demo.git'));
-    await scopeTab('Accounts');
+    await show('accounts');
     expect(view.container.querySelector('.github-saved-accounts')).toBeNull();
   } finally { await view.close(); }
 });
@@ -355,7 +348,7 @@ it('sets the default account from Accounts without changing repository accounts'
   calls.setDefaultAccount.mockResolvedValue({ ...saved, defaultLogin: 'bob' });
   const view = await mount();
   try {
-    await scopeTab('Accounts');
+    await show('accounts');
     const rows = [...view.container.querySelectorAll('.github-account-row')];
     expect(rows[0]?.textContent).toContain('Default');
     expect(rows[0]?.textContent).toContain('Used by 1 repository');
@@ -461,12 +454,9 @@ it('separates repository controls from instance-wide controls and labels their s
   calls.accountsStatus.mockResolvedValue(saved); calls.repositoryAccount.mockResolvedValue(context);
   const view = await mount();
   try {
-    expect(view.container.querySelector('[role=tab][data-active]')?.textContent).toBe('This repository');
-    expect(view.container.textContent).toContain('Saved on the server for this repository, its worktrees and all connected clients.');
     expect(view.container.querySelector('button[aria-label="Global default account"]')).toBeNull();
     expect(view.container.textContent).not.toContain('Add account');
     await click('Manage accounts');
-    expect(view.container.querySelector('[role=tab][data-active]')?.textContent).toBe('Accounts');
     expect(view.container.textContent).toContain('Shared by all clients connected to this instance.');
     expect(view.container.querySelector('button[aria-label="GitHub account for this repository"]')).toBeNull();
     expect(view.container.textContent).not.toContain('Edit authorship');
@@ -478,7 +468,7 @@ it('refreshes global accounts without checking the active repository or its auth
   calls.accountsStatus.mockResolvedValue(saved); calls.repositoryAccount.mockResolvedValue(context);
   const view = await mount();
   try {
-    await scopeTab('Accounts'); await click('Refresh accounts');
+    await show('accounts'); await click('Refresh accounts');
     expect(calls.accountsStatus).toHaveBeenLastCalledWith(true);
     expect(calls.repositoryAccount).toHaveBeenCalledExactlyOnceWith(repository.id, false);
     expect(calls.authorship).toHaveBeenCalledOnce();
@@ -490,8 +480,7 @@ it('opens instance-wide settings directly without a repository', async () => {
   calls.accountsStatus.mockResolvedValue(saved);
   const view = await mount(null);
   try {
-    expect(view.container.querySelector('[role=tab][data-active]')?.textContent).toBe('Accounts');
-    expect(view.container.querySelector('[role=tab][data-disabled]')?.textContent).toBe('This repository');
+    expect(view.container.textContent).toContain('Add account');
     await click('Refresh accounts');
     expect(calls.repositoryAccount).not.toHaveBeenCalled();
     expect(calls.authorship).not.toHaveBeenCalled();

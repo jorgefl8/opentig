@@ -206,12 +206,12 @@ export class GitHubAccountsService {
     // Git's own fetches and pushes get a token read for them, never a reused one.
     const detection = await this.detect(false, true);
     if (detection.state !== 'available' || !detection.candidate) throw new GhOperationError({ code: detection.state === 'not-found' ? 'GH_CLI_NOT_FOUND' : 'GH_PROCESS_FAILED', operation,
-      message: detection.state === 'not-found' ? 'GitHub CLI is not installed on the backend host.' : 'GitHub CLI could not run. Check Settings → GitHub.' });
+      message: detection.state === 'not-found' ? 'GitHub CLI is not installed on the backend host.' : 'GitHub CLI could not run. Check Settings → GitHub accounts.' });
     const auth = await accountAuthentication(login, detection.candidate, this.runner, operation);
     const verified = await this.identity(detection.candidate, auth, operation);
     const token = auth.env?.GH_TOKEN;
     if (!token || verified.toLowerCase() !== login.toLowerCase()) throw new GhOperationError({ code: 'GH_AUTH_REQUIRED', operation,
-      message: `The saved credentials for @${login} authenticate a different account. Authenticate @${login} again and check Settings → GitHub.` });
+      message: `The saved credentials for @${login} authenticate a different account. Authenticate @${login} again and check Settings → GitHub accounts.` });
     return token;
   }
 
@@ -402,7 +402,7 @@ export class GitHubAccountsService {
     try {
       const detection = await this.detect(false, fresh);
       if (detection.state !== 'available' || !detection.candidate) throw new GhOperationError({ code: detection.state === 'not-found' ? 'GH_CLI_NOT_FOUND' : 'GH_PROCESS_FAILED', operation,
-        message: detection.state === 'not-found' ? 'GitHub CLI is not installed on the backend host.' : 'GitHub CLI could not run. Check Settings → GitHub.' });
+        message: detection.state === 'not-found' ? 'GitHub CLI is not installed on the backend host.' : 'GitHub CLI could not run. Check Settings → GitHub accounts.' });
       const executable = detection.candidate;
       // Git's own credentials over SSH identify the account from the SSH key.
       if (!login && parseSshRemote(remote)) {
@@ -411,7 +411,7 @@ export class GitHubAccountsService {
           operation: 'github-ssh-configuration', readOnly: true, maxOutputBytes: 8 * 1024,
         });
         if (override || configured.stdout.toString('utf8').trim()) throw new GhOperationError({ code: 'GH_ACCOUNT_UNRESOLVED', operation,
-          message: 'This repository uses a custom SSH command. Choose an account in Settings → GitHub.' });
+          message: 'This repository uses a custom SSH command. Choose an account in Settings → GitHub accounts.' });
         const key = `${repository.path}\0${remote}`;
         let cached = this.ssh.get(key);
         if (!cached || Date.now() - cached.at > CACHE_MS) {
@@ -421,13 +421,13 @@ export class GitHubAccountsService {
         login = await cached.promise;
         source = 'ssh';
         if (!login) throw new GhOperationError({ code: 'GH_ACCOUNT_UNRESOLVED', operation,
-          message: 'SSH could not verify a GitHub user account. Check again or choose an account in Settings → GitHub. Deploy keys do not identify user accounts.' });
+          message: 'SSH could not verify a GitHub user account. Check again or choose an account in Settings → GitHub accounts. Deploy keys do not identify user accounts.' });
       }
       if (!source) source = executable.env.GH_TOKEN || executable.env.GITHUB_TOKEN || process.env.GH_TOKEN || process.env.GITHUB_TOKEN ? 'environment' : 'global';
       const auth = await this.credentials(login, executable, operation, fresh);
       const verified = await this.identity(executable, auth, operation, !fresh);
       if (login && login.toLowerCase() !== verified.toLowerCase()) throw new GhOperationError({ code: 'GH_AUTH_REQUIRED', operation,
-        message: `The saved credentials for @${login} authenticate a different account. Authenticate @${login} again and check Settings → GitHub.` });
+        message: `The saved credentials for @${login} authenticate a different account. Authenticate @${login} again and check Settings → GitHub accounts.` });
       login = verified;
       const context: GitHubRepositoryAccount = { selection, inherited, nameWithOwner, login, source, state: 'ready', checkedAt: new Date().toISOString(), revision };
       if (revision === this.revisionFor(repository)) {
@@ -500,7 +500,7 @@ export class GitHubAccountsService {
     const login = result.stdout.trim();
     if (result.exitCode === 0 && GITHUB_LOGIN.test(login)) return login;
     if (/HTTP 401|bad credentials|requires authentication/i.test(result.stderr)) {
-      throw new GhOperationError({ code: 'GH_AUTH_REQUIRED', operation, message: 'GitHub rejected these credentials. They may be expired or revoked. Authenticate this account again and check Settings → GitHub.' });
+      throw new GhOperationError({ code: 'GH_AUTH_REQUIRED', operation, message: 'GitHub rejected these credentials. They may be expired or revoked. Authenticate this account again and check Settings → GitHub accounts.' });
     }
     // A rate limit, an outage, and a dropped connection need different things from the user.
     if (!result.stderr.trim()) throw new GhOperationError({ code: 'GH_PROCESS_FAILED', operation, message: 'Could not verify this GitHub account. Check your connection and try again.', retryable: true });

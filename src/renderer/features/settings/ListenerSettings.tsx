@@ -29,14 +29,13 @@ export function ListenerSettings({ status, disabled, onChange }: {
     catch (error) { setError(error instanceof Error ? error.message : 'Could not change the listener.'); setConfirmation(null); }
     finally { setPending(false); }
   };
-  return <details className="settings-disclosure">
-    <summary>Connection details <span>Edit listener</span></summary>
-    <form className="settings-disclosure-content" onSubmit={(event) => {
+  return <>
+    <form className="web-access-listener" onSubmit={(event) => {
       event.preventDefault();
       setError(null);
       if (changed) setConfirmation({ listenerHost: host.trim(), listenerPort: Number(port) });
     }}>
-      <div className="settings-row">
+      <div className="settings-row" data-setting="Listening address">
         <div className="settings-field-label"><label htmlFor="web-access-listener-host">Listening address</label></div>
         <input id="web-access-listener-host" className="field-input" value={host} onChange={(event) => setHost(event.target.value)} required maxLength={45} disabled={disabled || pending} autoComplete="off" spellCheck={false} aria-describedby="web-access-listener-help" />
       </div>
@@ -44,7 +43,7 @@ export function ListenerSettings({ status, disabled, onChange }: {
         <div className="settings-field-label"><label htmlFor="web-access-listener-port">Port</label></div>
         <input id="web-access-listener-port" className="field-input" type="number" min="1" max="65535" step="1" value={port} onChange={(event) => setPort(event.target.value)} required disabled={disabled || pending} />
       </div>
-      <p id="web-access-listener-help" className="settings-note">Use 127.0.0.1 for a tunnel on this server, 0.0.0.0 for all IPv4 interfaces, or a specific IPv4/IPv6 address. Changing the listener may disconnect browsers. Tunnel routing is configured separately.</p>
+      <p id="web-access-listener-help" className="settings-note">127.0.0.1 for a tunnel on this server, 0.0.0.0 for all IPv4 interfaces, or a specific address. Changing it may disconnect browsers.</p>
       {error && <p className="settings-error" role="alert">{error}</p>}
       <div className="settings-actions"><Button type="submit" variant="ghost" size="sm" disabled={disabled || pending || !changed}>Apply listener</Button></div>
     </form>
@@ -61,5 +60,5 @@ export function ListenerSettings({ status, disabled, onChange }: {
       <div className="dialog-subject"><code>{confirmation?.listenerHost}:{confirmation?.listenerPort}</code></div>
       {status.recoveryCommand && <p className="settings-note">If you lose access, run <code>{status.recoveryCommand}</code> on the server and restart this instance.</p>}
     </ConfirmDialog>
-  </details>;
+  </>;
 }

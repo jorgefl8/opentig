@@ -66,7 +66,7 @@ test('the theme chosen in Settings applies at once and is kept after a reload', 
   const html = page.locator('html');
   await expect(html).toHaveClass(/\blight\b/);
 
-  const settings = await openSettings(page);
+  const settings = await openSettings(page, 'Appearance');
   const theme = settings.getByRole('radiogroup', { name: 'Theme' });
   await expect(theme.getByRole('radio', { name: 'System' })).toBeChecked();
   await theme.getByRole('radio', { name: 'Dark' }).click();
@@ -75,7 +75,7 @@ test('the theme chosen in Settings applies at once and is kept after a reload', 
   await page.reload();
   await expect(page.getByRole('combobox', { name: 'Select project or repository' })).toContainText(repository.name);
   await expect(html).toHaveClass(/\bdark\b/);
-  const reopened = await openSettings(page);
+  const reopened = await openSettings(page, 'Appearance');
   await expect(reopened.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: 'Dark' })).toBeChecked();
 
   await reopened.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: 'Light' }).click();
@@ -183,6 +183,29 @@ test('Ctrl+1 to Ctrl+5 open each sidebar section, and the last one is reopened a
   await expect(sections.history).toBeVisible();
   await page.reload();
   await expect(sections.history).toBeVisible();
+});
+
+test('the settings search opens a setting that is folded away, with the keyboard on it', async ({ pairedPage: page, repository }) => {
+  await openRepository(page, repository);
+  await openSettings(page);
+  // The dialog is named after the page it shows, which the search changes.
+  const settings = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'Close settings' }) });
+  const search = settings.getByRole('textbox', { name: 'Search settings' });
+  await search.fill('nothing like this');
+  await expect(settings.getByText('No settings match')).toBeVisible();
+  await search.fill('lan');
+  await search.press('Enter');
+  const lan = settings.getByRole('switch', { name: 'LAN access' });
+  await expect(lan).toBeInViewport();
+  await expect(lan).toBeFocused();
+
+  // Escape takes the search back first, and only then closes Settings.
+  await search.fill('theme');
+  await search.press('Escape');
+  await expect(search).toHaveValue('');
+  await expect(settings).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(settings).toBeHidden();
 });
 
 test('a shortcut rebound in Settings replaces the default one', async ({ pairedPage: page, repository }) => {
@@ -298,8 +321,6 @@ test('on a phone Settings opens as a sheet that drills into sections and hides S
 
   await page.getByRole('button', { name: 'Settings' }).click();
   const sheet = page.getByRole('dialog', { name: 'Settings' });
-  // General settings lead, followed by a row for each other section.
-  await expect(sheet.getByRole('radiogroup', { name: 'Theme' })).toBeVisible();
   const sections = sheet.getByRole('navigation', { name: 'Settings sections' });
   await expect(sections.getByRole('button', { name: 'Web access' })).toBeVisible();
   await expect(sections.getByRole('button', { name: 'Shortcuts' })).toHaveCount(0);
@@ -308,7 +329,13 @@ test('on a phone Settings opens as a sheet that drills into sections and hides S
   const webAccess = page.getByRole('dialog', { name: 'Web access' });
   await expect(webAccess.getByRole('switch', { name: 'Web access' })).toBeChecked();
   await webAccess.getByRole('button', { name: 'Back to Settings' }).click();
-  await expect(sheet.getByRole('radiogroup', { name: 'Theme' })).toBeVisible();
+
+  // The search is on the list of pages and opens a setting on its own.
+  await sheet.getByRole('textbox', { name: 'Search settings' }).fill('code font');
+  await sheet.getByRole('button', { name: /^Code font/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Appearance' }).getByRole('combobox', { name: 'Code font' })).toBeInViewport();
+  await page.getByRole('button', { name: 'Back to Settings' }).click();
+  await expect(sheet.getByRole('textbox', { name: 'Search settings' })).toHaveValue('');
 
   // Sheets close with Escape, a downward drag, or a press outside.
   await page.keyboard.press('Escape');

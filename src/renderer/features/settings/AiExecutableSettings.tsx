@@ -28,8 +28,8 @@ export function AiExecutableSettings({ harness, preferences, status, onPreferenc
       if (result !== false) setDraft(value);
     } finally { setSaving(false); }
   };
-  return <details className="settings-disclosure" onToggle={(event) => setOpened(event.currentTarget.open)}>
-    <summary>Advanced CLI detection</summary>
+  return <details className="settings-disclosure" data-setting="Program path" onToggle={(event) => setOpened(event.currentTarget.open)}>
+    <summary>Program path</summary>
     <div className="settings-disclosure-content">
       {lists && <div className="ai-harness-list" role="radiogroup" aria-label={`${harnessLabel(harness)} copy to use`}>
         <button type="button" role="radio" className="ai-harness-row" aria-checked={!saved} disabled={saving} onClick={() => void save('')}>

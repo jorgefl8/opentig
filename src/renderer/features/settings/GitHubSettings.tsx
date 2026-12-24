@@ -1,4 +1,3 @@
-import { Tabs } from '@base-ui/react/tabs';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { IconBrandGithub, IconCopy, IconKey, IconPlus, IconRefresh, IconUsers } from '@tabler/icons-react';
@@ -22,23 +21,23 @@ import { externalDestinationReason, gitCredentialsLocation, gitHttpsModeLabel } 
 import { publicationDestination } from '@/features/refs/publication-context';
 import { Spinner } from '@/components/ui/spinner';
 
-export function GitHubSettings({ repository }: { repository: RepositoryInfo | null }) {
+/** `repository` is what only the open one uses, and `accounts` what every repository shares. */
+export function GitHubSettings({ repository, scope, onManageAccounts }: { repository: RepositoryInfo | null; scope: 'repository' | 'accounts'; onManageAccounts?(): void }) {
   const client = useQueryClient();
   const inventory = useQuery({ queryKey: queryKeys.githubAccounts, queryFn: () => opentig.github.accountsStatus(false), staleTime: Infinity });
   const context = useQuery({ queryKey: queryKeys.githubAccount(repository?.id ?? ''),
-    queryFn: () => opentig.github.repositoryAccount(repository!.id, false), enabled: repository !== null, staleTime: Infinity });
+    queryFn: () => opentig.github.repositoryAccount(repository!.id, false), enabled: repository !== null && scope === 'repository', staleTime: Infinity });
   const authorship = useQuery({ queryKey: queryKeys.commitAuthorship(repository?.id ?? ''),
-    queryFn: () => opentig.commits.authorship(repository!.id), enabled: repository !== null });
+    queryFn: () => opentig.commits.authorship(repository!.id), enabled: repository !== null && scope === 'repository' });
   const generations = useRef(new Map<string, number>());
-  const [scope, setScope] = useState<'repository' | 'global'>(repository ? 'repository' : 'global');
   const [checking, setChecking] = useState(false);
   const [saving, setSaving] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [reconnectLogin, setReconnectLogin] = useState<string | null>(null);
   const [authorOpen, setAuthorOpen] = useState(false);
   useEffect(() => { setAuthorOpen(false); }, [repository?.id]);
-  useEffect(() => opentig.events.onRepositoryChanged((id, scope) => {
-    if (id === repository?.id && (scope === 'unknown' || scope === 'refs')) {
+  useEffect(() => opentig.events.onRepositoryChanged((id, change) => {
+    if (id === repository?.id && (change === 'unknown' || change === 'refs')) {
       void client.invalidateQueries({ queryKey: queryKeys.commitAuthorship(id) });
       void client.invalidateQueries({ queryKey: queryKeys.githubAccount(id) });
     }
@@ -129,9 +128,9 @@ export function GitHubSettings({ repository }: { repository: RepositoryInfo | nu
   const help = own
     ? own.detected ? `Chosen automatically because ${defaultLogin ? `the default account @${defaultLogin}` : 'the default account'} has no access to this repository.` : inherited?.source === 'organization' ? `Kept for this repository when the account for ${owner} changes.` : 'Kept for this repository when the default account changes.'
     : account?.selection.mode === 'git' ? `Git uses its own credentials on ${gitCredentialsLocation()}. ${account.login ? `Pull requests use @${account.login}, ${account.source === 'ssh' ? 'identified by your SSH key' : account.source === 'environment' ? 'from the backend environment' : 'active in GitHub CLI'}.` : 'Pull requests use the active GitHub CLI account.'}`
-      : inherited?.source === 'organization' ? `Follows the account chosen for ${owner}. Change it in Accounts.`
+      : inherited?.source === 'organization' ? `Follows the account chosen for ${owner}. Change it in GitHub accounts.`
       : inherited ? 'The repository’s address names this account.'
-      : defaultLogin ? 'Follows the default account. Change the default in Accounts.' : `There is no default account yet, so Git uses its own credentials on ${gitCredentialsLocation()}. Add an account in Accounts.`;
+      : defaultLogin ? 'Follows the default account. Change the default in GitHub accounts.' : `There is no default account yet, so Git uses its own credentials on ${gitCredentialsLocation()}. Add an account in GitHub accounts.`;
   const busy = checking || saving || inventory.isFetching;
   const checkButton = <Button variant="ghost" size="sm" onClick={() => void check(true)} disabled={busy}>
     {checking || saving ? <Spinner /> : <IconRefresh />}
@@ -145,34 +144,25 @@ export function GitHubSettings({ repository }: { repository: RepositoryInfo | nu
     ? `${publication.branch} → ${targetBranch}` : targetBranch || publication?.branch || 'No branch';
   const separatePrDestination = repoName && destination.split(' · ')[0] !== repoName;
 
-  return <Tabs.Root value={repository ? scope : 'global'} onValueChange={value => { if (value === 'repository' || value === 'global') setScope(value); }}>
-    <Tabs.List className="tab-list github-scope-tabs" aria-label="GitHub settings scope">
-      <Tabs.Tab value="repository" disabled={!repository}>This repository</Tabs.Tab>
-      <Tabs.Tab value="global">Accounts</Tabs.Tab>
-    </Tabs.List>
-    <Tabs.Panel value="repository" className="github-scope-panel">
-    {repository && <>
-    <header className="github-repository-heading github-scope-heading">
-      <h2>{repository.name}</h2>
-      <p>Saved on the server for this repository, its worktrees and all connected clients.</p>
-    </header>
+  return <div>
+    {scope === 'repository' && repository && <>
     {context.isPending ? <p role="status" className="settings-note"><ShimmeringText text="Reading repository configuration…" /></p>
       : !account ? <p role="alert" className="settings-notice">{messageOf(context.error)}</p> : <>
     <div className="github-access-card">
-    <SettingGroup title="Account">
-      <SettingRow label="Account for this repository" description="Used for pull requests and for fetch, pull and push over GitHub HTTPS. SSH remotes keep using your SSH key.">
+    <SettingGroup title="GitHub">
+      <SettingRow label="GitHub account" description="For pull requests, and for fetch, pull and push over HTTPS. SSH remotes keep using your SSH key.">
         <label className="sr-only" htmlFor="github-account-choice">Account for GitHub operations</label>
         <SearchablePicker groups={repositoryChoices}
           value={selection} onValueChange={(value) => void choose(value)} label="GitHub account for this repository" triggerId="github-account-choice"
           triggerLabel={triggerLabel} placeholder="Search accounts…" size="sm" align="end"
           triggerClassName="plain-select" disabled={saving} />
       </SettingRow>
-      <p className="settings-note">{help} <button type="button" className="settings-link" onClick={() => setScope('global')}>Manage accounts</button></p>
+      <p className="settings-note">{help} <button type="button" className="settings-link" onClick={onManageAccounts}>Manage accounts</button></p>
       {shareable && <p className="settings-note"><button type="button" className="settings-link" disabled={saving} onClick={() => void shareWithOrganization(owner!, shareable)}>Use @{shareable} for all of {owner}</button></p>}
       {publication?.embeddedCredentials && <p className="settings-notice" role="status">This repository’s address carries a password or token, which Git uses instead of any account here. Remove it from the address, for example with <code>git remote set-url</code>.</p>}
       {account.state === 'error' && <p className="settings-notice" role="status">{account.message || 'This account is unavailable. Check access or choose another account.'}</p>}
     </SettingGroup>
-    <SettingGroup title="Commit author">
+    <SettingGroup title="Commit author" setting="Commit author">
       <div className="settings-row">
         <div className="settings-field-label github-authorship-card">
           <strong>{author?.author?.name || (authorship.isPending ? <ShimmeringText text="Reading Git identity…" /> : 'Not configured')}</strong>
@@ -187,13 +177,13 @@ export function GitHubSettings({ repository }: { repository: RepositoryInfo | nu
       {author?.blockers.map((blocker) => <p className="settings-notice" key={blocker}>{blocker}</p>)}
       {authorship.error && <p className="settings-notice" role="alert">{messageOf(authorship.error)}</p>}
     </SettingGroup>
-    <SettingGroup title="Access" className="github-access-checks">
+    <SettingGroup title="Access" setting="Access" className="github-access-checks">
       {account.access ? <RepositoryAccessStatus access={account.access} action={checkButton} checking={checking || saving} />
         : <SettingRow label="Access not checked">{checkButton}</SettingRow>}
       {account.access?.identity.state === 'expired' && <div className="settings-actions"><Button variant="ghost" size="sm" onClick={() => { setReconnectLogin(account.login ?? effectiveLogin); setAddOpen(true); }}>Reconnect account</Button></div>}
       {context.error && <p className="settings-notice" role="alert">{messageOf(context.error)}</p>}
     </SettingGroup>
-    <details className="settings-disclosure github-authentication-details"><summary>Advanced · Git</summary>
+    <SettingGroup><details className="settings-disclosure github-authentication-details"><summary>Git details</summary>
     <div className="settings-disclosure-content">
       <dl className="github-repository-destination">
         <div><dt>Push destination</dt><dd>{destination}<small>{branchLabel}{publication?.remote && ` · ${publication.remote}`}</small></dd></div>
@@ -203,25 +193,21 @@ export function GitHubSettings({ repository }: { repository: RepositoryInfo | nu
       </dl>
       {account.access && <div className="github-diagnostics-action"><CopyAccessDiagnostics access={account.access} accountLogin={account.login ?? effectiveLogin} /></div>}
     </div>
-    </details>
+    </details></SettingGroup>
     </div>
     </>}
     </>}
-    </Tabs.Panel>
-    <Tabs.Panel value="global" className="github-scope-panel">
-    <header className="github-scope-heading">
-      <h2>GitHub accounts</h2>
-      <p>Shared by all clients connected to this instance.</p>
-    </header>
-    <div className="settings-group">
+    {scope === 'accounts' && <>
+    <p className="settings-lead">Shared by all clients connected to this instance.</p>
+    <SettingGroup>
       <SettingRow label="Default account" description="Used by repositories without another account. The active account in GitHub CLI doesn’t affect it.">
         <SearchablePicker groups={[{ id: 'accounts', label: 'Connected accounts', items: accountItems.filter(item => accounts.some(account => account.login === item.value && account.state === 'authenticated')) }]}
           value={defaultLogin ?? ''} triggerLabel={defaultLogin ? `@${defaultLogin}` : 'Choose a default account'}
           label="Default account" placeholder="Search accounts…" size="sm" disabled={saving} align="end" triggerClassName="plain-select"
           onValueChange={login => void makeDefault(login)} />
       </SettingRow>
-    </div>
-    {showOrganizations && <SettingGroup title="Accounts by organization">
+    </SettingGroup>
+    {showOrganizations && <SettingGroup title="Accounts by organization" setting="Accounts by organization">
       <p className="settings-note">For its repositories without their own account. Comes before the account an address names and the default.</p>
       {organizations!.map((item) => <SettingRow key={item.owner} label={item.owner} description={item.repositories ? `${item.repositories} ${item.repositories === 1 ? 'repository' : 'repositories'}` : 'No repositories here'}>
         <SearchablePicker groups={[
@@ -231,7 +217,7 @@ export function GitHubSettings({ repository }: { repository: RepositoryInfo | nu
           size="sm" disabled={saving} align="end" triggerClassName="plain-select" onValueChange={(login) => void setOrganization(item.owner, login || null)} />
       </SettingRow>)}
     </SettingGroup>}
-    <SettingGroup title="Available accounts">
+    <SettingGroup title="Connected accounts">
       <SettingRow label="Saved accounts" description={`Saved in GitHub CLI on ${gitCredentialsLocation()}. Git's own credentials are managed separately.`}>
         <Button variant="ghost" size="sm" onClick={() => void check()} disabled={busy}>
           {checking ? <Spinner /> : <IconRefresh />}{checking ? <ShimmeringText text="Checking…" /> : 'Refresh accounts'}
@@ -252,18 +238,18 @@ export function GitHubSettings({ repository }: { repository: RepositoryInfo | nu
       </div>; })}</div>
       {!accounts.length && <p className="settings-note">{status?.checkedAt ? 'No saved accounts found. Add an account and check again.' : 'Refresh accounts to list saved accounts.'}</p>}
       <section className="github-cli-section" aria-label="GitHub CLI">
-        <div className="settings-row">
+        <div className="settings-row" data-setting="GitHub CLI">
           <div className="settings-field-label github-cli-version"><strong>GitHub CLI</strong>{status?.version && <span>{status.version.replace(/^gh version\s+/i, '').split(' (')[0]}</span>}</div>
           <StatusWord tone={installationTone(status)}>{installationLabel(status)}</StatusWord>
         </div>
         {status?.environment.present && <p className="settings-note">Environment credentials: {status.environment.login ? `@${status.environment.login}` : 'identity not verified'}. Used only by repositories that keep Git’s own credentials.</p>}
       </section>
     </SettingGroup>
-    </Tabs.Panel>
+    </>}
     <p className="settings-note github-checked-note">{status?.checkedAt ? `Last checked ${formatDateTime(status.checkedAt, { seconds: true })}` : 'Uses saved results until you refresh'}</p>
     {repository && <CommitAuthorshipDialog key={repository.id} repository={repository} open={authorOpen} onOpenChange={setAuthorOpen} />}
     <AddGitHubAccountDialog reconnectLogin={reconnectLogin} open={addOpen} onOpenChange={setAddOpen} status={status} onCheck={() => check()} checking={checking} />
-  </Tabs.Root>;
+  </div>;
 }
 
 const inheritedLabel = (inherited: ResolvedGitHubAccount) => `${inherited.source === 'organization' ? 'Organization' : 'From the address'} · @${inherited.login}`;

@@ -5,7 +5,7 @@ import type { RepositoryInfo } from '@shared/contracts';
 import type { CommitAuthorship } from '@shared/commit-authorship';
 import { gitIdentityInputSchema } from '@shared/onboarding';
 import { Button } from '@/components/ui/button';
-import type { SettingsSection } from '@/features/settings/SettingsDialog';
+import type { SettingsSection } from '@/features/settings/settings-sections';
 import { opentig } from '@/lib/opentig-api';
 import { queryKeys } from '@/lib/query-client';
 import { needsIdentity } from './onboarding-model';
@@ -88,7 +88,7 @@ export const GettingStartedChecklist = memo(function GettingStartedChecklist({ r
         </form>}
       </Item>
       <Item done={githubDone} pending={github === 'pending' && !githubSkipped} title="Connect GitHub for pull requests"
-        detail={github === 'ready' ? 'GitHub CLI is signed in.' : githubSkipped ? 'Skipped. Set it up later in Settings → GitHub.' : github === 'missing' ? 'Install GitHub CLI, then run gh auth login.' : github === 'sign-in' ? 'Run gh auth login to sign in.' : 'GitHub CLI could not be checked.'}>
+        detail={github === 'ready' ? 'GitHub CLI is signed in.' : githubSkipped ? 'Skipped. Set it up later in Settings → GitHub accounts.' : github === 'missing' ? 'Install GitHub CLI, then run gh auth login.' : github === 'sign-in' ? 'Run gh auth login to sign in.' : 'GitHub CLI could not be checked.'}>
         {!githubDone && github !== 'pending' && <div className="onboarding-item-actions">
           <Button size="xs" variant="outline" onClick={() => onSettings('github')}>Set up</Button>
           <Button size="xs" variant="ghost" onClick={() => void loadGithub(true)}>Check again</Button>

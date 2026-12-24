@@ -50,7 +50,7 @@ A sign-in ends when you close its window or after 15 minutes. If Codex can't sta
 
 **If OpenTig cannot find the CLI**
 
-Use **Check again** to refresh detection without reinstalling an existing service. **Advanced CLI detection** lists every copy of that CLI it found with its version: leave **Automatic**, which uses the first that works, choose one, or enter an absolute path to another.
+Use **Check again** to refresh detection without reinstalling an existing service. **Program path** lists every copy of that CLI it found with its version: leave **Automatic**, which uses the first that works, choose one, or enter an absolute path to another.
 
 Paths refer to the backend host. Windows does not automatically use CLIs inside WSL; run the backend inside WSL to use that environment.
 
@@ -146,7 +146,7 @@ Harmless trailing periods are removed from generated commit subjects instead of 
 
 ### Repository instructions
 
-To supply repository writing conventions, enable **Settings → AI assistance → This repository → Use repository instructions**. It is **off by default** and shared across worktrees and connected clients.
+To supply repository writing conventions, enable **Settings → This repository → Use repository instructions**. It is **off by default** and shared across worktrees and connected clients.
 
 When enabled, OpenTig includes the current worktree's root `AGENTS.md`, `CLAUDE.md`, and `GROK.md`: regular UTF-8 files only, no symlinks, up to **32 KiB combined**. Files that break these rules stop generation instead of being truncated.
 
@@ -161,7 +161,7 @@ Instruction contents are not stored in settings or diagnostic history. See [AI p
 | Where to look | What it records |
 | --- | --- |
 | **Settings → AI assistance → View history** | Provider, model, outcome, duration, reported tokens/cost (OpenCode reports none), split refusal reason, and failure details |
-| **Settings → Diagnostics → View problems** | Failed Git, file, and network operations, with the operation, error code, and redacted message. Repeats of one failure share a row with their count and first and last time. Commands that ran past their time limit are listed too, and so is the result if they finish later |
+| **Settings → About → View problems** | Failed Git, file, and network operations, with the operation, error code, and redacted message. Repeats of one failure share a row with their count and first and last time. Commands that ran past their time limit are listed too, and so is the result if they finish later |
 
 In AI history, sort by a column header and inspect totals for runs, failures, tokens, and reported cost. On mobile, tap to open history details. Each history keeps its latest 500 entries, and you can clear either one.
 

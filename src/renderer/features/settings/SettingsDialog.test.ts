@@ -6,6 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AiHarnessStatus, Preferences } from '@shared/contracts';
 import { SettingsStore } from '../../../main/persistence/SettingsStore';
 import { SettingsDialog } from './SettingsDialog';
+import { SETTING_ENTRIES } from './settings-search';
+import type { SettingsSection } from './settings-sections';
 
 const { statuses, toastError } = vi.hoisted(() => ({ statuses: vi.fn(), toastError: vi.fn() }));
 vi.mock('@/lib/opentig-api', () => ({ opentig: { ai: { statuses }, events: { onAiInstructionsChanged: () => () => {}, onRepositoryChanged: () => () => {} } } }));
@@ -20,7 +22,7 @@ afterEach(() => { vi.unstubAllGlobals(); });
 // Let chained server mocks, query notifications, and React work run without sleeping for real time.
 const settle = async () => { for (let hop = 0; hop < 5; hop++) await new Promise((resolve) => setTimeout(resolve, 0)); };
 
-async function mount({ section = 'ai', phone = false, onSectionChange = vi.fn() }: { section?: 'ai' | 'shortcuts' | 'general' | 'diagnostics'; phone?: boolean; onSectionChange?(section: string): void } = {}) {
+async function mount({ section = 'ai', phone = false, onSectionChange }: { section?: SettingsSection; phone?: boolean; onSectionChange?(section: string): void } = {}) {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   vi.stubGlobal('matchMedia', () => ({ matches: phone, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
@@ -28,9 +30,10 @@ async function mount({ section = 'ai', phone = false, onSectionChange = vi.fn() 
   const container = document.createElement('div');
   document.body.append(container);
   let root = createRoot(container);
+  let shown: SettingsSection = section;
   let preferences = new SettingsStore('unused-settings.json').preferences;
   const render = () => root.render(createElement(QueryClientProvider, { client }, createElement(SettingsDialog, {
-    preferences, onPreference: vi.fn(), open: true, onOpenChange: vi.fn(), section, onSectionChange,
+    preferences, onPreference: vi.fn(), open: true, onOpenChange: vi.fn(), section: shown, onSectionChange: (next) => { onSectionChange?.(next); shown = next; render(); },
   })));
   await act(async () => { render(); await settle(); });
   await act(settle);
@@ -113,7 +116,7 @@ describe('saved AI assistance settings', () => {
 describe('settings sections by device', () => {
   const navLabels = (dialog: HTMLElement) => [...dialog.querySelectorAll('.settings-nav-item')].map((item) => item.textContent?.trim());
 
-  it('hides keyboard shortcuts in a phone browser and shows General instead', async () => {
+  it('hides keyboard shortcuts in a phone browser and shows the list of pages instead', async () => {
     statuses.mockResolvedValue(saved);
     const view = await mount({ section: 'shortcuts', phone: true });
     try {
@@ -122,25 +125,33 @@ describe('settings sections by device', () => {
     } finally { await view.close(); }
   });
 
-  it('on a phone leads with General, and every other section is a row that drills in and comes back', async () => {
+  it('on a phone starts with the pages, drills into one and comes back', async () => {
     statuses.mockResolvedValue(saved);
-    const sections = vi.fn();
-    const view = await mount({ section: 'general', phone: true, onSectionChange: sections });
+    const view = await mount({ section: 'home', phone: true });
+    const title = () => view.dialog().querySelector('.mobile-sheet-title')?.textContent;
     try {
-      expect(view.dialog().querySelector('.mobile-sheet-title')?.textContent).toBe('Settings');
+      expect(title()).toBe('Settings');
+      expect(navLabels(view.dialog())).toEqual(['General', 'AppearanceSystem', 'GitHub accounts', 'AI assistanceCodex', 'Web access', 'About']);
+      await act(async () => [...view.dialog().querySelectorAll<HTMLButtonElement>('.settings-nav-item')].find((row) => row.textContent?.startsWith('Appearance'))!.click());
+      expect(title()).toBe('Appearance');
+      expect(view.dialog().querySelector('.settings-nav-item')).toBeNull();
       expect(view.dialog().textContent).toContain('Interface font');
-      expect(navLabels(view.dialog())).toEqual(['Updates', 'GitHub', 'AI assistanceCodex', 'Diagnostics', 'Web access']);
-      await act(async () => [...view.dialog().querySelectorAll<HTMLButtonElement>('.settings-nav-item')].find((row) => row.textContent?.startsWith('Diagnostics'))!.click());
-      expect(sections).toHaveBeenCalledWith('diagnostics');
+      await act(async () => view.dialog().querySelector<HTMLButtonElement>('button[aria-label="Back to Settings"]')!.click());
+      expect(title()).toBe('Settings');
     } finally { await view.close(); }
-    const drilled = await mount({ section: 'diagnostics', phone: true, onSectionChange: sections });
+  });
+
+  // A result that leads to a label its page doesn't show would open the page and point at nothing.
+  it.each(['general', 'appearance', 'shortcuts', 'ai'] as const)('draws every row the search can open on %s', async (section) => {
+    statuses.mockResolvedValue(saved);
+    const view = await mount({ section });
     try {
-      expect(drilled.dialog().querySelector('.mobile-sheet-title')?.textContent).toBe('Diagnostics');
-      expect(drilled.dialog().querySelector('.settings-nav-item')).toBeNull();
-      expect(drilled.dialog().textContent).toContain('Problem history');
-      await act(async () => drilled.dialog().querySelector<HTMLButtonElement>('button[aria-label="Back to Settings"]')!.click());
-      expect(sections).toHaveBeenLastCalledWith('general');
-    } finally { await drilled.close(); }
+      const drawn = new Set([...view.dialog().querySelectorAll<HTMLElement>('[data-setting]')].map((row) => row.dataset.setting));
+      // These depend on the desktop app, on having a start screen to go back to, and on a server that lists accounts.
+      const conditional = ['Show and focus from anywhere', 'Onboarding', 'AI account'];
+      const missing = SETTING_ENTRIES.filter((entry) => entry.section === section && !drawn.has(entry.label) && !conditional.includes(entry.label));
+      expect(missing.map((entry) => entry.label)).toEqual([]);
+    } finally { await view.close(); }
   });
 
   it('keeps keyboard shortcuts in a wide browser', async () => {

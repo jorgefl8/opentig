@@ -23,18 +23,18 @@ export function RepositoryAiSettings({ repository }: { repository: RepositoryInf
     onSuccess: (status) => { client.setQueryData(key, status); },
     onError: () => sileo.error({ title: 'Could not save repository instructions' }),
   });
-  return <SettingGroup title="This repository">
-    <div className="settings-row">
+  return <SettingGroup title="AI">
+    <div className="settings-row" data-setting="Use repository instructions">
       <div className="settings-field-label">
         <strong id="repository-ai-instructions-label">Use repository instructions</strong>
-        <span id="repository-ai-instructions-description">{repository ? 'Apply repository terminology and structure to commit messages and PR drafts. English and Conventional Commits stay required. Off by default. Shared across its worktrees and connected clients.' : 'Open a repository to configure its AI writing conventions.'}</span>
+        <span id="repository-ai-instructions-description">{repository ? 'Follow its terminology and structure in commit messages and PR drafts, still in English and as Conventional Commits.' : 'Open a repository to configure its AI writing conventions.'}</span>
       </div>
       <div className="settings-row-control">
         <button type="button" role="switch" className="settings-switch" aria-labelledby="repository-ai-instructions-label" aria-describedby="repository-ai-instructions-description" aria-checked={query.data?.enabled ?? false}
           disabled={!repository || !query.data || mutation.isPending} onClick={() => mutation.mutate(!query.data?.enabled)}><span /></button>
       </div>
     </div>
-    {repository && query.data && <p className="settings-note">{query.data.files.length ? `Detected: ${query.data.files.join(', ')}.` : 'No supported instruction files detected.'} Only AGENTS.md, CLAUDE.md and GROK.md at this worktree’s root are supported. Hooks, tools and CLI configuration stay disabled.</p>}
+    {repository && query.data && <p className="settings-note">{query.data.files.length ? `Detected: ${query.data.files.join(', ')}.` : 'No supported instruction files detected.'} Reads AGENTS.md, CLAUDE.md and GROK.md at this worktree’s root; hooks, tools and CLI configuration stay disabled.</p>}
     {query.isError && <p className="settings-note">Could not check repository instructions. <Button variant="ghost" size="xs" onClick={() => void query.refetch()}>Try again</Button></p>}
   </SettingGroup>;
 }
