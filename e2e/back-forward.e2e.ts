@@ -30,12 +30,24 @@ test('Back from a file opened in a commit returns to the commit, its unfolded fi
   if (await file.getAttribute('aria-expanded') !== 'true') await file.click();
   await expect(viewer.getByText('line 1 of the long file', { exact: true })).toBeVisible();
 
+  // The file unfolds over a few frames, and there is nowhere to scroll to until it has.
+  const height = () => diffScroller(page).evaluate((element) => element.scrollHeight);
+  let unfolded = -1;
+  await expect.poll(async () => {
+    const now = await height();
+    const settled = now > 400 * 20 && now === unfolded;
+    unfolded = now;
+    return settled;
+  }, { intervals: [100] }).toBe(true);
+
   // Read down to the middle of the file, with the wheel, as a person would.
   await diffScroller(page).hover();
   for (let turn = 0; turn < 12; turn++) await page.mouse.wheel(0, 400);
   // It goes down by just what the wheel turned: the code never moves under the reader as its lines are drawn.
   const readAt = 12 * 400;
   await expect.poll(() => diffScroller(page).evaluate((element) => element.scrollTop)).toBe(readAt);
+  // Nor does it change how long it is, whatever part of it is drawn.
+  expect(await height()).toBe(unfolded);
   const lineHeld = viewer.getByText('line 220 of the long file', { exact: true });
   await expect(lineHeld).toBeInViewport();
 
