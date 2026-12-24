@@ -9,7 +9,7 @@ import { CliError, cliCommand, cliInvocation, diagnostic, operationError } from 
 import { installCliCommand, removeCliCommand } from './cli-command';
 import { assertListenerAvailable, cliNetwork, listenerError } from './cli-network';
 import { loadStartupNetwork } from './network-settings';
-import { assertGitAvailable, isProcessRunning, probeRuntime, publicOrigin } from './cli-runtime';
+import { assertGitAvailable, isProcessRunning, probeRuntime, publicOrigin, runtimeIsGone } from './cli-runtime';
 import { recordCliFailure, startupReporter } from './cli-startup';
 export { publicOrigin } from './cli-runtime';
 import { openSystemBrowser } from './browser';
@@ -250,13 +250,17 @@ export async function startOnConfiguredPort(
   }
 }
 
-async function refuseActiveRuntime(config: OpenTigCliConfig, profile: ApplicationProfile): Promise<void> {
+export async function refuseActiveRuntime(config: OpenTigCliConfig, profile: ApplicationProfile, closingMs?: number): Promise<void> {
   const paths = resolveCliPaths(config.home);
   try {
     const state = await readRuntimeState(paths.runtimeState);
     if (isProcessRunning(state.pid)) {
-      await probeRuntime(config.home, state);
-      throw new CliError('HOME_ACTIVE', 'OpenTig is already running for this home.', [
+      const active = await probeRuntime(config.home, state).then(() => true, async (error: unknown) => {
+        // Forced to stop, a server leaves its record behind, and its process id may already be another program's.
+        if (error instanceof CliError || !await runtimeIsGone(state, closingMs)) throw error;
+        return false;
+      });
+      if (active) throw new CliError('HOME_ACTIVE', 'OpenTig is already running for this home.', [
         `Pair a browser with ${profile === 'dev' ? 'pnpm run pair:web:dev' : cliCommand(config.home, 'pair')}`,
         'To switch a foreground instance to a service, stop it in its terminal first.',
       ]);
