@@ -96,9 +96,9 @@
     gap: 1px;
     border-radius: 999px;
     color: inherit;
-    font-size: 10.5px;
+    font-size: var(--text-meta);
     font-weight: var(--weight-medium);
-    line-height: 13px;
+    line-height: 14px;
     white-space: nowrap;
   }
   html .mobile-navigation-tabs svg { width: 24px; height: 24px; flex: none; stroke-width: 1.75; }
