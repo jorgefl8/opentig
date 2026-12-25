@@ -183,14 +183,26 @@ describe('PullRequestLocalGit', () => {
       const listed = await local.files(work, { baseOid, headOid });
       expect(listed.omitted).toBe(0);
       expect(listed.files).toEqual(expect.arrayContaining([
-        { path: 'new-name.txt', oldPath: 'old-name.txt', kind: 'renamed', additions: 1, deletions: 1, binary: false, size: 47 },
-        { path: 'gone.txt', oldPath: null, kind: 'deleted', additions: 0, deletions: 1, binary: false, size: 10 },
-        { path: 'image.bin', oldPath: null, kind: 'added', additions: 0, deletions: 0, binary: true, size: 6 },
-        { path: ODD_NAME, oldPath: null, kind: 'added', additions: 1, deletions: 0, binary: false, size: 26 },
+        { path: 'new-name.txt', oldPath: 'old-name.txt', kind: 'renamed', additions: 1, deletions: 1, binary: false, size: 47, contents: expect.any(String) },
+        { path: 'gone.txt', oldPath: null, kind: 'deleted', additions: 0, deletions: 1, binary: false, size: 10, contents: expect.any(String) },
+        { path: 'image.bin', oldPath: null, kind: 'added', additions: 0, deletions: 0, binary: true, size: 6, contents: expect.any(String) },
+        { path: ODD_NAME, oldPath: null, kind: 'added', additions: 1, deletions: 0, binary: false, size: 26, contents: expect.any(String) },
       ]));
       expect(listed.files).toHaveLength(4);
       // One commit, against its first parent.
       expect((await local.files(work, { baseOid, headOid, commitOid: firstOid })).files.map((file) => file.path)).toEqual(['new-name.txt']);
+    });
+
+    it('tells a file a later push changed from the ones it left alone', async () => {
+      const { work, baseOid, headOid } = await pullRequestInClone();
+      const local = new PullRequestLocalGit(new GitProcess());
+      const contents = async (head: string) => new Map((await local.files(work, { baseOid, headOid: head })).files.map((file) => [file.path, file.contents]));
+      const before = await contents(headOid);
+      await git(work, ['checkout', '-q', '--detach', headOid]);
+      await writeFile(path.join(work, ODD_NAME), 'not an option, not a grep\n');
+      await git(work, ['commit', '-qam', 'Same length, other text']);
+      const after = await contents(await git(work, ['rev-parse', 'HEAD']));
+      expect([...after].filter(([file, value]) => value !== before.get(file)).map(([file]) => file)).toEqual([ODD_NAME]);
     });
 
     it('reads one file’s diff, matching its path literally and keeping only its own section', async () => {

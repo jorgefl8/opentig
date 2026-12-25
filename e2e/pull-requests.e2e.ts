@@ -56,6 +56,41 @@ test('Back returns to a pull request with bots still hidden and its code still g
   await expect(viewer.getByText('CI passed on the latest commit.')).toBeHidden();
 });
 
+test('files marked as viewed fold, are counted, and stay marked until a push changes them', async ({ pairedPage: page, repository, github }) => {
+  await cloneOfGitHub(repository);
+  const branch = await pullRequestBranch(repository, 'feature/status-filter', [
+    { message: 'Filter tasks', files: { 'src/filter.js': 'export const filter = 1;\n', 'src/store.js': 'export const store = 1;\n' } },
+  ]);
+  const publish = (headRefOid: string) => github({
+    login: 'e2e-tester', nameWithOwner: 'e2e/sample-project',
+    pulls: [{ number: 24, title: 'Filter tasks by status', headRefName: 'feature/status-filter', baseRefName: 'main', ...branch, headRefOid, changedFiles: 2 }],
+  });
+  await publish(branch.headRefOid);
+  await openRepository(page, repository);
+  const viewer = page.getByRole('main');
+  const viewed = (file: string) => viewer.getByRole('checkbox', { name: `Viewed src/${file}` });
+  await section(page, 'GitHub').click();
+  await page.getByRole('list', { name: /pull requests$/ }).getByRole('button', { name: /Filter tasks by status/ }).click();
+  await viewer.getByRole('tab', { name: 'Code' }).click();
+  await viewer.getByRole('button', { name: /filter\.js/ }).click();
+  await expect(viewer).toContainText('export const filter = 1;');
+  await viewed('filter.js').click();
+  await expect(viewer.getByRole('button', { name: /filter\.js/ })).toHaveAttribute('aria-expanded', 'false');
+  await expect(viewer).toContainText('1 of 2 viewed');
+  await viewed('store.js').click();
+  await expect(viewer).toContainText('2 of 2 viewed');
+
+  await repository.git('switch', '-q', 'feature/status-filter');
+  await repository.commit('src/filter.js', 'export const filter = 2;\n', 'Filter better');
+  await publish(await repository.git('rev-parse', 'HEAD'));
+  await repository.git('switch', '-q', 'main');
+  await page.reload();
+  await viewer.getByRole('tab', { name: 'Code' }).click();
+  await expect(viewer).toContainText('1 of 2 viewed');
+  await expect(viewed('store.js')).toBeChecked();
+  await expect(viewed('filter.js')).not.toBeChecked();
+});
+
 test('a pull request’s code lists its files at once, reads each one as it unfolds, and leaves a large one for when it is asked for', async ({ pairedPage: page, repository, github }) => {
   await cloneOfGitHub(repository);
   const files: Record<string, string> = {};

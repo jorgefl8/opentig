@@ -165,6 +165,8 @@ export default function PullRequestDiff({ code, range, changedFiles, commitsSett
           key={contentKey}
           contentKey={contentKey}
           files={listed.files}
+          // A commit keeps its marks wherever it is opened; the whole pull request has its own.
+          viewedKey={mode === 'commit' && shownOid ? `commit:${shownOid}` : `pull:${repositoryId}:${prNumber}`}
           diffView={diffView}
           themeType={themeType}
           wrapLines={wrapLines}

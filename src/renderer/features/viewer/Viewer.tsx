@@ -651,6 +651,7 @@ function CommitDiffViewer({ contentKey, repositoryId, selection, commit, value, 
             kind="commit-files"
             contentKey={contentKey}
             files={value.files}
+            viewedKey={`commit:${selection.oid}`}
             diffView={diffView}
             themeType={themeType}
             wrapLines={wrapLines}

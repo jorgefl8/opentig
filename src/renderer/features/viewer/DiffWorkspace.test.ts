@@ -431,7 +431,7 @@ describe('as a pull request’s files', () => {
     const file = (index: number) => ({ path: `src/part-${index}.ts`, oldPath: null, kind: 'modified' as const, additions: 2000, deletions: 2000, binary: false, size: 200 * 1024 });
     // Still on their way, so Expand all goes by its estimates.
     const readFile = vi.fn(() => new Promise<never>(() => {}));
-    await act(async () => root.render(createElement(TooltipProvider, null, createElement(PullRequestFilesWorkspace, {
+    await act(async () => root.render(createElement(TooltipProvider, null, createElement(PullRequestFilesWorkspace, { viewedKey: 'pull:repo:1',
       contentKey: 'pull', files: Array.from({ length: 10 }, (_, index) => file(index)), diffView: 'unified', themeType: 'light', wrapLines: false,
       scopeControl: null, foldMemoryKey: 'repo:pull:1:all', readFile,
     }))));
@@ -451,7 +451,7 @@ describe('the budget of Expand all for a pull request', () => {
   const listed = (path: string, overrides: object = {}) => ({ path, oldPath: null, kind: 'modified' as const, additions: 1, deletions: 1, binary: false, size: 120 * 1024, ...overrides });
   async function renderFiles(files: ReturnType<typeof listed>[], patchOf: (path: string) => string) {
     const readFile = vi.fn(async (file: { path: string }) => ({ path: file.path, patch: patchOf(file.path), binary: false, truncated: false, lineCount: 4 }));
-    await act(async () => root.render(createElement(TooltipProvider, null, createElement(PullRequestFilesWorkspace, {
+    await act(async () => root.render(createElement(TooltipProvider, null, createElement(PullRequestFilesWorkspace, { viewedKey: 'pull:repo:1',
       contentKey: 'budget', files, diffView: 'unified', themeType: 'light', wrapLines: false, scopeControl: null, foldMemoryKey: 'repo:pull:2:all', readFile,
     }))));
   }
@@ -479,7 +479,7 @@ describe('the budget of Expand all for a pull request', () => {
 });
 
 it('writes out a tab or a newline in a file’s name rather than laying it out', async () => {
-  await act(async () => root.render(createElement(TooltipProvider, null, createElement(PullRequestFilesWorkspace, {
+  await act(async () => root.render(createElement(TooltipProvider, null, createElement(PullRequestFilesWorkspace, { viewedKey: 'pull:repo:1',
     contentKey: 'names', files: [{ path: 'src/tab\there\nname.ts', oldPath: null, kind: 'added', additions: 1, deletions: 0, binary: false, size: 10 }],
     diffView: 'unified', themeType: 'light', wrapLines: false, scopeControl: null, foldMemoryKey: 'repo:pull:3:all', readFile: () => new Promise<never>(() => {}),
   }))));

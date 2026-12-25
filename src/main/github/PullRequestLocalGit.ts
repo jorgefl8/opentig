@@ -122,7 +122,8 @@ export class PullRequestLocalGit {
     return {
       files: listed.map(({ oldBlob, newBlob, ...file }) => {
         const known = [oldBlob, newBlob].map((oid) => oid === null ? 0 : sizes.get(oid)).filter((size): size is number => size !== undefined);
-        return { ...file, size: known.length ? Math.max(...known) : null };
+        const contents = [oldBlob, newBlob].map((oid) => oid?.slice(0, 16) ?? '').join('.');
+        return { ...file, size: known.length ? Math.max(...known) : null, contents };
       }),
       omitted: all.length - listed.length,
       complete: !raw.truncated && !numstat.truncated,

@@ -312,6 +312,7 @@
   html .commit-plan-open-label { display: inline-flex; flex: none; align-items: center; gap: 2px; font-size: var(--text-ui); font-weight: var(--weight-medium); }
   html .commit-plan-open-label svg { width: 16px; height: 16px; color: var(--muted-foreground); }
 
+  html .diff-viewed-progress progress { display: none; }
   html .diff-workspace-toolbar { flex-wrap: wrap; gap: 6px; padding: 6px 8px; }
   html .diff-workspace-scope { flex: 1 1 auto; }
   html .diff-workspace-actions { flex-wrap: wrap; }

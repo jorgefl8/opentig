@@ -10,6 +10,7 @@ import type { ChangeKind, CommitFile } from '@shared/git-types';
 import { ShimmeringText } from '@/components/ui/shimmering-text';
 import { Spinner } from '@/components/ui/spinner';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Reveal } from '@/components/Reveal';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useMobileChrome } from '@/components/mobile-chrome-context';
@@ -26,6 +27,7 @@ import { ColorHoverPreview } from './ColorHoverPreview';
 import { ColorSwatchLayer } from './ColorSwatchLayer';
 import { createColorSwatchRegistry } from './color-swatch-registry';
 import { noteViewState, rememberedFolds, rememberedKnown, rememberFolds, restoredViewState } from './viewer-memory';
+import { useViewedFiles } from './viewed-files';
 import { useWholeFileDiff } from './useWholeFileDiff';
 import { WholeFileDiffs, type FileVersionsReader } from './whole-file-diff';
 import type { FileDiffMetadata } from '@pierre/diffs';
@@ -303,7 +305,11 @@ function CompactFileHeader({ file, actions }: { file: DiffFileEntry; actions: Re
  * The row toggles the file, and its button is what keyboards and screen readers
  * reach. Opening the file is a button of its own beside the name.
  */
-function CollapsibleFileHeader({ file, size = null, collapsed, onToggle, onOpenFile }: { file: HeaderFile; size?: string | null; collapsed: boolean; onToggle(): void; onOpenFile?: ((path: string) => void) | undefined }) {
+function CollapsibleFileHeader({ file, size = null, collapsed, onToggle, onOpenFile, viewed, onViewedChange }: {
+  file: HeaderFile; size?: string | null; collapsed: boolean; onToggle(): void; onOpenFile?: ((path: string) => void) | undefined;
+  /** Undefined where files are not marked as viewed. */
+  viewed?: boolean | undefined; onViewedChange?(viewed: boolean): void;
+}) {
   const pathRef = useRef<HTMLSpanElement>(null);
   // A deleted file has nothing left to open, nor a history to start from here.
   const canOpen = onOpenFile && file.kind !== 'deleted';
@@ -311,7 +317,7 @@ function CollapsibleFileHeader({ file, size = null, collapsed, onToggle, onOpenF
   const openHistory = useContext(FileHistoryContext);
   const phone = useMobileChrome() !== null;
   return (
-    <div className="diff-file-header" onClick={(event) => { if (!(event.target as Element).closest('button')) onToggle(); }}>
+    <div className="diff-file-header" data-viewed={viewed || undefined} onClick={(event) => { if (!(event.target as Element).closest('button, label')) onToggle(); }}>
       <Tooltip whenCutOff={pathRef}>
         <TooltipTrigger render={<button type="button" className="diff-file-toggle" aria-expanded={!collapsed} onClick={onToggle} />}>
           <IconChevronRight className={`diff-file-chevron folder-chevron${collapsed ? '' : ' open'}`} />
@@ -325,6 +331,12 @@ function CollapsibleFileHeader({ file, size = null, collapsed, onToggle, onOpenF
       <span className="diff-file-header-gap" />
       {size && <span className="diff-file-size">Large file · {size}</span>}
       <FileHeaderFacts file={file} />
+      {viewed !== undefined && (
+        <label className="diff-file-viewed">
+          <Checkbox checked={viewed} aria-label={`Viewed ${visiblePath(file.path)}`} onCheckedChange={(checked) => onViewedChange?.(checked === true)} />
+          {!phone && <span aria-hidden="true">Viewed</span>}
+        </label>
+      )}
     </div>
   );
 }
@@ -347,6 +359,8 @@ interface CommitFilesWorkspaceProps {
   contentKey: string;
   /** The files the commit changed, from its file list: no diff is read until a file unfolds. */
   files: readonly CommitFile[];
+  /** Keeps which files were marked as viewed. */
+  viewedKey: string;
   diffView: DiffViewPreference;
   themeType: ThemePreference;
   wrapLines: boolean;
@@ -365,7 +379,7 @@ interface CommitFilesWorkspaceProps {
 }
 
 /** A file listed before its diff is read; a pull request's also says how large it is. */
-export type ListedFile = CommitFile & { size?: number | null };
+export type ListedFile = CommitFile & { size?: number | null; contents?: string };
 
 const commitFileKey = (file: CommitFile) => `${file.oldPath ?? ''}:${file.path}`;
 
@@ -381,6 +395,8 @@ export function CommitFilesWorkspace({ commitLayout, ...props }: CommitFilesWork
 interface PullRequestFilesWorkspaceProps {
   contentKey: string;
   files: readonly ListedFile[];
+  /** Keeps which files were marked as viewed. */
+  viewedKey: string;
   diffView: DiffViewPreference;
   themeType: ThemePreference;
   wrapLines: boolean;
@@ -447,8 +463,8 @@ function sizeLabel(bytes: number): string {
   return bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
-function FilesWorkspace({ contentKey, files, diffView, themeType, wrapLines, layout, foldMemoryKey, readFile, readFileVersions, readAll, keepFileDiff, onDiffViewChange, onWrapLinesChange, onOpenFile }: {
-  contentKey: string; files: readonly ListedFile[]; diffView: DiffViewPreference; themeType: ThemePreference; wrapLines: boolean; layout: FilesLayout;
+function FilesWorkspace({ contentKey, files, viewedKey, diffView, themeType, wrapLines, layout, foldMemoryKey, readFile, readFileVersions, readAll, keepFileDiff, onDiffViewChange, onWrapLinesChange, onOpenFile }: {
+  contentKey: string; files: readonly ListedFile[]; viewedKey: string; diffView: DiffViewPreference; themeType: ThemePreference; wrapLines: boolean; layout: FilesLayout;
   foldMemoryKey?: string | undefined;
   readFile(file: ListedFile, signal: AbortSignal, urgent: boolean): Promise<DiffResult>;
   readFileVersions?: ((file: ListedFile, signal: AbortSignal, maxBytes: number) => Promise<FileVersionsResult>) | undefined;
@@ -506,6 +522,18 @@ function FilesWorkspace({ contentKey, files, diffView, themeType, wrapLines, lay
   const additions = files.reduce((total, file) => total + file.additions, 0);
   const deletions = files.reduce((total, file) => total + file.deletions, 0);
 
+  const { isViewed, setViewed } = useViewedFiles(viewedKey);
+  // A commit never changes, and History lists its files without saying what they hold.
+  const viewedFile = (file: ListedFile) => ({ key: commitFileKey(file), contents: viewedKey.startsWith('commit:') ? '' : file.contents ?? '' });
+  const viewedCount = files.filter((file) => isViewed(viewedFile(file))).length;
+  const viewedProgress = files.length > 1 && viewedCount > 0 && (
+    <span className="diff-viewed-progress">{viewedCount} of {files.length} viewed<progress value={viewedCount} max={files.length} aria-hidden="true" /></span>
+  );
+  const markViewed = (file: ListedFile, viewed: boolean) => {
+    setViewed(viewedFile(file), viewed);
+    // Done with it: it folds, and the next one comes up.
+    if (viewed) setUnfolded((current) => new Set([...current].filter((key) => key !== commitFileKey(file))));
+  };
   const toggleFile = (key: string) => setUnfolded((current) => {
     const next = new Set(current);
     if (next.has(key)) next.delete(key);
@@ -559,10 +587,12 @@ function FilesWorkspace({ contentKey, files, diffView, themeType, wrapLines, lay
     <div className="diff-workspace-toolbar">
       {layout.scopeControl && <div className="diff-workspace-scope">{layout.scopeControl}</div>}
       {filterField}
-      <span className="diff-file-count">{needle ? `${shown.length} of ${files.length}` : files.length} {files.length === 1 ? 'file' : 'files'}</span>
+      {/* A phone's toolbar has room for one count, and the one of viewed files says both. */}
+      {!(phone && viewedProgress) && <span className="diff-file-count">{needle ? `${shown.length} of ${files.length}` : files.length} {files.length === 1 ? 'file' : 'files'}</span>}
       <span className="diff-total-stats" aria-label={`${additions} additions and ${deletions} deletions`}>
         <span className="add">+{additions}</span><span className="del">−{deletions}</span>
       </span>
+      {viewedProgress}
       {actions}
     </div>
   );
@@ -586,7 +616,7 @@ function FilesWorkspace({ contentKey, files, diffView, themeType, wrapLines, lay
         {layout.kind === 'commit' && <div className="diff-workspace-lead">{layout.lead}</div>}
         {layout.kind === 'commit' && files.length > 1 && (
           <div className="diff-file-list">
-            <div className="diff-file-count">{files.length} files · +{additions} −{deletions}</div>
+            <div className="diff-file-count">{files.length} files · +{additions} −{deletions}{viewedProgress && <> · {viewedProgress}</>}</div>
           </div>
         )}
         {needle && shown.length === 0 && <div className="diff-file-loading" role="status">No files match “{filter.trim()}”.</div>}
@@ -594,6 +624,7 @@ function FilesWorkspace({ contentKey, files, diffView, themeType, wrapLines, lay
           const key = commitFileKey(file);
           const open = unfolded.has(key);
           const isLarge = large(file);
+          const viewed = isViewed(viewedFile(file));
           return (
             <section key={key} className="diff-file-section" data-color-language={resolvePierreLanguage(file.path)}>
               <CollapsibleFileHeader
@@ -602,6 +633,8 @@ function FilesWorkspace({ contentKey, files, diffView, themeType, wrapLines, lay
                 collapsed={!open}
                 onToggle={() => toggleFile(key)}
                 onOpenFile={onOpenFile}
+                viewed={files.length > 1 ? viewed : undefined}
+                onViewedChange={(next) => markViewed(file, next)}
               />
               <Reveal open={open} animate={!isLarge && animatesFileToggle(file, files.length)}>
                 {pullRequest && file.binary

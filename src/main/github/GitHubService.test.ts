@@ -240,7 +240,7 @@ describe('pull request code', () => {
       return undefined;
     });
     expect(await service.getPullRequestFiles('repo', 12, { baseOid: base, headOid: head })).toEqual({
-      source: 'git', omitted: 0, complete: true, files: [{ path: 'src/a.ts', oldPath: null, kind: 'added', additions: 3, deletions: 0, binary: false, size: 2048 }],
+      source: 'git', omitted: 0, complete: true, files: [{ path: 'src/a.ts', oldPath: null, kind: 'added', additions: 3, deletions: 0, binary: false, size: 2048, contents: expect.any(String) }],
     });
     expect(run.mock.calls.some(([, args]) => args[0] === 'pr' && args[1] === 'diff')).toBe(false);
 

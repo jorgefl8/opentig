@@ -97,6 +97,8 @@ export type FileVersionsResult =
 export interface PullRequestFile extends CommitFile {
   /** Bytes of its larger version, which tells a large file before its diff is read; null when Git could not say. */
   size: number | null;
+  /** Changes whenever either version of the file does, so a file viewed before a push can be told from the same one after it. */
+  contents?: string;
 }
 
 /** Which changes of a pull request: all of them, or one of its commits against its first parent. */
