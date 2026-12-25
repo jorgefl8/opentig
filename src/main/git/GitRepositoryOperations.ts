@@ -81,8 +81,11 @@ export interface GitRepositoryOperationsOptions {
 export class GitRepositoryOperations {
   access?: import('./RepositoryGitAccess').RepositoryGitAccess;
   publicationContext(repositoryId: string, remote?: string) {
+    return this.requireAccess().publication(repositoryId, remote);
+  }
+  private requireAccess() {
     if (!this.access) throw new Error('Repository access is unavailable.');
-    return this.access.publication(repositoryId, remote);
+    return this.access;
   }
   private readonly knownOids = new Map<string, Set<string>>();
   private readonly authorship: GitCommitAuthorship;
@@ -965,20 +968,16 @@ export class GitRepositoryOperations {
   }
 
   async push(repositoryId: string, publish?: PublishBranchOptions, expectedContext?: string): Promise<PushResult> {
-    if (this.access) return this.pushWithContext(repositoryId, publish, expectedContext);
-    return this.legacyPush(repositoryId, publish);
-  }
-
-  private async pushWithContext(repositoryId: string, publish?: PublishBranchOptions, expectedContext?: string): Promise<PushResult> {
+    const access = this.requireAccess();
     const repository = this.repositories.get(repositoryId);
     const asNewBranch = publish?.asNewBranch === true;
     let previousUpstream: string | undefined;
     let destination = '';
     let pushesToUpstream = false;
     try {
-      const reviewed = await this.access!.assertPublication(repositoryId, expectedContext, publish?.remote, { asNewBranch });
+      const reviewed = await access.assertPublication(repositoryId, expectedContext, publish?.remote, { asNewBranch });
       return await this.git.withNetworkContext(repository.path, () => this.git.runWriteTask(repository.path, async run => {
-        const context = await this.access!.assertPublication(repositoryId, reviewed.id, publish?.remote, { asNewBranch });
+        const context = await access.assertPublication(repositoryId, reviewed.id, publish?.remote, { asNewBranch });
         const status = await this.repositories.status(repositoryId, false);
         const conflicts = conflictPaths(status);
         if (conflicts.length) return { status: 'blocked-conflicts', files: conflicts };
@@ -1032,85 +1031,6 @@ export class GitRepositoryOperations {
       // The counts alone still explain the refusal.
     }
     return { status: 'diverged', ahead: status.ahead, behind: status.behind, ...(status.upstream ? { upstream: status.upstream } : {}), incoming, ...(details ? { details } : {}) };
-  }
-
-  private async legacyPush(repositoryId: string, publish?: PublishBranchOptions): Promise<PushResult> {
-    const repository = this.repositories.get(repositoryId);
-    let status = await this.repositories.status(repositoryId, false);
-    const existingConflicts = conflictPaths(status);
-    if (existingConflicts.length > 0) return { status: 'blocked-conflicts', files: existingConflicts };
-    if (status.operation) return { status: 'blocked-operation', operation: status.operation };
-    if (!status.upstream || publish) return this.publishBranch(repositoryId, status.branch, status.oid, publish);
-    if (status.ahead === 0) return { status: 'up-to-date' };
-
-    try {
-      await this.runFetch(repository.path, 'push-fetch');
-    } catch (error) {
-      return pushFailure(error);
-    }
-
-    status = await this.repositories.status(repositoryId, false);
-    const conflictsAfterFetch = conflictPaths(status);
-    if (conflictsAfterFetch.length > 0) return { status: 'blocked-conflicts', files: conflictsAfterFetch };
-    if (status.operation) return { status: 'blocked-operation', operation: status.operation };
-    if (!status.upstream) return { status: 'no-upstream' };
-    if (status.ahead === 0) return { status: 'up-to-date' };
-    if (status.behind > 0) return { status: 'diverged', ahead: status.ahead, behind: status.behind };
-
-    const commits = status.ahead;
-    try {
-      await this.git.runWrite(repository.path, ['push', '--porcelain'], {
-        operation: 'push',
-        timeoutMs: 120_000,
-        maxOutputBytes: 16 * 1024 * 1024,
-      });
-    } catch (error) {
-      return pushFailure(error);
-    }
-    return { status: 'success', commits };
-  }
-
-  private async publishBranch(repositoryId: string, expectedBranch: string | null, expectedOid: string | null, publish?: PublishBranchOptions): Promise<PushResult> {
-    const repository = this.repositories.get(repositoryId);
-    const rejected = (message: string): PushResult => ({ status: 'rejected', reason: 'configuration', message });
-    return this.git.runWriteTask(repository.path, async (run): Promise<PushResult> => {
-      const status = await this.repositories.status(repositoryId, false);
-      if (status.operation || status.readOnly) return { status: 'blocked-operation', operation: status.operation ?? 'another Git operation' };
-      const conflicts = conflictPaths(status);
-      if (conflicts.length > 0) return { status: 'blocked-conflicts', files: conflicts };
-      if (status.detached || !status.branch) return rejected('Check out a branch before publishing.');
-      if (status.unborn || !status.oid) return rejected('Create the first commit before publishing this branch.');
-      if (status.upstream || status.branch !== (publish?.expectedBranch ?? expectedBranch) || status.oid !== (publish?.expectedOid ?? expectedOid)) {
-        return rejected('The branch changed. Refresh and try publishing again.');
-      }
-      try {
-        const remotes = (await run(['remote'], { operation: 'publish-remotes', readOnly: true })).stdout.toString('utf8').trim().split(/\r?\n/).filter(Boolean);
-        if (remotes.length === 0) return rejected('No remote is configured. Add a remote before publishing this branch.');
-        let remote = publish?.remote;
-        if (!remote) {
-          for (const key of [`branch.${status.branch}.pushRemote`, 'remote.pushDefault', `branch.${status.branch}.remote`]) {
-            try {
-              remote = (await run(['config', '--get', key], { operation: 'publish-remote-config', readOnly: true })).stdout.toString('utf8').trim();
-            } catch (error) {
-              if (!(error instanceof GitOperationError) || error.detail.exitCode !== 1) throw error;
-            }
-            if (remote) break;
-          }
-          remote ||= remotes.length === 1 ? remotes[0] : undefined;
-        }
-        if (!remote) return { status: 'remote-required', branch: status.branch, oid: status.oid, remotes };
-        if (!remotes.includes(remote)) return rejected('The selected push remote is not configured. Check the repository remote settings.');
-        const ref = `refs/heads/${status.branch}`;
-        // An explicit refspec publishes only this branch, independent of push.default,
-        // remote push refspecs, mirror mode, or automatic tag following.
-        await run(['-c', `remote.${remote}.mirror=false`, 'push', '--porcelain', '--set-upstream', '--no-follow-tags', '--', remote, `${ref}:${ref}`], {
-          operation: 'publish-branch', timeoutMs: 120_000, maxOutputBytes: 16 * 1024 * 1024,
-        });
-        return { status: 'published', branch: status.branch, remote };
-      } catch (error) {
-        return pushFailure(error);
-      }
-    }, repository.commonDir);
   }
 
   async worktrees(repositoryId: string): Promise<WorktreeInfo[]> {
