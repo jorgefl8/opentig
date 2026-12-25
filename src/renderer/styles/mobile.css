@@ -19,7 +19,7 @@
   html {
     /* What the keyboard or a moved visual viewport hides of the layout viewport's bottom. */
     --mobile-viewport-gap: max(0px, calc(100dvh - var(--mobile-viewport-height, 100dvh) - var(--mobile-viewport-top, 0px)));
-    --mobile-nav-height: 56px;
+    --mobile-nav-height: 60px;
     /* A floating action adds its own height to what the bottom bar covers. */
     --mobile-float-room: 0px;
     /* The room every scroller keeps at its end: the bottom bar, its 8px offset and 8px of air. */
@@ -64,87 +64,48 @@
 
   html .repo-select-index { display: none; }
 
-  /* A floating glass capsule. The blur stays at 10px: Chrome mirrors the backdrop at
-     a layer's edges, and on a bar this low a larger one lets the text behind show
-     through again. Each theme only sets the variables, so the plain fallbacks after
-     this media query win in both. */
+  /* A floating capsule. Its glass is drawn by GlassSurface; the plain one stands in until that loads, and where it is unwanted. */
   html .mobile-navigation {
-    --glass-tint: color-mix(in oklab, var(--card) 55%, transparent);
-    --glass-sheen: rgb(255 255 255 / .35);
-    --glass-shadow: 0 10px 30px -10px rgb(0 0 0 / .3), 0 0 0 .5px rgb(0 0 0 / .07);
-    --glass-filter: blur(10px) saturate(190%) brightness(1.04);
-    --glass-rim:
-      radial-gradient(35% 120% at 8% 0%, rgb(255 255 255 / .95), transparent),
-      radial-gradient(35% 120% at 92% 100%, rgb(255 255 255 / .6), transparent),
-      linear-gradient(rgb(255 255 255 / .3));
-    --tab-tint: 13%;
     position: fixed;
     right: calc(12px + env(safe-area-inset-right));
     bottom: calc(8px + env(safe-area-inset-bottom) + var(--mobile-viewport-gap));
     left: calc(12px + env(safe-area-inset-left));
     z-index: 40;
-    display: flex;
-    max-width: 480px;
+    display: block;
+    max-width: 420px;
     height: var(--mobile-nav-height);
-    gap: 4px;
     margin-inline: auto;
-    padding: 4px;
+  }
+  html .mobile-navigation-plain {
+    height: 100%;
     border-radius: 999px;
-    background: linear-gradient(to bottom, var(--glass-sheen), transparent 70%), var(--glass-tint);
-    box-shadow: var(--glass-shadow);
-    -webkit-backdrop-filter: var(--glass-filter);
-    backdrop-filter: var(--glass-filter);
+    background: color-mix(in oklab, var(--card) 72%, transparent);
+    box-shadow: 0 10px 30px -10px rgb(0 0 0 / .35), 0 0 0 .5px var(--border);
+    -webkit-backdrop-filter: blur(10px) saturate(180%);
+    backdrop-filter: blur(10px) saturate(180%);
   }
-  html.dark .mobile-navigation {
-    --glass-tint: color-mix(in oklab, var(--card) 50%, transparent);
-    --glass-sheen: rgb(255 255 255 / .06);
-    --glass-shadow: 0 10px 30px -8px rgb(0 0 0 / .6);
-    --glass-filter: blur(10px) saturate(170%);
-    --glass-rim:
-      radial-gradient(35% 120% at 8% 0%, rgb(255 255 255 / .5), transparent),
-      radial-gradient(35% 120% at 92% 100%, rgb(255 255 255 / .25), transparent);
-    --tab-tint: 24%;
-  }
-  /* The rim of light: only the 1px ring between the padding box and the border. */
-  html .mobile-navigation::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    padding: 1px;
-    border-radius: inherit;
-    background: var(--glass-rim);
-    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-    pointer-events: none;
-  }
-  /* The current tab opens up to fit its name; 2.6 fits the longest one at 320px. */
-  html .mobile-navigation button {
+  html .mobile-navigation-tabs { display: flex; width: 100%; height: 100%; padding: 4px; }
+  html .mobile-navigation-tabs > * {
     position: relative;
     display: flex;
     min-width: 0;
     flex: 1 1 0;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    overflow: hidden;
+    gap: 1px;
     border-radius: 999px;
-    color: var(--muted-foreground);
-    font-size: var(--text-ui);
+    color: inherit;
+    font-size: 10.5px;
     font-weight: var(--weight-medium);
-    transition: flex-grow 200ms ease-out, background-color 200ms ease-out, color 200ms ease-out;
+    line-height: 13px;
+    white-space: nowrap;
   }
-  html .mobile-navigation button > svg { width: 22px; height: 22px; flex: none; stroke-width: 1.75; }
-  html .mobile-navigation button[aria-current="page"] {
-    flex-grow: 2.6;
-    background: color-mix(in oklab, var(--primary) var(--tab-tint), transparent);
-    color: var(--primary-ink);
-    font-weight: var(--weight-strong);
-  }
+  html .mobile-navigation-tabs svg { width: 24px; height: 24px; flex: none; stroke-width: 1.75; }
+  html .mobile-navigation-plain button[aria-current="page"] { background: color-mix(in oklab, var(--primary) 16%, transparent); color: var(--primary-ink); font-weight: var(--weight-strong); }
+  html .mobile-navigation-lit { color: var(--primary-ink); font-weight: var(--weight-strong); }
   html .mobile-navigation button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
-  html .mobile-nav-label { white-space: nowrap; }
-  html .mobile-navigation button:not([aria-current="page"]) .mobile-nav-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  html .mobile-nav-indicator { position: absolute; top: 10px; left: calc(50% + 6px); width: 8px; height: 8px; border-radius: 50%; background: var(--warning); }
+  html .mobile-nav-indicator { position: absolute; top: 6px; left: calc(50% + 9px); width: 8px; height: 8px; border-radius: 50%; background: var(--warning); }
   html[data-mobile-keyboard="true"] .mobile-navigation { display: none; }
 
   /* Every scroller on a phone ends with room for the bottom bar, so its last row or
@@ -450,14 +411,14 @@
   html .pairing-page section, html .access-page section { min-width: 0; padding: 20px; overflow-wrap: anywhere; }
 }
 
-/* The bottom bar drops its glass where it costs or is unwanted. */
+/* The bottom bar is solid where glass costs or is unwanted. */
 @media (prefers-reduced-transparency: reduce) {
-  html .mobile-navigation { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  html .mobile-navigation-plain { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  html .mobile-navigation { background: var(--card); }
+  html .mobile-navigation-plain { background: var(--card); }
 }
-html[data-low-end] .mobile-navigation { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-low-end] .mobile-navigation-plain { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; }
 
 /* Phone views render their own components; these also work in short landscape windows. */
 .mobile-files-view { display: flex; flex: 1; min-height: 0; flex-direction: column; }
@@ -639,7 +600,8 @@ html .mobile-picker-rows button[role="combobox"] { width: auto; min-width: 0; ma
   html .mobile-toolbar { min-height: 48px; padding-block: 0; }
   html .mobile-files-tools { padding-block: 3px 4px; }
   html { --mobile-nav-height: 44px; }
-  html .mobile-navigation { max-width: 420px; }
+  html .mobile-navigation-tabs > * { flex-direction: row; gap: 6px; }
+  html .mobile-navigation-tabs svg { width: 20px; height: 20px; }
 }
 
 /* Beside Commit and push on the narrowest phones, the provider's icon says enough; its name stays for screen readers. */

@@ -18,7 +18,8 @@
     "memory",
     "packages/server/.client/**",
     "packages/server/.resource/**",
-    "website/.astro/**"
+    "website/.astro/**",
+    "src/renderer/components/effects/GlassSurface.tsx"
   ],
   "rules": {
     "constructor-super": "error",

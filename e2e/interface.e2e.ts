@@ -263,6 +263,20 @@ test('a phone shows one pane at a time with bottom tabs and a back arrow in view
   await expect(page.getByRole('textbox', { name: 'Search in repository' })).toBeVisible();
 });
 
+test('on a phone, sliding along the bottom bar opens the section it is let go on', async ({ pairedPage: page, repository }) => {
+  await openRepository(page, repository);
+  await page.setViewportSize(PHONE);
+  const tabs = page.getByRole('navigation', { name: 'Repository views' });
+  await tabs.getByRole('button', { name: 'Files' }).click();
+  await expect(tabs.locator('canvas').first()).toBeAttached();
+  const from = (await tabs.getByRole('button', { name: 'Files' }).boundingBox())!, to = (await tabs.getByRole('button', { name: 'GitHub' }).boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
+  await page.mouse.up();
+  await expect(tabs.getByRole('button', { name: 'GitHub' })).toHaveAttribute('aria-current', 'page');
+});
+
 test('on a phone the bar switches repository, branch or worktree from its two lists', async ({ pairedPage: page, repository }) => {
   await repository.git('branch', 'fix/login');
   await repository.git('worktree', 'add', '-q', '-b', 'agent/export', `${repository.path}-export`);
