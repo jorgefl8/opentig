@@ -44,6 +44,8 @@ export async function startupReporter(home: string) {
   };
   await save({ phase: 'starting' }, true);
   return {
+    /** The last start failed the same way: its supervisor keeps trying, every few seconds on some systems. */
+    repeats: (error: unknown) => previous?.phase === 'failed' && previous.message === diagnostic(error),
     ready: (instanceId: string) => save({ phase: 'ready', instanceId }),
     failed: (error: unknown) => save({ phase: 'failed', code: error instanceof CliError ? error.code : 'STARTUP_FAILED', message: diagnostic(error) }),
   };

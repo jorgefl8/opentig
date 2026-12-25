@@ -14,7 +14,7 @@ import { recordCliFailure, startupReporter } from './cli-startup';
 export { publicOrigin } from './cli-runtime';
 import { openSystemBrowser } from './browser';
 import { CliUsageError, cliHelp, parseCliArguments, type OpenTigCliConfig } from './cli-config';
-import { manageCliService } from './cli-service';
+import { manageCliService, refreshServiceDefinition } from './cli-service';
 import { createServiceUpdater } from './service-updater';
 import {
   clearRuntimeState,
@@ -93,7 +93,8 @@ export async function runCli(args: readonly string[], environment: NodeJS.Proces
       : operationError(error, config.home, config.command === 'service' ? `run service ${config.serviceAction}` : `run ${config.command}`);
     if (config && !(error instanceof CliUsageError)) {
       await reporter?.failed(failure).catch(() => undefined);
-      await recordCliFailure(config.home, failure).catch(() => undefined);
+      // Written once, or the log would soon hold nothing else.
+      if (!reporter?.repeats(failure)) await recordCliFailure(config.home, failure).catch(() => undefined);
     }
     io.error(`OpenTig: ${diagnostic(failure)}`);
     if (error instanceof CliUsageError) io.error(`Run "${cliInvocation()} --help" for usage.`);
@@ -169,11 +170,15 @@ async function startCliServer(config: OpenTigCliConfig, io: CliIo, profile: Appl
     await reporter?.ready(instanceId);
     log.logger('info', `OpenTig CLI ready on ${publicOrigin(server.host, server.port)}.`);
     const origin = publicOrigin(server.host, server.port);
-    const pairing = server.getStatus().browserAccessEnabled ? rewritePairingOrigin(server.createPairingLink(), origin) : null;
+    const accessEnabled = server.getStatus().browserAccessEnabled;
+    // Nobody reads a managed service's output as it starts, and its supervisor may keep it: links come from `pair`.
+    const managed = reporter !== null;
+    const pairing = accessEnabled && !managed ? rewritePairingOrigin(server.createPairingLink(), origin) : null;
     io.out(`${applicationName(profile)} ${server.appVersion} is ready.`);
     if (profile === 'dev') io.out(`Dev data directory: ${paths.home}`);
     io.out(`Connection URL: ${origin}`);
     if (pairing) printPairing(pairing, io, config.command === 'serve');
+    else if (accessEnabled) io.out(`Pair a browser with: ${cliCommand(config.home, 'pair')}`);
     else io.out('Web access is paused. Use reset-access locally and restart to restore it.');
     if (!isLoopbackHost(server.host)) {
       io.error('WARNING: This listener grants owner-level access as your OS user. Use only a trusted LAN/VPN or an HTTPS/SSH tunnel; never expose it directly to the public Internet.');
@@ -187,6 +192,9 @@ async function startCliServer(config: OpenTigCliConfig, io: CliIo, profile: Appl
       });
     }
 
+    if (managed && process.platform === 'win32') {
+      void refreshServiceDefinition(config.home).catch((error: unknown) => log.logger('warn', `Could not update the service registration: ${diagnostic(error)}`));
+    }
     updates.recordProblemsIn(server.runtime.services.problems);
     updates.start();
     return await waitForShutdown(server, async () => {

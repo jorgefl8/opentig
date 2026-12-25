@@ -264,6 +264,8 @@ Commands printed by an `npx` run use the same pinned `npx -y @opentig/cli@<versi
 | macOS | Starts at login and stops at logout. | Installation needs an active GUI login session. No administrator access or Apple signing is needed for the Node.js CLI. |
 | Windows | Starts at login and stops at logout. | Requires Windows PowerShell and Task Scheduler access. Runs as the current user without a stored password or elevated privileges; organization policies may restrict registration. |
 
+**After a crash, the service starts again by itself:** within seconds on Linux and macOS, and within about a minute on Windows. The same applies when it couldn't start, for example because another application had its port. A service you stop or uninstall stays stopped.
+
 **Keep the host awake.** Sleep suspends access. Closing the terminal does not stop the service, but logging out on macOS or Windows does. Locking the screen is not a logout.
 
 On macOS, Node may need privacy permission to access protected folders. Check **Login Items** if the background agent is disabled.

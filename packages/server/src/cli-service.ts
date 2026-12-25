@@ -21,6 +21,17 @@ export async function manageCliService(config: OpenTigCliConfig, io: ServiceIo, 
   catch (error) { throw serviceError(error, config.home, config.serviceAction ?? 'manage'); }
 }
 
+/**
+ * An update started from a browser is applied by the version being replaced, which registers the service
+ * as that version did. The new one brings the registration up to date once it runs.
+ */
+export async function refreshServiceDefinition(home: string, managerOverride?: ServiceManager): Promise<void> {
+  const manager = managerOverride ?? await createServiceManager(home);
+  if (!manager.refresh || !await manager.ownsProcess()) return;
+  const definition = await manager.read();
+  if (definition && manager.owns(definition)) await manager.refresh(definition);
+}
+
 async function manage(config: OpenTigCliConfig, io: ServiceIo, manager: ServiceManager): Promise<number> {
   const action = config.serviceAction;
   if (!action) throw new CliError('SERVICE_ACTION_REQUIRED', 'A service action is required.', ['Use install, status, restart, or uninstall.']);
