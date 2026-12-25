@@ -19,19 +19,20 @@ export async function cliNetwork(config: Pick<OpenTigCliConfig, 'home' | 'host' 
   }
 }
 
-export function listenerError(error: unknown, config: Pick<OpenTigCliConfig, 'home' | 'host' | 'port'>, network: NetworkConfig & { savedListener?: boolean }, command: string): unknown {
+export function listenerError(error: unknown, config: Pick<OpenTigCliConfig, 'home' | 'host' | 'port'>, network: NetworkConfig & { savedListener?: boolean }, command: string, freePort?: number): unknown {
   const code = errorCode(error);
   const address = `${network.listenerHost.includes(':') ? `[${network.listenerHost}]` : network.listenerHost}:${network.listenerPort}`;
   const saved = network.savedListener || network.listenerHost !== config.host || network.listenerPort !== config.port;
   const context = saved ? ['This address is affected by saved Settings → Web access. Saved listener fields override the corresponding startup options.',
     'Change the saved listener in that instance before retrying. If access recovery is needed:',
     `${cliCommand(config.home, 'reset-access')} removes saved access switches and listener; restart with the desired options.`]
+    : freePort !== undefined ? [`Use a free one: ${cliCommand(config.home, ...command.split(' '), '--host', config.host, '--port', String(freePort))}`]
     : ['Listener selected by startup options, OPENTIG_HOST/OPENTIG_PORT, or defaults.',
       `Choose another port, for example: ${cliCommand(config.home, ...command.split(' '), '--host', config.host, '--port', String(network.listenerPort === 65535 ? 6767 : network.listenerPort + 1))}`,
       'The example port has not been checked for availability.'];
   if (code === 'EADDRINUSE') return new CliError('PORT_IN_USE', `Port ${network.listenerPort} is already in use (${address}); cannot run ${command}.`, [
     'OpenTig Desktop or another process may be using this address. Close it and retry, or use a different port.', ...context,
-    'No other application was stopped.',
+    ...(freePort === undefined ? ['No other application was stopped.'] : []),
   ], { cause: error });
   if (code === 'EADDRNOTAVAIL' || code === 'ENOTFOUND' || code === 'EAI_AGAIN') return new CliError('HOST_UNAVAILABLE', `Cannot listen on ${address}: this host is not available on this machine.`, [
     'Use a local listening address, such as 127.0.0.1 for access from this computer.', ...context,
@@ -42,16 +43,38 @@ export function listenerError(error: unknown, config: Pick<OpenTigCliConfig, 'ho
   return error;
 }
 
-/** Same bind semantics as OpenTigServer; advisory only, the real bind still handles races. */
-export async function assertListenerAvailable(config: Pick<OpenTigCliConfig, 'home' | 'host' | 'port'>, network: NetworkConfig & { savedListener?: boolean }, command: string): Promise<void> {
+/** The next port that can be listened on now, or undefined when none of the ones after it can. */
+export async function nextFreePort(network: NetworkConfig): Promise<number | undefined> {
+  for (let port = network.listenerPort + 1; port <= Math.min(network.listenerPort + 20, 65_535); port++) {
+    if (await listenOnce(network.listenerHost, port).then(() => true, () => false)) return port;
+  }
+  return undefined;
+}
+
+/** Whether what listens there is OpenTig, such as its desktop app. */
+export async function isOpenTig(network: NetworkConfig): Promise<boolean> {
+  const host = ['0.0.0.0', '::'].includes(network.listenerHost) ? '127.0.0.1' : network.listenerHost;
+  try {
+    const response = await fetch(`http://${host.includes(':') ? `[${host}]` : host}:${network.listenerPort}/readyz`, { signal: AbortSignal.timeout(2_000) });
+    const identity = await response.json() as { status?: unknown; appVersion?: unknown; protocolVersion?: unknown } | null;
+    return identity?.status === 'ready' && typeof identity.appVersion === 'string' && typeof identity.protocolVersion === 'number';
+  } catch { return false; }
+}
+
+async function listenOnce(host: string, port: number): Promise<void> {
   const socket = createServer();
   try {
     await new Promise<void>((resolve, reject) => {
       socket.once('error', reject);
-      socket.listen(network.listenerPort, network.listenerHost, resolve);
+      socket.listen(port, host, resolve);
     });
-  } catch (error) { throw listenerError(error, config, network, command); }
-  finally { if (socket.listening) await new Promise<void>((resolve, reject) => socket.close(error => error ? reject(error) : resolve())); }
+  } finally { if (socket.listening) await new Promise<void>((resolve, reject) => socket.close(error => error ? reject(error) : resolve())); }
+}
+
+/** Same bind semantics as OpenTigServer; advisory only, the real bind still handles races. */
+export async function assertListenerAvailable(config: Pick<OpenTigCliConfig, 'home' | 'host' | 'port'>, network: NetworkConfig & { savedListener?: boolean }, command: string): Promise<void> {
+  try { await listenOnce(network.listenerHost, network.listenerPort); }
+  catch (error) { throw listenerError(error, config, network, command); }
 }
 
 export async function sameListener(network: NetworkConfig, runtime: { host: string; port: number }): Promise<boolean> {

@@ -14,6 +14,8 @@ export interface OpenTigCliConfig {
   openBrowser: boolean;
   /** service install may add its managed command directory to the shell profile. */
   modifyPath: boolean;
+  /** service install: which parts of the address were asked for, by option or environment, rather than defaults. */
+  chosen?: { host: boolean; port: boolean };
 }
 
 export class CliUsageError extends Error {
@@ -119,6 +121,7 @@ export function parseCliArguments(
     home,
     openBrowser: command === 'start' && !noBrowser,
     modifyPath: command === 'service' && !noModifyPath,
+    ...(command === 'service' ? { chosen: { host: (hostValue ?? environment.OPENTIG_HOST) !== undefined, port: (portValue ?? environmentPort) !== undefined } } : {}),
   };
 }
 
@@ -179,7 +182,8 @@ Runtime behavior:
   The configured port is never changed silently. If it is occupied, OpenTig
   exits and asks you to stop that process or choose another --port. Saved
   Settings → Web access take precedence over startup host/port options.
-  Service installation checks the effective address before registering a service. SIGINT and
+  Service installation checks the effective address before registering a service,
+  and in a terminal offers a free port when the default one is taken. SIGINT and
   SIGTERM shut the server down cleanly. npx and bunx never install a service;
   service installation is explicit. Linux uses systemd with lingering; macOS
   and Windows start at login and stop at logout.
