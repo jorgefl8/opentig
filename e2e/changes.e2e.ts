@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import { chartStylesheet, colorPreview, colorSwatches, expectHighlightedInContext, hoverCenter, openRepository } from './support/app';
@@ -503,4 +503,22 @@ test('a file name that is cut off shows its whole path on hover, and one that fi
   await expect(tooltip).toHaveCount(0);
   await page.waitForTimeout(600);
   await expect(tooltip).toHaveCount(0);
+});
+
+test('with nothing open, the viewer sums up the changes and opens the first one', async ({ pairedPage: page, repository }) => {
+  await mkdir(path.join(repository.path, 'src/features/tasks'), { recursive: true });
+  await write(repository, 'src/features/tasks/list.js', 'export const list = [];\n');
+  await write(repository, 'zeta.txt', 'last\n');
+  await repository.git('add', 'zeta.txt');
+  await openRepository(page, repository);
+  await openChanges(page, 2);
+  const viewer = page.getByRole('main');
+  await expect(viewer.getByRole('heading', { name: '2 files changed' })).toBeVisible();
+  await expect(viewer).toContainText('1 staged, 1 not staged');
+  // Folders that hold only another folder share a row.
+  await expect(changeGroup(page, 'Not staged').getByRole('button', { name: 'src/features/tasks', exact: true })).toBeVisible();
+
+  await viewer.getByRole('button', { name: 'Review changes' }).click();
+  await expect(viewer).toContainText('export const list = [];');
+  await expect(changeRow(page, 'Not staged', 'src/features/tasks/list.js')).toHaveAttribute('aria-current', 'true');
 });

@@ -85,6 +85,10 @@ import {
 } from './refresh-policy';
 import { resolveWindowControlsInset } from './window-controls';
 import { SectionSelections, stillShowable } from './section-memory';
+import { EmptyViewer } from './EmptyViewer';
+import { EmptyViewerContext } from '@/features/viewer/empty-viewer-context';
+import { firstChange } from '@/features/changes/change-tree';
+import { shouldOpenChangePreview } from '@/features/changes/change-preview';
 import { SIDEBAR_VIEWS, isStep, sameLocation, sameSelection, viewerDocumentPrefix, type NavigationEntry, type NavigationLocation, type SidebarView } from './navigation/location';
 import { createMemoryTrail, type NavigationTrail } from './navigation/trail';
 import { nameStep, type StepNameSources } from './navigation/step-names';
@@ -3761,6 +3765,23 @@ export default function App({ initialView, initialSelection, pullRequestCreation
         .catch(() => sileo.error({ title: 'Could not copy the command' }));
     },
   });
+  const emptyViewerHandlers = useStableHandlers({
+    onReviewChanges: () => {
+      const layout = bootstrap?.preferences.changesLayout ?? 'tree';
+      const conflict = firstChange(changeLists.conflicts, 'list');
+      if (conflict) { selectViewer({ type: 'conflict', path: conflict.path }); return; }
+      const kind = changeLists.changed.length > 0 ? 'unstaged' : 'staged';
+      const change = firstChange(kind === 'unstaged' ? changeLists.changed : changeLists.staged, layout);
+      if (!change) return;
+      if (shouldOpenChangePreview(change.path, change.kind)) openFile(change.path);
+      else selectViewer({ type: 'diff', path: change.path, kind });
+    },
+    onOpenLatestCommit: () => {
+      const latest = commits?.[0];
+      if (latest) openInSection('history', { type: 'commit', oid: latest.oid, subject: latest.subject });
+    },
+    onFindFile: () => openPalette('files'),
+  });
   const composerHandlers = useStableHandlers({
     onGenerate: () => void generateCommitMessage(),
     onCancelGenerate: () => void cancelCommitMessageGeneration(),
@@ -3890,6 +3911,14 @@ export default function App({ initialView, initialSelection, pullRequestCreation
     keys: { refresh: shortcuts.refresh, openRepository: shortcuts.openRepository },
   };
   const { conflicts, staged, changed } = changeLists;
+  const emptyViewer = (
+    <EmptyViewer
+      view={view}
+      changes={status && { count: changeCount, conflicts: conflicts.length, staged: staged.length, notStaged: changed.length, insertions: status.insertions, deletions: status.deletions }}
+      hasCommits={Boolean(commits?.length)}
+      {...emptyViewerHandlers}
+    />
+  );
   // Docked at the bottom of the sidebar on desktop and floating over the list on phones. Its text and plan live here and outlast it.
   const hasCommitPlan = commitPlan.plan !== null || commitPlan.outcome !== null;
   const commitComposer = (
@@ -4276,6 +4305,7 @@ export default function App({ initialView, initialSelection, pullRequestCreation
                   <FileViewerToolbarHostContext.Provider value={fileViewerToolbarHost}>
                     <FileLineTargetContext.Provider value={fileLineTarget}>
                     <LineBlameContext.Provider value={lineBlameSettings}>
+                    <EmptyViewerContext.Provider value={emptyViewer}>
                     <Viewer
                       repositoryId={repository.id}
                       selection={viewerSelection}
@@ -4290,6 +4320,7 @@ export default function App({ initialView, initialSelection, pullRequestCreation
                       fileStamp={fileStamp}
                       {...viewerHandlers}
                     />
+                    </EmptyViewerContext.Provider>
                     </LineBlameContext.Provider>
                     </FileLineTargetContext.Provider>
                     {mobile && viewerSelection?.type === 'file' && (

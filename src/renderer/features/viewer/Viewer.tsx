@@ -1,5 +1,5 @@
 import { formatDateTime } from '@shared/date-format';
-import { Suspense, memo, useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, memo, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { lazyWithPreload, lazyWithRetry, preloadWhenIdle } from '@/lib/lazy-with-retry';
 import { LazyPullRequestDiff } from '@/features/pulls/pull-request-viewer-chunks';
 import { isLowEndDevice } from '@/lib/low-end-device';
@@ -15,6 +15,7 @@ import { ShimmeringText } from '@/components/ui/shimmering-text';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { LinkedText } from '@/components/LinkedText';
 import { MobileViewerTitle } from '@/components/MobileChrome';
+import { EmptyViewerContext } from './empty-viewer-context';
 import { useMobileChrome } from '@/components/mobile-chrome-context';
 import { isHtmlPath, isMarkdownPath } from '@/features/files/file-tree';
 import { copyCommitHash } from '@/features/history/copy-commit-hash';
@@ -763,7 +764,7 @@ function ViewerLoading() {
 }
 
 function EmptyViewer() {
-  return <div className="viewer-empty">Nothing selected</div>;
+  return useContext(EmptyViewerContext);
 }
 
 function formatBytes(bytes: number): string {
