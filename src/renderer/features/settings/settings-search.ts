@@ -15,6 +15,7 @@ export const SETTING_ENTRIES: readonly SettingEntry[] = [
   { section: 'general', label: 'Wrap long lines', words: 'word wrap diff viewer' },
   { section: 'general', label: 'Show ignored files', words: 'gitignore hidden env' },
   { section: 'general', label: 'Check remotes every', words: 'fetch interval sync periodic background' },
+  { section: 'general', label: 'How OpenTig runs', words: 'background service terminal desktop app server stop close startup' },
   ...(typeof window !== 'undefined' && window.opentigDesktop?.background ? [
     { section: 'general', label: 'Keep running when the window is closed', words: 'background tray clock quit minimize' },
     { section: 'general', label: 'Open when I sign in to Windows', words: 'startup login autostart boot background' },

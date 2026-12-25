@@ -54,6 +54,7 @@ async function start(message: Partial<OpenTigUtilityParentMessage> | null): Prom
       host: config.host,
       port: config.port,
       mode: 'desktop',
+      runsAs: 'app',
       browserAccessEnabled: config.browserAccessEnabled,
       onNetworkChanged: (network) => {
         parentPort!.postMessage({ type: 'network-changed', host: network.listenerHost, port: network.listenerPort, browserAccessEnabled: network.webAccessEnabled });

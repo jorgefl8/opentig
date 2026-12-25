@@ -33,6 +33,7 @@ import {
 import { CliServerLog } from './cli-log';
 import { runOpenTigServer, type OpenTigServerConfig, type RunningOpenTigServer } from './server';
 import { OPEN_TIG_APP_VERSION } from './version';
+import type { ServerRunsAs } from '../../../src/shared/server-protocol';
 import { applicationName, type ApplicationProfile } from '../../../src/shared/application-profile';
 
 const SHUTDOWN_TIMEOUT_MS = 8_000;
@@ -137,6 +138,12 @@ export async function offerPairing(config: OpenTigCliConfig, io: CliIo, profile:
   await pair(config, io, profile).catch((error: unknown) => io.error(message(io.errorStyle, 'warn', `No pairing link was created. ${diagnostic(error)}`)));
 }
 
+/** Without a terminal, whatever started it decides when it stops: a script, a container or someone's own service. */
+export function runsAs(managed: boolean, platform: NodeJS.Platform, terminal: boolean): ServerRunsAs {
+  if (managed) return platform === 'linux' ? 'service-at-boot' : 'service-at-login';
+  return terminal ? 'terminal' : 'other';
+}
+
 async function startCliServer(config: OpenTigCliConfig, io: CliIo, profile: ApplicationProfile, reporter: Awaited<ReturnType<typeof startupReporter>>): Promise<number> {
   await assertGitAvailable();
   const paths = resolveCliPaths(config.home);
@@ -162,6 +169,7 @@ async function startCliServer(config: OpenTigCliConfig, io: CliIo, profile: Appl
       platform: normalizeRuntimePlatform(process.platform),
       host: config.host,
       mode: 'web-access',
+      runsAs: runsAs(reporter !== null, process.platform, process.stdin.isTTY || process.stdout.isTTY),
       logger: log.logger,
       admin: { token: adminToken, instanceId },
       recoveryCommand: profile === 'dev' ? 'node packages/server/dist/dev.mjs reset-access' : 'opentig reset-access',

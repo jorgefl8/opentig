@@ -4,10 +4,14 @@
 
 Choose where OpenTig will run. Your repositories stay on that machine, whether you use the desktop app or connect through a browser.
 
-- **Windows desktop:** [install the Windows app](#windows-desktop).
-- **Linux, macOS, or Windows CLI:** [start the server](#run-the-headless-cli) and use the same interface in a paired browser.
-- **Keep the Windows app running without its window:** [turn it on in Settings](#keep-it-running-in-the-background).
-- **Keep the CLI running after closing your terminal:** [install a background service](#background-services).
+| | [Windows app](#windows-desktop) | [Background service](#background-services) | [Terminal](#run-the-headless-cli) |
+| --- | --- | --- | --- |
+| **Best when** | You work on that PC. | You also use it from your phone or another computer. | You want to try it. |
+| **It stops** | When you close its window, unless you [let it stay next to the clock](#keep-it-running-in-the-background). | When you stop it. On Windows and macOS, also when you sign out. | When you close the terminal. |
+| **Starts by itself** | If you turn it on in Settings. | Yes. | No. |
+| **Available on** | Windows | Linux, macOS, and Windows | Linux, macOS, and Windows |
+
+All three have the same interface, and any of them can serve a [paired browser](web-access.md) while it runs. **Settings → General → How OpenTig runs** says which one you are using and when it stops, also from a paired browser.
 
 ## First launch
 
@@ -53,7 +57,7 @@ Zero detections is not a guarantee of safety. VirusTotal analysis does not sign 
 
 ### Keep it running in the background
 
-Closing the window quits OpenTig, and browsers paired with it lose their connection. To keep it running, use **Settings → General → Background**:
+Closing the window quits OpenTig, and browsers paired with it lose their connection. To keep it running, use **Settings → General → How OpenTig runs**:
 
 - **Keep running when the window is closed:** OpenTig stays next to the clock. Click its icon to open the window again; right-click it to see how many browsers are connected, open Settings, or quit.
 - **Open when I sign in to Windows:** it starts next to the clock, without a window. Windows also lists it under **Settings → Apps → Startup**, where you can turn it off.

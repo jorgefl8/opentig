@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { OpenTigServerIdentity } from '@shared/server-protocol';
+import type { OpenTigServerIdentity, ServerRunsAs } from '@shared/server-protocol';
 
 /**
  * What the connected server can answer beyond what every server of this protocol does. A
@@ -32,9 +32,11 @@ export interface ServerFeatures {
   aiAccounts: boolean;
   /** `github.startSignIn`: connecting an account without a terminal. */
   githubSignIn: boolean;
+  /** What keeps the server running, or null when it doesn't say. */
+  runsAs: ServerRunsAs | null;
 }
 
-export const NO_SERVER_FEATURES: ServerFeatures = { actionJobLogs: false, fileHistory: false, pullRequestFiles: false, repositoryPerClient: false, worktreeRepair: false, commitAuthorAvatars: false, fileVersions: false, fastForwardPull: false, fileImports: false, aiAccounts: false, githubSignIn: false };
+export const NO_SERVER_FEATURES: ServerFeatures = { actionJobLogs: false, fileHistory: false, pullRequestFiles: false, repositoryPerClient: false, worktreeRepair: false, commitAuthorAvatars: false, fileVersions: false, fastForwardPull: false, fileImports: false, aiAccounts: false, githubSignIn: false, runsAs: null };
 
 export function serverFeatures(identity: OpenTigServerIdentity | undefined): ServerFeatures {
   return {
@@ -49,6 +51,7 @@ export function serverFeatures(identity: OpenTigServerIdentity | undefined): Ser
     fileImports: identity?.fileImports === true,
     aiAccounts: identity?.aiAccounts === true,
     githubSignIn: identity?.githubSignIn === true,
+    runsAs: identity?.runsAs ?? null,
   };
 }
 

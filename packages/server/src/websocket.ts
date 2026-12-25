@@ -4,7 +4,7 @@ import type { Duplex } from 'node:stream';
 import { IPC, type IpcResult } from '../../../src/shared/contracts';
 import { DEFAULT_COMMAND_TIMEOUT_MS, commandDefinition } from '../../../src/shared/protocol';
 import type { OpenTigRuntimeEvent } from '../../../src/shared/runtime-events';
-import { OPEN_TIG_MAX_IN_FLIGHT_REQUESTS, OPEN_TIG_MAX_SERVER_MESSAGE_BYTES, type OpenTigServerIdentity, type OpenTigServerMessage } from '../../../src/shared/server-protocol';
+import { OPEN_TIG_MAX_IN_FLIGHT_REQUESTS, OPEN_TIG_MAX_SERVER_MESSAGE_BYTES, type OpenTigServerIdentity, type OpenTigServerMessage, type ServerRunsAs } from '../../../src/shared/server-protocol';
 import { CommandRegistry } from '../../../src/main/runtime/CommandRegistry';
 import { OpenTigSessionAuth } from './auth';
 import type { OpenTigServerLogger } from './http';
@@ -50,6 +50,7 @@ export interface OpenTigWebSocketOptions {
   registry: CommandRegistry;
   auth: OpenTigSessionAuth;
   identity: OpenTigServerIdentity;
+  runsAs?: ServerRunsAs;
   logger: OpenTigServerLogger;
   commandTimeoutMs?: number;
   connectionLimit?: number;
@@ -290,7 +291,7 @@ export class OpenTigWebSocketTransport {
       }));
       if (input.command === IPC.bootstrap && result.ok && isRecord(result.value)) {
         // This transport understands `cancel` and `acceptKept`; a client only sends them to a server that says so.
-        result.value = { ...result.value, server: { ...this.options.identity, requestCancellation: true, keptReads: true, repositorySnapshots: true, actionJobLogs: true, fileHistory: true, pullRequestFiles: true, repositoryPerClient: true, worktreeRepair: true, commitAuthorAvatars: true, fileVersions: true, fastForwardPull: true, fileImports: true, aiAccounts: true, githubSignIn: true } satisfies OpenTigServerIdentity };
+        result.value = { ...result.value, server: { ...this.options.identity, requestCancellation: true, keptReads: true, repositorySnapshots: true, actionJobLogs: true, fileHistory: true, pullRequestFiles: true, repositoryPerClient: true, worktreeRepair: true, commitAuthorAvatars: true, fileVersions: true, fastForwardPull: true, fileImports: true, aiAccounts: true, githubSignIn: true, ...(this.options.runsAs === undefined ? {} : { runsAs: this.options.runsAs }) } satisfies OpenTigServerIdentity };
       }
       if (result.ok && kept && !timedOut) {
         this.send(socket, { type: 'result', id: input.id, result, kept: { readAt: kept.readAt } });

@@ -57,6 +57,12 @@ export type OpenTigServerMessage =
   | { type: 'event'; event: OpenTigRuntimeEvent }
   | { type: 'pong' };
 
+/**
+ * The desktop app, the background service (which starts at boot, or when its user signs in and ends
+ * when they sign out), a terminal, or another program that started it, such as a script or a container.
+ */
+export type ServerRunsAs = 'app' | 'service-at-boot' | 'service-at-login' | 'terminal' | 'other';
+
 export interface OpenTigServerIdentity {
   profile?: ApplicationProfile;
   protocolVersion: number;
@@ -106,4 +112,6 @@ export interface OpenTigServerIdentity {
   aiAccounts?: true;
   /** Answers the `github:sign-in-*` commands. Absent on servers older than them. */
   githubSignIn?: true;
+  /** What keeps this server running, told only to paired clients. Absent on servers older than it. */
+  runsAs?: ServerRunsAs;
 }

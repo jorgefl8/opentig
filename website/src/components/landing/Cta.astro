@@ -8,6 +8,12 @@ import InstallerScan from './InstallerScan.astro';
 import SectionHeading from './SectionHeading.astro';
 
 import { downloadUrl, downloadVersion, npmInstallCommand, npmUrl, powershellInstallCommand, repositoryUrl, scriptInstallCommand } from '@/site';
+
+const ways = [
+  { name: 'Windows app', href: `${installationPath}#windows-desktop`, best: 'You work on that PC.', stops: 'When you close its window, unless you let it stay next to the clock.', starts: 'If you turn it on in Settings.' },
+  { name: 'Background service', href: `${installationPath}#background-services`, best: 'You also use it from your phone or another computer.', stops: 'When you stop it. On Windows and macOS, also when you sign out.', starts: 'Yes.' },
+  { name: 'Terminal', href: `${installationPath}#run-the-headless-cli`, best: 'You want to try it.', stops: 'When you close the terminal.', starts: 'No.' },
+];
 ---
 
 <section id="install" data-install class="px-4 sm:px-6 py-28 scroll-mt-20" aria-labelledby="install-heading">
@@ -48,8 +54,21 @@ import { downloadUrl, downloadVersion, npmInstallCommand, npmUrl, powershellInst
         </div>
       </div>
     </div>
+    <h3 class="mt-14 text-xl font-medium">Which one keeps running?</h3>
+    <div class="tile-grid mt-5 md:grid-cols-3 backdrop-blur-sm">
+      {ways.map(way => (
+        <div class="tile bg-card/85! p-6 gap-4">
+          <h4 class="font-medium"><a href={way.href} class="hover:underline underline-offset-4">{way.name}</a></h4>
+          <dl class="flex flex-col gap-3 text-sm leading-relaxed">
+            <div><dt class="text-xs text-muted-foreground">Best when</dt><dd class="mt-0.5">{way.best}</dd></div>
+            <div><dt class="text-xs text-muted-foreground">It stops</dt><dd class="mt-0.5">{way.stops}</dd></div>
+            <div><dt class="text-xs text-muted-foreground">Starts by itself</dt><dd class="mt-0.5">{way.starts}</dd></div>
+          </dl>
+        </div>
+      ))}
+    </div>
     <p class="mt-6 text-sm text-muted-foreground leading-relaxed">
-      Both can serve a paired browser while they keep running.
+      Any of them can serve a paired browser while it runs.
       <a href="/docs/web-access/" class="underline underline-offset-4 hover:text-foreground">Browser access guide</a>
       {' · '}
       <a href={installationPath} class="underline underline-offset-4 hover:text-foreground">Full installation guide</a>
