@@ -6,6 +6,8 @@ import type { DesktopUpdatesApi, DesktopUpdateStatus } from '../../shared/deskto
 import type { IpcMainInvokeEvent } from 'electron';
 import {
   OPEN_TIG_DESKTOP_IPC,
+  type OpenTigBackgroundApi,
+  type OpenTigBackgroundStatus,
   type OpenTigPairingLink,
   type OpenTigWebAccessStatus,
 } from '../../shared/desktop-api';
@@ -25,6 +27,10 @@ export function registerDesktopHandlers(
   },
   updates?: Omit<DesktopUpdatesApi, 'getStatus'> & { getStatus(): DesktopUpdateStatus | Promise<DesktopUpdateStatus> },
   trustedUpdateSender?: (event: IpcMainInvokeEvent) => boolean,
+  background?: Omit<OpenTigBackgroundApi, 'getStatus' | 'setOpenAtLogin'> & {
+    getStatus(): OpenTigBackgroundStatus;
+    setOpenAtLogin(openAtLogin: boolean): OpenTigBackgroundStatus;
+  },
 ): () => void {
   const channels: string[] = [];
   const handle = <T>(
@@ -34,7 +40,7 @@ export function registerDesktopHandlers(
   ) => {
     channels.push(channel);
     ipcMain.handle(channel, async (_event, ...args): Promise<IpcResult<T>> => {
-      if (channel.startsWith('desktop:web-access-') && trustedUpdateSender && !trustedUpdateSender(_event)) return { ok: false, error: { code: 'INVALID_ARGUMENT', operation: channel, message: 'Web access controls are unavailable from this frame.' } };
+      if (/^desktop:(web-access|background)-/.test(channel) && trustedUpdateSender && !trustedUpdateSender(_event)) return { ok: false, error: { code: 'INVALID_ARGUMENT', operation: channel, message: 'These controls are unavailable from this frame.' } };
       try { return { ok: true, value: await handler(...args) }; }
       catch (error) { return { ok: false, error: serializeError(error, operation) }; }
     });
@@ -98,6 +104,20 @@ export function registerDesktopHandlers(
   ));
   handle(OPEN_TIG_DESKTOP_IPC.webAccessSetPublicOrigin, 'web-access-set-public-origin', (origin) => (
     requireWebAccess(webAccess).setPublicOrigin(origin === '' ? '' : stringArg(origin, 'web-access-set-public-origin', 2_048))
+  ));
+  const requireBackground = () => {
+    if (!background) throw new Error('OpenTig can’t stay in the background here.');
+    return background;
+  };
+  handle(OPEN_TIG_DESKTOP_IPC.backgroundStatus, 'background-status', () => requireBackground().getStatus());
+  handle(OPEN_TIG_DESKTOP_IPC.backgroundSetKeepRunning, 'background-set-keep-running', (value) => (
+    requireBackground().setKeepRunning(booleanArg(value, 'background-set-keep-running'))
+  ));
+  handle(OPEN_TIG_DESKTOP_IPC.backgroundSetOpenAtLogin, 'background-set-open-at-login', (value) => (
+    requireBackground().setOpenAtLogin(booleanArg(value, 'background-set-open-at-login'))
+  ));
+  handle(OPEN_TIG_DESKTOP_IPC.backgroundAnswerClose, 'background-answer-close', (value) => (
+    requireBackground().answerClose(booleanArg(value, 'background-answer-close'))
   ));
   for (const [channel, action] of [
     [OPEN_TIG_DESKTOP_IPC.updatesStatus, 'getStatus'],

@@ -5,4 +5,5 @@ contextBridge.exposeInMainWorld('opentigDesktop', createDesktopApi(
   ipcRenderer,
   (factor) => webFrame.setZoomFactor(factor),
   (file) => webUtils.getPathForFile(file),
+  process.platform,
 ));

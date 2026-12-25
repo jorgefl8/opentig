@@ -2,6 +2,8 @@ import { enableCompileCache } from './main/process/compile-cache';
 // First, so what this process loads afterwards is compiled from the cache.
 enableCompileCache();
 import path from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { setTimeout as delay } from 'node:timers/promises';
 import {
   app,
   BrowserWindow,
@@ -30,10 +32,12 @@ import { startGlobalDoubleControlShortcut } from './main/shortcuts/GlobalDoubleC
 import { boundsVisibleOnDisplays, browserWindowBounds, DesktopWindowState } from './main/window/DesktopWindowState';
 import { DESKTOP_MIN_WINDOW_HEIGHT, DESKTOP_MIN_WINDOW_WIDTH } from './main/window/desktop-window-size';
 import { getWindowTitleBarOptions, readStartupDark, startupBackground } from './main/window/WindowTitleBar';
+import { BACKGROUND_ARGUMENT, DesktopBackground } from './main/window/DesktopBackground';
+import { DesktopTray } from './main/window/DesktopTray';
 import { serverErrorPageUrl, serverRecoveryAction } from './main/window/ServerErrorPage';
 import { isDevToolsShortcut } from './main/window/ApplicationMenu';
 import { normalizeExternalUrl } from './shared/external-url';
-import type { OpenTigPairingLink, OpenTigWebAccessStatus } from './shared/desktop-api';
+import { ASK_BEFORE_CLOSING_EVENT, OPEN_SETTINGS_EVENT, type OpenTigPairingLink, type OpenTigWebAccessStatus } from './shared/desktop-api';
 import { applicationName, preferredServerPort, sessionCookieName } from './shared/application-profile';
 import { configureDesktopProfile } from './main/profile/DesktopProfile';
 import { clearStaleGpuCaches } from './main/profile/stale-gpu-caches';
@@ -62,6 +66,14 @@ let updateProblems: ProblemsLogStore | null = null;
 let serverManager: ServerProcessManager | null = null;
 let desktopServerSettings: DesktopServerSettings | null = null;
 let windowState: DesktopWindowState | null = null;
+/** Null where OpenTig can't stay without a window. */
+let background: DesktopBackground | null = null;
+let tray: DesktopTray | null = null;
+let openingWindow: Promise<void> | null = null;
+/** The window may close without asking: the person answered, or chose to quit. */
+let closeAnswered = false;
+/** Closing the window ends the app even when it keeps running in the background. */
+let quitRequested = false;
 let allowedServerOrigin: string | null = null;
 let performanceSampler: PerformanceSampler | null = null;
 let stopGlobalDoubleControlShortcut: (() => void) | null = null;
@@ -84,10 +96,61 @@ function getAppIconPath(): string {
 }
 
 function showAndFocusMainWindow(): void {
-  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    void openWindow();
+    return;
+  }
+  // Still hidden while it starts, it shows itself once there is something to see.
+  if (openingWindow && !mainWindow.isVisible()) return;
   if (mainWindow.isMinimized()) mainWindow.restore();
   mainWindow.show();
   mainWindow.focus();
+}
+
+/** Opens the window of an app running without one. */
+function openWindow(): Promise<void> {
+  if (!serverManager || !windowState || shutdownStarted) return Promise.resolve();
+  openingWindow ??= createWindow().catch((error) => {
+    console.error('Could not open the OpenTig window.', error);
+  }).finally(() => { openingWindow = null; });
+  return openingWindow;
+}
+
+/** Whether the page took the event on. A page still loading, or showing an error, doesn't. */
+async function pageHandles(event: string): Promise<boolean> {
+  if (!mainWindow || mainWindow.isDestroyed() || mainWindow.webContents.isLoadingMainFrame()) return false;
+  const page = mainWindow.webContents.executeJavaScript(`!window.dispatchEvent(new Event(${JSON.stringify(event)}, { cancelable: true }))`) as Promise<boolean>;
+  return Promise.race([page.catch(() => false), delay(2_000, false, { ref: false })]);
+}
+
+async function openSettings(): Promise<void> {
+  showAndFocusMainWindow();
+  await openingWindow;
+  for (let attempt = 0; attempt < 50 && mainWindow; attempt += 1) {
+    if (await pageHandles(OPEN_SETTINGS_EVENT)) return;
+    await delay(200, undefined, { ref: false });
+  }
+}
+
+async function connectedBrowsers(): Promise<number> {
+  const status = await getWebAccessStatus();
+  return status.connectedBrowserCount ?? 0;
+}
+
+function quitApplication(): void {
+  // The window goes first: it stays open when it has edits to save, and so does everything else.
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    quitRequested = true;
+    mainWindow.close();
+  } else app.quit();
+}
+
+/** Asks in the window when closing it would cut off a connected browser; otherwise closes it. */
+async function closeOrAsk(): Promise<void> {
+  const connected = await Promise.race([background!.shouldAsk(connectedBrowsers), delay(2_000, 0, { ref: false })]);
+  if (connected > 0 && await pageHandles(ASK_BEFORE_CLOSING_EVENT)) return;
+  closeAnswered = true;
+  mainWindow?.close();
 }
 
 function applyDoubleControlShortcutPreference(enabled: boolean): void {
@@ -178,8 +241,27 @@ async function createWindow(): Promise<void> {
     event.sender === mainWindow?.webContents
     && event.senderFrame === mainWindow?.webContents.mainFrame
     && allowedServerOrigin !== null && safeOrigin(event.senderFrame.url) === allowedServerOrigin
-  ));
-  mainWindow.webContents.on('will-prevent-unload', () => desktopUpdater?.cancelInstall());
+  ), background ? {
+    getStatus: () => background!.status(),
+    setKeepRunning: async (keepRunning) => {
+      const status = await background!.setKeepRunning(keepRunning);
+      tray?.setVisible(keepRunning);
+      return status;
+    },
+    setOpenAtLogin: (openAtLogin) => background!.setOpenAtLogin(openAtLogin),
+    answerClose: async (keepRunning) => {
+      await background!.setKeepRunning(keepRunning);
+      tray?.setVisible(keepRunning);
+      closeAnswered = true;
+      // After this answer has reached the page.
+      setImmediate(() => mainWindow?.close());
+    },
+  } : undefined);
+  mainWindow.webContents.on('will-prevent-unload', () => {
+    closeAnswered = false;
+    quitRequested = false;
+    desktopUpdater?.cancelInstall();
+  });
   mainWindow.webContents.on('before-input-event', (event, input) => {
     if (!isDevToolsShortcut(input, applicationProfile)) return;
     event.preventDefault();
@@ -214,8 +296,13 @@ async function createWindow(): Promise<void> {
     }
     openExternal(url);
   });
-  mainWindow.on('close', () => {
+  mainWindow.on('close', (event) => {
     if (!mainWindow || !windowState) return;
+    if (background && !background.enabled && !closeAnswered && !quitRequested && !shutdownStarted && !desktopUpdater?.installRequested) {
+      event.preventDefault();
+      void closeOrAsk();
+      return;
+    }
     const normal = mainWindow.getNormalBounds();
     void windowState.save({
       width: normal.width,
@@ -230,6 +317,7 @@ async function createWindow(): Promise<void> {
     stopPerformanceAutomation();
     removeHandlers();
     mainWindow = null;
+    closeAnswered = false;
   });
 
   try {
@@ -290,6 +378,7 @@ function createServerManager(): ServerProcessManager {
 
 function applyServerState(state: ServerProcessState): void {
   serverState = state;
+  tray?.setTooltip(state.status === 'failed' ? `${displayName} — Server offline` : displayName);
   if (state.status === 'ready') {
     if (allowedServerOrigin && allowedServerOrigin !== state.origin && mainWindow && !mainWindow.isDestroyed()) {
       const previousOrigin = allowedServerOrigin;
@@ -400,6 +489,23 @@ function normalizePlatform(platform: NodeJS.Platform): 'win32' | 'darwin' | 'lin
   return platform === 'win32' || platform === 'darwin' || platform === 'linux' ? platform : 'other';
 }
 
+/** Listed as OpenTig among the apps Windows opens at sign-in, where it can also be turned off. */
+const signInItem = {
+  get: () => app.getLoginItemSettings({ args: [BACKGROUND_ARGUMENT] }).launchItems
+    .some((item) => item.scope === 'user' && item.name === displayName && item.enabled),
+  set: (openAtLogin: boolean) => {
+    if (!app.isPackaged) throw new Error('Only the installed app can open at sign-in.');
+    app.setLoginItemSettings({ openAtLogin, enabled: openAtLogin, name: displayName, args: [BACKGROUND_ARGUMENT] });
+  },
+};
+
+async function savedDoubleControlShortcut(settingsPath: string): Promise<boolean> {
+  try {
+    const { preferences } = JSON.parse(await readFile(settingsPath, 'utf8')) as { preferences?: { doubleControlShortcutEnabled?: unknown } };
+    return preferences?.doubleControlShortcutEnabled === true;
+  } catch { return false; }
+}
+
 /** Maximize a still-hidden window and wait for the OS size before first paint. */
 function maximizeWhileHidden(win: BrowserWindow): Promise<void> {
   return new Promise((resolve) => {
@@ -422,8 +528,8 @@ function maximizeWhileHidden(win: BrowserWindow): Promise<void> {
   });
 }
 
-app.on('second-instance', () => {
-  showAndFocusMainWindow();
+app.on('second-instance', (_event, argv) => {
+  if (!argv.includes(BACKGROUND_ARGUMENT)) showAndFocusMainWindow();
 });
 
 app.whenReady().then(async () => {
@@ -466,12 +572,26 @@ app.whenReady().then(async () => {
   );
   session.defaultSession.setPermissionCheckHandler((webContents, permission) => trustedClipboardRequest(webContents, permission));
   session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => callback(trustedClipboardRequest(webContents, permission)));
-  await createWindow();
+  if (process.platform === 'win32') {
+    background = new DesktopBackground(path.join(userData, 'desktop-background.json'), signInItem);
+    await background.load();
+    tray = new DesktopTray(getAppIconPath(), displayName, {
+      open: showAndFocusMainWindow, openSettings: () => void openSettings(), quit: quitApplication, connectedBrowsers,
+    });
+    tray.setVisible(background.enabled);
+  }
+  if (background?.enabled && process.argv.includes(BACKGROUND_ARGUMENT)) {
+    // The page reports this preference once it opens; until then it comes from the saved settings.
+    applyDoubleControlShortcutPreference(await savedDoubleControlShortcut(path.join(userData, 'settings.json')));
+  } else await openWindow();
   desktopUpdater.start();
 });
 
 app.on('before-quit', (event) => {
-  if (shutdownReady) return;
+  if (shutdownReady) {
+    tray?.setVisible(false);
+    return;
+  }
   event.preventDefault();
   if (shutdownStarted) return;
   shutdownStarted = true;
@@ -507,9 +627,11 @@ app.on('before-quit', (event) => {
 });
 
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit();
+  if (process.platform === 'darwin') return;
+  if (background?.enabled && !quitRequested && !shutdownStarted && !desktopUpdater?.installRequested) return;
+  app.quit();
 });
 
 app.on('activate', () => {
-  if (BrowserWindow.getAllWindows().length === 0) void createWindow();
+  if (BrowserWindow.getAllWindows().length === 0) void openWindow();
 });

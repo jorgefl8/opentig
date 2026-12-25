@@ -6,6 +6,7 @@ Choose where OpenTig will run. Your repositories stay on that machine, whether y
 
 - **Windows desktop:** [install the Windows app](#windows-desktop).
 - **Linux, macOS, or Windows CLI:** [start the server](#run-the-headless-cli) and use the same interface in a paired browser.
+- **Keep the Windows app running without its window:** [turn it on in Settings](#keep-it-running-in-the-background).
 - **Keep the CLI running after closing your terminal:** [install a background service](#background-services).
 
 ## First launch
@@ -49,6 +50,15 @@ On [opentig.com](https://opentig.com), rest the pointer on **VirusTotal** beside
 Pending, queued, in-progress, or unavailable states are not completed results. Missing metadata or a failed release lookup shows **Scan status unavailable**, never zero detections. Reload the page to request a newer status; cached release metadata can delay updates.
 
 Zero detections is not a guarantee of safety. VirusTotal analysis does not sign the installer or remove SmartScreen warnings. Take any reported detections into account before choosing to run a download.
+
+### Keep it running in the background
+
+Closing the window quits OpenTig, and browsers paired with it lose their connection. To keep it running, use **Settings → General → Background**:
+
+- **Keep running when the window is closed:** OpenTig stays next to the clock. Click its icon to open the window again; right-click it to see how many browsers are connected, open Settings, or quit.
+- **Open when I sign in to Windows:** it starts next to the clock, without a window. Windows also lists it under **Settings → Apps → Startup**, where you can turn it off.
+
+Both are off at first. The first time you close the window while a paired browser is connected, OpenTig asks whether to keep running, and remembers the answer. It needs no Node.js or separate service. It stops when you sign out of Windows.
 
 ### Update the desktop app
 
