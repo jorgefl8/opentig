@@ -12,7 +12,9 @@ describe('preload desktop API', () => {
   it('exposes only the narrow desktop surface', async () => {
     const ipc = renderer();
     const setZoom = vi.fn();
-    const api = createDesktopApi(ipc.value, setZoom, () => '');
+    const api = createDesktopApi(ipc.value, setZoom, () => '', 'linux');
+    // Only Windows can keep the app next to the clock, and the settings for it show only where this exists.
+    expect(createDesktopApi(ipc.value, setZoom, () => '', 'win32').background).toBeDefined();
 
     expect(Object.keys(api).sort()).toEqual(['app', 'clipboard', 'files', 'repository', 'updates', 'webAccess']);
     expect(Object.keys(api.repository).sort()).toEqual(['openFolder', 'revealEntry', 'select', 'selectRelocation']);

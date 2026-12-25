@@ -403,6 +403,17 @@ describe('authoritative HTTP server', () => {
     expect((await fetch(endpoint)).status).not.toBe(200);
   });
 
+  it('counts the browsers closing the desktop app would disconnect, not its own window', async () => {
+    const fixture = await startFixture();
+    const { origin } = fixture.server;
+    const desktop = await postJson(`${origin}/api/auth/desktop`, { secret: fixture.desktopSecret }, origin);
+    await openWebSocket(origin, cookieValue(desktop.cookie));
+    expect(fixture.server.getWebAccessStatus().connectedBrowserCount).toBe(0);
+    const browser = await postJson(`${origin}/api/auth/pair`, { token: fixture.pairingToken }, origin);
+    await openWebSocket(origin, cookieValue(browser.cookie));
+    expect(fixture.server.getWebAccessStatus().connectedBrowserCount).toBe(1);
+  });
+
   it('reports connected sessions and replaces the private desktop session after revocation', async () => {
     const fixture = await startFixture();
     const authenticated = await postJson(`${fixture.server.origin}/api/auth/desktop`, { secret: fixture.desktopSecret }, fixture.server.origin);

@@ -15,6 +15,10 @@ export const OPEN_TIG_DESKTOP_IPC = {
   webAccessSetLanEnabled: 'desktop:web-access-set-lan-enabled',
   webAccessSetPublicOrigin: 'desktop:web-access-set-public-origin',
   webAccessCreatePairingLink: 'desktop:web-access-create-pairing-link',
+  backgroundStatus: 'desktop:background-status',
+  backgroundSetKeepRunning: 'desktop:background-set-keep-running',
+  backgroundSetOpenAtLogin: 'desktop:background-set-open-at-login',
+  backgroundAnswerClose: 'desktop:background-answer-close',
   updatesStatus: 'desktop:updates-status',
   updatesCheck: 'desktop:updates-check',
   updatesDownload: 'desktop:updates-download',
@@ -32,6 +36,8 @@ export interface OpenTigWebAccessStatus {
   networkEndpoints: string[];
   pairingEndpoints: string[];
   connectedSessionCount: number;
+  /** Paired browsers connected now, without this app's own window. */
+  connectedBrowserCount?: number;
   restartError: string | null;
   listenerHost?: string;
   recoveryCommand?: string;
@@ -41,6 +47,25 @@ export interface OpenTigPairingLink {
   url: string;
   expiresAt: string;
 }
+
+export interface OpenTigBackgroundStatus {
+  /** Closing the window leaves OpenTig running, with its icon next to the clock. */
+  keepRunning: boolean;
+  openAtLogin: boolean;
+}
+
+export interface OpenTigBackgroundApi {
+  getStatus(): Promise<OpenTigBackgroundStatus>;
+  setKeepRunning(keepRunning: boolean): Promise<OpenTigBackgroundStatus>;
+  setOpenAtLogin(openAtLogin: boolean): Promise<OpenTigBackgroundStatus>;
+  /** Answers `ASK_BEFORE_CLOSING_EVENT`: remembers the choice and closes the window. */
+  answerClose(keepRunning: boolean): Promise<void>;
+}
+
+/** Sent to the page when closing the window would disconnect browsers. A page that asks prevents its default. */
+export const ASK_BEFORE_CLOSING_EVENT = 'opentig:ask-before-closing';
+/** Sent to the page to open Settings. A page that can prevents its default. */
+export const OPEN_SETTINGS_EVENT = 'opentig:open-settings';
 
 export interface OpenTigWebAccessApi {
   getStatus(): Promise<OpenTigWebAccessStatus>;
@@ -70,5 +95,7 @@ export interface OpenTigDesktopApi {
     pathOf(file: File): string;
   };
   webAccess: OpenTigWebAccessApi;
+  /** Only where the app can stay next to the clock, which is Windows. */
+  background?: OpenTigBackgroundApi;
   updates: DesktopUpdatesApi;
 }

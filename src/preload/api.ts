@@ -7,6 +7,7 @@ export function createDesktopApi(
   ipcRenderer: IpcRenderer,
   setZoomFactor: (factor: number) => void,
   pathOf: (file: File) => string,
+  platform: NodeJS.Platform,
 ): OpenTigDesktopApi {
   const invoke = async <T>(channel: string, ...args: unknown[]): Promise<T> => {
     const result = await ipcRenderer.invoke(channel, ...args) as IpcResult<T>;
@@ -46,6 +47,12 @@ export function createDesktopApi(
       setPublicOrigin: (origin) => invoke(OPEN_TIG_DESKTOP_IPC.webAccessSetPublicOrigin, origin),
       createPairingLink: (endpoint) => invoke(OPEN_TIG_DESKTOP_IPC.webAccessCreatePairingLink, endpoint),
     },
+    ...(platform === 'win32' ? { background: {
+      getStatus: () => invoke(OPEN_TIG_DESKTOP_IPC.backgroundStatus),
+      setKeepRunning: (keepRunning) => invoke(OPEN_TIG_DESKTOP_IPC.backgroundSetKeepRunning, keepRunning),
+      setOpenAtLogin: (openAtLogin) => invoke(OPEN_TIG_DESKTOP_IPC.backgroundSetOpenAtLogin, openAtLogin),
+      answerClose: (keepRunning) => invoke(OPEN_TIG_DESKTOP_IPC.backgroundAnswerClose, keepRunning),
+    } } satisfies Pick<OpenTigDesktopApi, 'background'> : {}),
     updates: {
       getStatus: () => invoke(OPEN_TIG_DESKTOP_IPC.updatesStatus),
       check: () => invoke(OPEN_TIG_DESKTOP_IPC.updatesCheck),

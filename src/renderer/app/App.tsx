@@ -131,6 +131,7 @@ import { Spinner } from '@/components/ui/spinner';
 import type { PaletteActions, PaletteMode, PaletteRequest, PaletteState } from '@/features/palette/palette-types';
 import { useKeyboardMap } from './keyboard/useKeyboardMap';
 import { isTypingTarget } from './keyboard/keys';
+import { OPEN_SETTINGS_EVENT } from '@shared/desktop-api';
 
 // The sections and the viewer are downloaded on first use, or while the app is idle if that comes first (see `preloadWhenIdle`).
 const Viewer = lazyWithPreload(() => import('@/features/viewer/Viewer'));
@@ -3530,6 +3531,13 @@ export default function App({ initialView, initialSelection, pullRequestCreation
     if (bootstrapped) void resumeBackgroundClone(repository => void addPreparedRepositoryRef.current(repository));
   }, [bootstrapped]);
   const openSettings = (section: SettingsSection) => { setSettingsSection(section); setSettingsOpen(true); };
+  const openSettingsRef = useRef(openSettings);
+  useEffect(() => { openSettingsRef.current = openSettings; });
+  useEffect(() => {
+    const open = (event: Event) => { event.preventDefault(); openSettingsRef.current('general'); };
+    window.addEventListener(OPEN_SETTINGS_EVENT, open);
+    return () => window.removeEventListener(OPEN_SETTINGS_EVENT, open);
+  }, []);
   const showOnboarding = () => { setSettingsOpen(false); setWelcomeReplay(true); };
   // Every way in (open, clone, find) uses the account the regular Open dialog would.
   const addRepositoryPath = async (path: string) => addPreparedRepository(await opentig.repository.preparePath(path));

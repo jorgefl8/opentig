@@ -145,6 +145,7 @@ export class OpenTigServer {
       networkEndpoints,
       pairingEndpoints: this.network.webAccessEnabled ? [...new Set([localEndpoint, ...(listeningOnLan ? networkEndpoints.filter(endpoint => host === '0.0.0.0' || host === '::' || new URL(endpoint).hostname.replace(/[[\]]/g, '') === host) : []), ...(this.network.publicOrigin ? [this.network.publicOrigin] : [])])] : [],
       connectedSessionCount: this.webSockets.connectedSessionCount,
+      connectedBrowserCount: this.options.auth.sessions().filter((session) => session.kind !== 'desktop' && this.webSockets.connectionCount(session.id) > 0).length,
       restartError: null,
       ...(this.options.recoveryCommand ? { recoveryCommand: this.options.recoveryCommand } : {}),
     };

@@ -36,7 +36,7 @@ Settings lists its pages in groups. Changes apply immediately and preserve your 
 
 | Group | Pages |
 | --- | --- |
-| **App** | **General**, for lists, the viewer, remote checks, and **Show again** for the [start screen and checklist](getting-started.md#first-launch); **Appearance**; and **Shortcuts** |
+| **App** | **General**, for lists, the viewer, remote checks, [running in the background](getting-started.md#keep-it-running-in-the-background) in the Windows app, and **Show again** for the [start screen and checklist](getting-started.md#first-launch); **Appearance**; and **Shortcuts** |
 | **Connections** | **GitHub accounts**, **AI assistance**, and **Web access** |
 | **This repository** | The open repository, by name: its GitHub account, commit author, access, and whether AI follows its instructions |
 | **OpenTig** | **About**, with updates and the problem history |

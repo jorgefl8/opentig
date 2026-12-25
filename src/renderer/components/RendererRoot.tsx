@@ -10,6 +10,7 @@ import { appDisplayName } from '../lib/app-identity';
 import { queryClient } from '../lib/query-client';
 
 const App = lazyWithRetry(() => import('../app/App'));
+const KeepRunningQuestion = lazyWithRetry(() => import('./KeepRunningQuestion').then((module) => ({ default: module.KeepRunningQuestion })));
 const PairingPage = lazyWithRetry(() => import('../features/auth/PairingPage'));
 
 export function RendererRoot() {
@@ -20,6 +21,7 @@ export function RendererRoot() {
   return <>
     <MobileViewport />
     <LowEndDevice />
+    {window.opentigDesktop?.background && <Suspense fallback={null}><KeepRunningQuestion background={window.opentigDesktop.background} /></Suspense>}
     {/* Keep one shared viewport mounted through loading and authentication.
         Sileo's light theme keeps toasts dark regardless of the app theme. */}
     <Toaster theme="light" position="bottom-right" />
