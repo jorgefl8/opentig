@@ -60,3 +60,37 @@ test('signing in to an account shows its link and code, and can be cancelled', a
   await expect(account).toContainText('Signed in');
   expect(existsSync(path.join(work, 'auth.json'))).toBe(true);
 });
+
+test('generations and problems are kept in histories that can be cleared', async ({ pairedPage: page, repository, server }) => {
+  const hook = path.join(repository.path, '.git', 'hooks', 'pre-commit');
+  await mkdir(path.dirname(hook), { recursive: true });
+  await writeFile(hook, '#!/bin/sh\necho "Run the linter first" >&2\nexit 1\n', { mode: 0o755 });
+  await openRepository(page, repository);
+  await writeFile(path.join(repository.path, 'notes.md'), 'Notes\n');
+  await page.getByRole('navigation', { name: 'Repository views' }).getByRole('button', { name: /^Changes/ }).click();
+  await page.getByRole('button', { name: 'Stage all', exact: true }).click();
+  const commitBox = page.getByRole('group', { name: 'Create commit' });
+  const message = commitBox.getByRole('textbox', { name: 'Commit message' });
+  await commitBox.getByRole('button', { name: /^Generate with Codex/ }).click();
+  await expect(message).toHaveValue('docs: add notes');
+  await message.press('Control+Enter');
+  await expect(page.getByText(/Run the linter first/).first()).toBeVisible();
+
+  page.on('dialog', (dialog) => void dialog.accept());
+  const { settings } = await openAiSettings(page);
+  await settings.getByRole('button', { name: 'View history' }).click();
+  const generations = page.getByRole('dialog', { name: 'AI history' });
+  await expect(generations.getByRole('row').nth(1)).toContainText(/success.*codex.*commit message/);
+  await generations.getByRole('button', { name: 'Clear', exact: true }).click();
+  await expect(generations.getByText('No generations recorded yet.')).toBeVisible();
+  expect((await readFile(path.join(server.home, 'ai-log.jsonl'), 'utf8')).trim()).toBe('');
+  await generations.getByRole('button', { name: 'Close AI history' }).click();
+
+  await settings.getByRole('button', { name: 'About', exact: true }).click();
+  await settings.getByRole('button', { name: 'View problems' }).click();
+  const problems = page.getByRole('dialog', { name: 'Problem history' });
+  await expect(problems.getByRole('row').nth(1)).toContainText(/error.*commit.*Run the linter first/);
+  await problems.getByRole('button', { name: 'Clear', exact: true }).click();
+  await expect(problems.getByText('No local problems recorded yet.')).toBeVisible();
+  expect((await readFile(path.join(server.home, 'problems.jsonl'), 'utf8')).trim()).toBe('');
+});

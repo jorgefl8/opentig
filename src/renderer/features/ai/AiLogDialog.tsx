@@ -1,24 +1,13 @@
-import { formatDateTime } from '@shared/date-format';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  createColumnHelper,
-  createSortedRowModel,
-  rowSortingFeature,
-  tableFeatures,
-  useTable,
-  type SortingState,
-} from '@tanstack/react-table';
-import { IconArrowsSort, IconRefresh, IconSortAscending, IconSortDescending, IconTrash } from '@tabler/icons-react';
-import { sileo } from 'sileo';
+import { useMemo, useState } from 'react';
+import { createColumnHelper } from '@tanstack/react-table';
 import type { AiLogEntry } from '@shared/ai-log';
-import { opentig } from '@/lib/opentig-api';
+import { formatDateTime } from '@shared/date-format';
+import { LogDialog, SortableHeader } from '@/components/LogDialog';
+import { logTableFeatures, useLog, type LogSource } from '@/components/log-table';
 import { StatusWord } from '@/components/StatusWord';
-import { Button } from '@/components/ui/button';
 import { Dialog, DialogBody, DialogDescription, DialogHeader, DialogPopup, DialogTitle } from '@/components/ui/dialog';
-import { ShimmeringText } from '@/components/ui/shimmering-text';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { Spinner } from '@/components/ui/spinner';
+import { opentig } from '@/lib/opentig-api';
 
 interface AiLogDialogProps {
   open: boolean;
@@ -30,29 +19,7 @@ const OPERATION_LABEL: Record<AiLogEntry['operation'], string> = {
   'pull-request-draft': 'pull request draft',
 };
 
-interface SortableColumn {
-  getIsSorted(): false | 'asc' | 'desc';
-  toggleSorting(desc?: boolean): void;
-}
-
-function SortableHeader<TColumn extends SortableColumn>({ column, label }: { column: TColumn; label: string }) {
-  const sorted = column.getIsSorted();
-  return (
-    <button type="button" className="ai-log-sort-button" onClick={() => column.toggleSorting(sorted === 'asc')}>
-      {label}
-      {sorted === 'asc' && <IconSortAscending size={13} />}
-      {sorted === 'desc' && <IconSortDescending size={13} />}
-      {!sorted && <IconArrowsSort size={13} className="ai-log-sort-idle" />}
-    </button>
-  );
-}
-
-const features = tableFeatures({
-  rowSortingFeature,
-  sortedRowModel: createSortedRowModel(),
-});
-
-const columnHelper = createColumnHelper<typeof features, AiLogEntry>();
+const columnHelper = createColumnHelper<typeof logTableFeatures, AiLogEntry>();
 
 const columns = columnHelper.columns([
   columnHelper.accessor('status', {
@@ -114,23 +81,20 @@ const columns = columnHelper.columns([
   }),
 ]);
 
+const aiHistory: LogSource<AiLogEntry> = {
+  name: 'the AI history',
+  confirmClear: 'Delete the whole AI history? This cannot be undone.',
+  read: () => opentig.ai.log(),
+  clear: () => opentig.ai.clearLog(),
+};
+
 /**
  * Local history of AI runs. Reads the diagnostic log written by the main
  * process; it holds metadata only, never a prompt or any file content.
  */
 export function AiLogDialog({ open, onOpenChange }: AiLogDialogProps) {
-  const [entries, setEntries] = useState<AiLogEntry[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [sorting, setSorting] = useState<SortingState>([]);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    try { setEntries(await opentig.ai.log()); }
-    catch (reason) { sileo.error({ title: 'Could not read the AI history', description: messageOf(reason) }); }
-    finally { setLoading(false); }
-  }, []);
-
-  useEffect(() => { if (open) void load(); }, [load, open]);
+  const log = useLog(open, aiHistory);
+  const { entries } = log;
 
   const totals = useMemo(() => {
     const failed = entries.filter((entry) => entry.status === 'failed').length;
@@ -145,78 +109,25 @@ export function AiLogDialog({ open, onOpenChange }: AiLogDialogProps) {
     };
   }, [entries]);
 
-  const table = useTable({
-    features,
-    data: entries,
-    columns,
-    onSortingChange: setSorting,
-    state: { sorting },
-  });
-
-  const clear = async () => {
-    if (!window.confirm('Delete the whole AI history? This cannot be undone.')) return;
-    try {
-      await opentig.ai.clearLog();
-      setEntries([]);
-    } catch (reason) {
-      sileo.error({ title: 'Could not clear the AI history', description: messageOf(reason) });
-    }
-  };
-
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogPopup size="table">
-        <DialogHeader close="Close AI history" actions={<>
-            <Button variant="ghost" size="sm" disabled={loading} onClick={() => void load()}>
-              {loading ? <Spinner /> : <IconRefresh />} Refresh
-            </Button>
-            <Button variant="ghost" size="sm" disabled={entries.length === 0} onClick={() => void clear()}><IconTrash /> Clear</Button>
-        </>}>
-            <DialogTitle>AI history</DialogTitle>
-            <DialogDescription>Recent generations on this machine. Prompts and file contents are never recorded.</DialogDescription>
-        </DialogHeader>
-
-        {entries.length > 0 && (
-          <div className="ai-log-totals">
-            <span><strong>{totals.runs}</strong> runs</span>
-            <span><strong>{totals.failed}</strong> failed</span>
-            <span><strong>{formatCount(totals.tokens)}</strong> tokens</span>
-            {totals.costed > 0 && <span><strong>${totals.cost.toFixed(4)}</strong> reported by {totals.costed} of {totals.runs}</span>}
-          </div>
-        )}
-
-        <DialogBody className="ai-log-body">
-          {loading && entries.length === 0 && <div className="view-loading" role="status"><Spinner className="view-spinner" /> <ShimmeringText text="Reading history…" /></div>}
-          {!loading && entries.length === 0 && <p className="ai-log-empty">No generations recorded yet. Generate a commit message and it will show up here.</p>}
-          {entries.length > 0 && (
-            <div className="ai-log-table-wrap">
-              <Table>
-                <TableHeader>
-                  {table.getHeaderGroups().map((headerGroup) => (
-                    <TableRow key={headerGroup.id}>
-                      {headerGroup.headers.map((header) => (
-                        <TableHead key={header.id}>
-                          {header.isPlaceholder ? null : <table.FlexRender header={header} />}
-                        </TableHead>
-                      ))}
-                    </TableRow>
-                  ))}
-                </TableHeader>
-                <TableBody>
-                  {table.getRowModel().rows.map((row) => (
-                    <TableRow key={row.id}>
-                      {row.getAllCells().map((cell) => (
-                        <TableCell key={cell.id}><table.FlexRender cell={cell} /></TableCell>
-                      ))}
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </DialogBody>
-      </DialogPopup>
-    </Dialog>
+    <LogDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="AI history"
+      description="Recent generations on this machine. Prompts and file contents are never recorded."
+      closeLabel="Close AI history"
+      loadingText="Reading history…"
+      emptyText="No generations recorded yet. Generate a commit message and it will show up here."
+      log={log}
+      rows={entries}
+      columns={columns}
+      totals={<>
+        <span><strong>{totals.runs}</strong> runs</span>
+        <span><strong>{totals.failed}</strong> failed</span>
+        <span><strong>{formatCount(totals.tokens)}</strong> tokens</span>
+        {totals.costed > 0 && <span><strong>${totals.cost.toFixed(4)}</strong> reported by {totals.costed} of {totals.runs}</span>}
+      </>}
+    />
   );
 }
 
@@ -254,8 +165,4 @@ function describeUsage(entry: AiLogEntry): string {
 
 function formatCount(value: number): string {
   return value >= 1000 ? `${(value / 1000).toFixed(1)}k` : String(value);
-}
-
-function messageOf(reason: unknown): string {
-  return reason instanceof Error ? reason.message : 'An unexpected error occurred.';
 }
