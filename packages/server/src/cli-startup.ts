@@ -51,14 +51,15 @@ export async function startupReporter(home: string) {
   };
 }
 
-export async function recordCliFailure(home: string, error: unknown): Promise<void> {
+/** Only a server's own failure is an error in its log; another command's is a warning there. */
+export async function recordCliFailure(home: string, error: unknown, level: 'error' | 'warn' = 'error'): Promise<void> {
   const log = new CliServerLog(path.join(home, 'logs/server.log'));
-  log.logger('error', diagnostic(error));
+  log.logger(level, diagnostic(error));
   // Operational errors retain causes locally, with the logger's secret redaction.
   let cause: unknown = error instanceof Error ? error.cause : undefined;
   for (let depth = 0; cause && depth < 4; depth++) {
-    log.logger('error', `Cause: ${cause instanceof Error ? cause.message : 'Unknown failure'}`);
-    if (cause instanceof AggregateError) for (const item of cause.errors) log.logger('error', `Recovery detail: ${diagnostic(item)}`);
+    log.logger(level, `Cause: ${cause instanceof Error ? cause.message : 'Unknown failure'}`);
+    if (cause instanceof AggregateError) for (const item of cause.errors) log.logger(level, `Recovery detail: ${diagnostic(item)}`);
     cause = cause instanceof Error ? cause.cause : undefined;
   }
   await log.close();

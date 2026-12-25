@@ -2,7 +2,9 @@ import { access, cp, mkdir, readFile, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { OpenTigCliConfig } from './cli-config';
+import { DEFAULT_LOG_LINES, type OpenTigCliConfig } from './cli-config';
+import { lastLoggedError, showLogs } from './cli-service-logs';
+import { formatDateTime } from '../../../src/shared/date-format';
 import { OPEN_TIG_APP_VERSION } from './version';
 import { newerVersion, packageDirectory, readInstallation, saveInstallation, type ServiceInstallation } from './service-installation';
 import { assertManager, createServiceManager, type ServiceManager } from './service-manager';
@@ -34,7 +36,8 @@ export async function refreshServiceDefinition(home: string, managerOverride?: S
 
 async function manage(config: OpenTigCliConfig, io: ServiceIo, manager: ServiceManager): Promise<number> {
   const action = config.serviceAction;
-  if (!action) throw new CliError('SERVICE_ACTION_REQUIRED', 'A service action is required.', ['Use install, status, restart, or uninstall.']);
+  if (!action) throw new CliError('SERVICE_ACTION_REQUIRED', 'A service action is required.', ['Use install, status, start, stop, restart, logs, or uninstall.']);
+  if (action === 'logs') return showLogs(config.home, config.logs ?? { lines: DEFAULT_LOG_LINES, follow: false }, io);
   const installed = await readInstallation(config.home);
   if (action !== 'status' && installed && newerVersion(installed.version, OPEN_TIG_APP_VERSION)) throw new CliError('SERVICE_VERSION_NEWER', 'A newer managed service is installed; downgrades are not automatic.', [
     'Update the global CLI to that version or later before administering this service.', `Check versions: ${cliCommand(config.home, '--version')}`,
@@ -49,35 +52,52 @@ async function manage(config: OpenTigCliConfig, io: ServiceIo, manager: ServiceM
     if (!definition) { io.out('OpenTig service is not installed.'); io.out(`Install: ${cliCommand(config.home, 'service', 'install')}`); return 1; }
     const state = await manager.status();
     let status = state.starting ? 'starting' : state.running ? 'running' : 'stopped';
-    let ready = false;
+    let runtime: OpenTigRuntimeState | null = null;
     if (state.running) {
-      try { await verifiedServiceRuntime(config.home, manager); ready = true; }
+      try { runtime = await verifiedServiceRuntime(config.home, manager); }
       catch { status = 'running, backend not ready or identity not verified'; }
     }
     io.out(`OpenTig service: ${status} (${state.enabled ? 'enabled' : 'disabled'}).`);
-    io.out(manager.location); io.out(manager.startup);
-    if (!ready) io.out(`Inspect ${path.join(config.home, 'logs/server.log')}; restart with ${cliCommand(config.home, 'service', 'restart')}`);
-    return ready && state.enabled ? 0 : 1;
+    const version = runtime?.appVersion ?? installed?.version;
+    if (version) io.out(`Version: ${version}`);
+    if (runtime) {
+      io.out(`Address: ${publicOrigin(runtime.host, runtime.port)}`);
+      io.out(`Running since: ${formatDateTime(runtime.startedAt)}`);
+    }
+    io.out(`Registered in: ${manager.location}`);
+    io.out(state.enabled ? manager.startup : 'Stays stopped until you start it.');
+    // While it runs, only what went wrong since it started; otherwise, what may have stopped it.
+    const startup = runtime ? null : await readStartup(config.home);
+    const problem = startup?.phase === 'failed' && startup.message ? { at: startup.requestedAt, message: startup.message }
+      : await lastLoggedError(config.home, runtime?.startedAt);
+    if (problem) io.out(`Last error (${formatDateTime(problem.at)}): ${problem.message}`);
+    if (!runtime) io.out(state.running || state.starting ? `See its log: ${cliCommand(config.home, 'service', 'logs')}` : `Start it: ${cliCommand(config.home, 'service', 'start')}`);
+    return runtime && state.enabled ? 0 : 1;
   }
   if (action === 'uninstall' && !definition && !installed) { io.out('OpenTig service is not installed.'); return 0; }
-  await mkdir(path.join(config.home, 'service'), { recursive: true, mode: 0o700 });
-  const lock = path.join(config.home, 'service/update-lock');
-  try { await mkdir(lock, { mode: 0o700 }); }
-  catch (cause) {
-    if (errorCode(cause) === 'EEXIST') throw new CliError('SERVICE_BUSY', 'A service installation or update is already in progress.', [
-      `Check ${cliCommand(config.home, 'service', 'status')} and wait for the operation to finish.`,
-      'Do not delete its lock until you have verified that no installation or update is active.',
-    ], { cause });
-    throw cause;
-  }
-  return withServiceLock(config.home, lock, async () => {
-    if (action === 'restart') {
+  return withServiceLock(config.home, async () => {
+    if (action === 'restart' || action === 'start' || action === 'stop') {
       if (!definition || !installed) throw new CliError('SERVICE_MISSING', 'OpenTig service is not installed.', [`Install: ${cliCommand(config.home, 'service', 'install')}`]);
+      if (action === 'stop') {
+        await manager.stop();
+        await manager.disable?.();
+        io.out('OpenTig service stopped. Paired browsers are disconnected.');
+        io.out(`It stays stopped, also after restarting this computer, until you run: ${cliCommand(config.home, 'service', 'start')}`);
+        return 0;
+      }
+      if (action === 'start') {
+        const { running, enabled } = await manager.status();
+        const runtime = running && enabled ? await verifiedServiceRuntime(config.home, manager).catch(() => null) : null;
+        if (runtime) {
+          io.out(`OpenTig service is already running. Connection URL: ${publicOrigin(runtime.host, runtime.port)}`);
+          return 0;
+        }
+      }
       const attempt = await requestStartup(config.home);
-      io.out('Restarting the OpenTig service...');
+      io.out(`${action === 'start' ? 'Starting' : 'Restarting'} the OpenTig service...`);
       await manager.restart();
       const runtime = await waitServiceReady(config.home, installed, manager, attempt);
-      io.out(`OpenTig service restarted. Connection URL: ${publicOrigin(runtime.host, runtime.port)}`);
+      io.out(`OpenTig service ${action}ed. Connection URL: ${publicOrigin(runtime.host, runtime.port)}`);
       return 0;
     }
     if (action === 'uninstall') {
@@ -131,7 +151,18 @@ async function manage(config: OpenTigCliConfig, io: ServiceIo, manager: ServiceM
   });
 }
 
-async function withServiceLock(home: string, lock: string, run: () => Promise<number>): Promise<number> {
+/** Installing, updating, starting and stopping exclude each other, whichever process asks. */
+export async function withServiceLock(home: string, run: () => Promise<number>): Promise<number> {
+  await mkdir(path.join(home, 'service'), { recursive: true, mode: 0o700 });
+  const lock = path.join(home, 'service/update-lock');
+  try { await mkdir(lock, { mode: 0o700 }); }
+  catch (cause) {
+    if (errorCode(cause) === 'EEXIST') throw new CliError('SERVICE_BUSY', 'A service installation or update is already in progress.', [
+      `Check ${cliCommand(home, 'service', 'status')} and wait for the operation to finish.`,
+      'Do not delete its lock until you have verified that no installation or update is active.',
+    ], { cause });
+    throw cause;
+  }
   let result = 1;
   let failed = false;
   let failure: unknown;
@@ -168,27 +199,37 @@ async function installService(config: OpenTigCliConfig, manager: ServiceManager,
   } finally { await rm(temporary, { recursive: true, force: true }); }
   await assertPackageBuild(target);
   const next: ServiceInstallation = { schema: 1, manager: manager.kind, version: OPEN_TIG_APP_VERSION, layout: reuse ? installed.layout : 'flat', host: config.host, port: config.port, node: process.execPath, environmentPath: process.env.PATH };
-  const definition = manager.render({ nodeExecutable: next.node, cliEntrypoint: path.join(target, 'dist/bin.mjs'), home: config.home, host: next.host, port: next.port, environmentPath: next.environmentPath });
-  let runtime: OpenTigRuntimeState;
+  const runtime = await replaceService(config.home, manager, installed, previousDefinition, next, io);
+  io.out(`OpenTig service installed and started on ${runtime.host}:${runtime.port}.`);
+  io.out(`Connection URL: ${publicOrigin(runtime.host, runtime.port)}`);
+  io.out(manager.location); io.out(manager.startup);
+  io.out(`Pair another browser with: ${cliCommand(config.home, 'pair')}`);
+  return 0;
+}
+
+/** Registers and starts `next`, whose files are in place. If it doesn't come up, what was there before comes back. */
+export async function replaceService(home: string, manager: ServiceManager, installed: ServiceInstallation | null, previousDefinition: string | null, next: ServiceInstallation, io: ServiceIo, action = 'install'): Promise<OpenTigRuntimeState> {
+  const serviceRoot = path.join(home, 'service');
+  const definition = manager.render({ nodeExecutable: next.node, cliEntrypoint: path.join(packageDirectory(home, next), 'dist/bin.mjs'), home, host: next.host, port: next.port, environmentPath: next.environmentPath });
   try {
     io.out('Registering the OpenTig user service...');
     await manager.write(definition);
-    await saveInstallation(config.home, next);
-    const attempt = await requestStartup(config.home);
+    await saveInstallation(home, next);
+    const attempt = await requestStartup(home);
     io.out('Starting the service and verifying its identity...');
     await manager.restart();
-    runtime = await waitServiceReady(config.home, next, manager, attempt);
+    return await waitServiceReady(home, next, manager, attempt);
   } catch (error) {
-    const original = serviceError(error, config.home, 'install');
+    const original = serviceError(error, home, action);
     try {
       if (previousDefinition) {
         await manager.write(previousDefinition);
-        if (installed) await saveInstallation(config.home, installed);
+        if (installed) await saveInstallation(home, installed);
         else await rm(path.join(serviceRoot, 'installation.json'), { force: true });
-        const attempt = await requestStartup(config.home);
+        const attempt = await requestStartup(home);
         await manager.restart();
         if (!installed) throw new CliError('RECOVERY_UNVERIFIED', 'The previous service definition has no installation metadata.');
-        await waitServiceReady(config.home, installed, manager, attempt);
+        await waitServiceReady(home, installed, manager, attempt);
       } else {
         await manager.stop();
         await manager.remove();
@@ -196,18 +237,13 @@ async function installService(config: OpenTigCliConfig, manager: ServiceManager,
       }
     } catch (recovery) {
       throw new CliError('SERVICE_RECOVERY_FAILED', diagnostic(original), [
-        `Recovery also failed: ${diagnostic(serviceError(recovery, config.home, 'restore or remove'))}`,
-        `The final service state is not verified. Inspect ${cliCommand(config.home, 'service', 'status')} before retrying.`,
+        `Recovery also failed: ${diagnostic(serviceError(recovery, home, 'restore or remove'))}`,
+        `The final service state is not verified. Inspect ${cliCommand(home, 'service', 'status')} before retrying.`,
       ], { cause: new AggregateError([original, recovery], 'Installation and recovery both failed.') });
     }
     throw new CliError(original.code, diagnostic(original), [previousDefinition
       ? 'The previous service was restored and verified.' : 'The newly registered service was removed. Existing applications were left running.'], { cause: original });
   }
-  io.out(`OpenTig service installed and started on ${runtime.host}:${runtime.port}.`);
-  io.out(`Connection URL: ${publicOrigin(runtime.host, runtime.port)}`);
-  io.out(manager.location); io.out(manager.startup);
-  io.out(`Pair another browser with: ${cliCommand(config.home, 'pair')}`);
-  return 0;
 }
 
 export async function verifiedServiceRuntime(home: string, manager: ServiceManager): Promise<OpenTigRuntimeState & { legacy?: boolean }> {

@@ -295,13 +295,17 @@ OpenTig does not install system-wide LaunchDaemons or Windows services that run 
 
 ### Manage the service
 
-```bash
-opentig service status
-opentig service restart
-opentig service uninstall
-```
+| Command | What it does |
+| --- | --- |
+| `opentig service status` | Shows whether it runs, its version and address, since when, and its last error. |
+| `opentig service stop` | Stops it. It stays stopped, also after restarting the computer, until you start it. |
+| `opentig service start` | Starts it again. |
+| `opentig service restart` | Restarts it. |
+| `opentig service logs` | Prints the last 50 lines of its log. Choose how many with `--lines 200`; keep printing new ones with `--follow`. |
+| `opentig update` | [Updates it](#updates-for-background-services) to the latest release. |
+| `opentig service uninstall` | Removes it. |
 
-Only one CLI service is registered per OS user. If you installed it with a custom `--home`, use that same home for `status`, `restart`, and `uninstall`. Commands using a different home refuse to replace or remove the service.
+Only one CLI service is registered per OS user. If you installed it with a custom `--home`, use that same home for all of these commands. Commands using a different home refuse to replace or remove the service.
 
 Uninstalling the service preserves settings and paired browsers. Installation and updates are serialized so they cannot run concurrently.
 
@@ -344,13 +348,19 @@ Errors explain the problem and provide the relevant next step. Keep the same `--
 
 Startup failures, including those before normal server initialization, are recorded in the selected home's rotating `logs/server.log`. A private `service/startup.json` record tracks the current managed startup attempt without credentials; older records are not treated as the current result. On Windows, hidden task stderr is retained in `logs/service-stderr.log`, with one previous-start backup, rather than discarded. On Linux/macOS also inspect the user supervisor's logs. If startup times out without a known cause, the command reports that uncertainty rather than attributing it to a port or missing Git.
 
-Successful commands return `0`, invalid command usage returns `2`, and operational failures return `1`. A foreground server returns `130` after SIGINT and `143` after SIGTERM. `service status` returns `1` for an absent, stopped, disabled, starting, or unverified service. `service uninstall` succeeds when the service is already absent and preserves settings and paired browsers. `reset-access` also succeeds when there is no saved access configuration; it takes effect at the next restart.
+Successful commands return `0`, invalid command usage returns `2`, and operational failures return `1`. A foreground server returns `130` after SIGINT and `143` after SIGTERM. `update` returns `0` when there is nothing newer. `service status` returns `1` for an absent, stopped, disabled, starting, or unverified service. `service uninstall` succeeds when the service is already absent and preserves settings and paired browsers. `reset-access` also succeeds when there is no saved access configuration; it takes effect at the next restart.
 
 Errors from `npm install -g` happen before OpenTig runs and are reported by npm. Check Node.js/npm installation, registry connectivity and npm's configured global installation permissions if that step fails.
 
 ## Updates for background services
 
-Managed CLI services on Linux, macOS, and Windows can be updated from a paired browser. If your installation predates managed updates, upgrade once from the terminal and run `opentig service install` first:
+Managed CLI services on Linux, macOS, and Windows can be updated from the terminal or from a paired browser.
+
+**From the terminal**, run `opentig update`. It shows the new version and asks before downloading it and restarting the service; `--yes` skips the question, and so does running it without a terminal. Restarting interrupts operations in progress. If the new version doesn't start, the previous one comes back.
+
+If your service's version has no `update` command, run `npx --yes @opentig/cli@latest update` instead.
+
+**From a paired browser:**
 
 1. Use the update icon or open **Settings → About**.
 2. Download the offered update. The current server keeps running during preparation.

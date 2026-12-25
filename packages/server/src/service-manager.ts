@@ -21,6 +21,8 @@ export interface ServiceManager {
   write(definition: string): Promise<void>;
   restart(): Promise<void>;
   stop(): Promise<void>;
+  /** Keeps a stopped service from starting at the next login, where stopping it isn't enough. */
+  disable?(): Promise<void>;
   remove(): Promise<void>;
   /** Brings the definition of an older version up to date without stopping the service it runs. */
   refresh?(definition: string): Promise<void>;
@@ -79,7 +81,12 @@ function linuxManager(home: string, identity?: string): ServiceManager {
     write: definition => writeDefinition(file, definition),
     restart: async () => { await systemctl('daemon-reload'); await systemctl('enable', name); await systemctl('restart', name); },
     stop: async () => { await systemctl('disable', '--now', name); },
-    remove: async () => { await rm(file, { force: true }); await systemctl('daemon-reload'); },
+    remove: async () => {
+      await rm(file, { force: true });
+      await systemctl('daemon-reload');
+      // One that had failed would stay listed as such.
+      await systemctl('reset-failed', name).catch(() => undefined);
+    },
     status,
     ownsProcess: async () => Boolean(process.env.INVOCATION_ID)
       && await systemctl('show', name, '--property=FragmentPath', '--value') === file
@@ -91,6 +98,10 @@ function linuxManager(home: string, identity?: string): ServiceManager {
     },
     cleanupWorker: async () => undefined,
   };
+}
+/** Recent versions of macOS print `"label" => disabled`; earlier ones, `"label" => true`. */
+function disabledLabels(output: string): string[] {
+  return [...output.matchAll(/"([^"]+)" => (?:true|disabled)\b/g)].map((match) => match[1]!);
 }
 function macManager(home: string, identity?: string): ServiceManager {
   const label = identity ?? 'com.opentig.cli';
@@ -136,11 +147,12 @@ function macManager(home: string, identity?: string): ServiceManager {
     write: definition => writeDefinition(file, definition),
     restart: async () => { await stop(); await launchctl('enable', job); await launchctl('bootstrap', domain, file); },
     stop,
+    disable: async () => { await launchctl('disable', job); },
     remove: () => rm(file, { force: true }),
     status: async () => {
       const info = await inspect(job);
       const disabled = await launchctl('print-disabled', domain);
-      return { running: /state = running/.test(info ?? ''), pid: Number(info?.match(/\bpid = (\d+)/)?.[1]), enabled: !disabled.includes(`"${label}" => true`) && await fileOrNull(file) !== null };
+      return { running: /state = running/.test(info ?? ''), pid: Number(info?.match(/\bpid = (\d+)/)?.[1]), enabled: !disabledLabels(disabled).includes(label) && await fileOrNull(file) !== null };
     },
     ownsProcess: async () => process.env.OPENTIG_SERVICE_HOME === home && Number((await inspect(job))?.match(/\bpid = (\d+)/)?.[1]) === process.pid,
     launchWorker: async (node, entry) => {
