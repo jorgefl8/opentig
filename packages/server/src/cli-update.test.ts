@@ -24,7 +24,7 @@ afterEach(() => rm(home, { recursive: true, force: true }));
 it.each(['1.2.0', '1.1.9'])('leaves a service that is not behind %s alone', async (version) => {
   const manager = service('definition');
   expect(await update(manager, version, async () => { throw new Error('asked'); })).toBe(0);
-  expect(output.at(-1)).toBe('OpenTig 1.2.0 is up to date.');
+  expect(output.at(-1)).toContain('1.2.0 is the latest version');
   expect(manager.write).not.toHaveBeenCalled();
 });
 

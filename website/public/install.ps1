@@ -60,11 +60,23 @@
     if ($useColor -and $Color) { Write-Host $Text -ForegroundColor $Color } else { Write-Host $Text }
   }
 
+  # The same marks as the CLI, or letters where they cannot be shown. Windows
+  # PowerShell reads this file without its encoding, so they are given by number.
+  $marks = -not [Console]::IsOutputRedirected -and ($env:WT_SESSION -or $env:TERM_PROGRAM -eq 'vscode' -or $env:TERMINAL_EMULATOR -eq 'JetBrains-JediTerm' -or $env:TERM -like 'xterm*')
+  $check = if ($marks) { [string] [char] 0x2713 } else { 'OK' }
+  $cross = if ($marks) { [string] [char] 0x2717 } else { 'X ' }
+
+  # What was found, after its mark and its name.
+  function Write-Row([string] $Name, [string] $Text) {
+    if ($useColor) { Write-Host $check -ForegroundColor Green -NoNewline } else { Write-Host $check -NoNewline }
+    Write-Host " $($Name.PadRight(11))$Text"
+  }
+
   # Prints the reason and how to fix it, then stops with an error.
   function Stop-Install([string] $Reason, [string[]] $Help) {
-    Write-Line "error: $Reason" 'Red'
+    Write-Line "$cross $Reason" 'Red'
     foreach ($line in $Help) { Write-Line "  $line" }
-    Write-Line 'Nothing was installed or changed.'
+    Write-Line '  Nothing was installed or changed.'
     throw 'OpenTig was not installed.'
   }
 
@@ -151,16 +163,14 @@
   $gitMinor = [int] $Matches[2]
   if ($gitMajor -lt 2 -or ($gitMajor -eq 2 -and $gitMinor -lt 31)) { Stop-Install "Git 2.31 or later is required; found Git $gitVersion at $git." $gitHelp }
 
-  Write-Line 'Installing the OpenTig background service' 'Cyan'
-  Write-Line "  Node.js  $nodeVersion ($node)"
-  Write-Line "  Git      $gitVersion ($git)"
-  Write-Line "  Package  $package"
-  Write-Line ''
+  Write-Row 'Node.js' "$nodeVersion ($node)"
+  Write-Row 'Git' "$gitVersion ($git)"
+  Write-Row 'Package' $package
 
   $arguments = $prefix + @('--yes', "--package=$package", 'opentig', 'service', 'install')
   & $command @arguments
   if ($LASTEXITCODE -ne 0) {
-    Write-Line "error: OpenTig service install stopped with exit code $LASTEXITCODE. The messages above say why." 'Red'
+    Write-Line "$cross OpenTig service install stopped with exit code $LASTEXITCODE. The messages above say why." 'Red'
     throw 'OpenTig was not installed.'
   }
 }

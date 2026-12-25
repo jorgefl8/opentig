@@ -123,8 +123,8 @@ it.skipIf(process.env.OPENTIG_SERVICE_INTEGRATION !== '1')('keeps pairing links 
   child.stderr.on('data', chunk => { output += String(chunk); });
   const exited = new Promise(resolve => child.once('exit', resolve));
   try {
-    for (let i = 0; i < 60 && !output.includes('Pair a browser with:'); i++) await delay(500);
-    expect(output).toContain('Pair a browser with:');
+    for (let i = 0; i < 60 && !output.includes('Pair one:'); i++) await delay(500);
+    expect(output).toContain('Pair one:');
     expect(output).not.toMatch(/\/pair#|token|Pairing code/);
   } finally {
     child.kill();
@@ -180,13 +180,13 @@ it.skipIf(process.env.OPENTIG_SERVICE_INTEGRATION !== '1')('installs the built C
     const printed: string[] = [];
     const run = (action: string) => { printed.length = 0; return manageCliService(config(action), { out: (message) => { printed.push(message); } }, manager); };
     expect(await run('status')).toBe(0);
-    expect(printed.join('\n')).toContain(`Address: http://127.0.0.1:${port}`);
+    expect(printed.join('\n')).toContain(`Address    http://127.0.0.1:${port}`);
     expect(printed.join('\n')).not.toContain('Last error');
     expect(await manageCliService(config('restart'), io, manager)).toBe(0);
     expect(await run('stop')).toBe(0);
     await expect(fetch(`http://127.0.0.1:${port}/readyz`)).rejects.toThrow();
     expect(await run('status')).toBe(1);
-    expect(printed[0]).toBe('OpenTig service: stopped (disabled).');
+    expect(printed[0]).toContain('stopped, and stays so until you start it');
     expect(await run('start')).toBe(0);
     expect((await fetch(`http://127.0.0.1:${port}/readyz`)).ok).toBe(true);
     expect(await run('start')).toBe(0);
@@ -200,7 +200,7 @@ it.skipIf(process.env.OPENTIG_SERVICE_INTEGRATION !== '1')('installs the built C
       host: '127.0.0.1', port, environmentPath: home }));
     await expect(manageCliService(config('restart'), io, manager)).rejects.toMatchObject({ code: 'GIT_UNAVAILABLE' });
     expect(await run('status')).toBe(1);
-    expect(printed.join('\n')).toMatch(/Last error \(.+\): Git is required/);
+    expect(printed.join('\n')).toMatch(/Last error .+, Git is required/);
     {
       // Updates to a published version, as if an older one were installed. Its own server has to come up.
       const { updateCliService } = await import('./cli-update');

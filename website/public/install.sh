@@ -51,28 +51,35 @@
 
     newline='
 '
-    bold='' reset='' error_red='' error_reset=''
+    # The same marks as the CLI, or letters where they cannot be shown.
+    check=OK cross='X '
+    case $(uname -s 2>/dev/null):${LC_ALL:-${LC_CTYPE:-${LANG:-}}} in
+      Darwin:* | *[Uu][Tt][Ff]8* | *[Uu][Tt][Ff]-8*)
+        if [ "${TERM:-}" != linux ]; then check='✓' cross='✗'; fi
+        ;;
+    esac
     if [ -z "${NO_COLOR:-}" ] && [ "${TERM:-}" != dumb ]; then
       if [ -t 1 ]; then
-        bold=$(printf '\033[1m') reset=$(printf '\033[0m')
+        check=$(printf '\033[32m%s\033[0m' "$check")
       fi
       if [ -t 2 ]; then
-        error_red=$(printf '\033[1;31m') error_reset=$(printf '\033[0m')
+        cross=$(printf '\033[31m%s\033[0m' "$cross")
       fi
     fi
 
-    say() {
-      printf '%s\n' "$1"
+    # What was found, after its mark and its name.
+    row() {
+      printf '%s %-11s%s\n' "$check" "$1" "$2"
     }
 
     # Prints the reason and how to fix it on standard error, then stops.
     fail() {
-      printf '%serror:%s %s\n' "$error_red" "$error_reset" "$1" >&2
+      printf '%s %s\n' "$cross" "$1" >&2
       shift
       for line do
         printf '  %s\n' "$line" >&2
       done
-      printf 'Nothing was installed or changed.\n' >&2
+      printf '  Nothing was installed or changed.\n' >&2
       exit 1
     }
 
@@ -210,19 +217,17 @@
       input=/dev/null
     fi
 
-    say "${bold}Installing the OpenTig background service${reset}"
-    say "  System   $system $(uname -m 2>/dev/null || true)"
-    say "  Node.js  $node_version ($node_path)"
-    say "  Git      $git_version ($git_path)"
-    say "  Package  $package"
-    say ''
+    row System "$system $(uname -m 2>/dev/null || true)"
+    row Node.js "$node_version ($node_path)"
+    row Git "$git_version ($git_path)"
+    row Package "$package"
 
     # Not "status": zsh reserves that name.
     install_status=0
     "$npx_path" --yes "--package=$package" opentig service install ${1+"$@"} <"$input" || install_status=$?
     if [ "$install_status" -ne 0 ]; then
-      printf '%serror:%s OpenTig service install stopped with exit code %s. The messages above say why.\n' \
-        "$error_red" "$error_reset" "$install_status" >&2
+      printf '%s OpenTig service install stopped with exit code %s. The messages above say why.\n' \
+        "$cross" "$install_status" >&2
       exit "$install_status"
     fi
   }

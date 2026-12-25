@@ -34,7 +34,7 @@ describe('OpenTig CLI runtime helpers', () => {
     await expect(readFile(path.join(directory, 'server/web-access.json'))).rejects.toMatchObject({ code: 'ENOENT' });
     expect(await readFile(path.join(directory, 'server/sessions.json'), 'utf8')).toBe('paired sessions sentinel');
     expect(await readFile(path.join(directory, 'settings.json'), 'utf8')).toBe('preferences sentinel');
-    expect(output.join(' ')).toContain('Restart this OpenTig instance');
+    expect(output.join(' ')).toContain('It applies once OpenTig restarts');
   });
   it('prints usable loopback URLs for wildcard listeners', () => {
     expect(publicOrigin('0.0.0.0', 6767)).toBe('http://127.0.0.1:6767');
@@ -125,7 +125,6 @@ describe('OpenTig CLI runtime helpers', () => {
     expect(await run(true)).toMatchObject({ paired: true, questions: ['Pair a device now? [Y/n] '] });
     const declined = await run(false);
     expect(declined.paired).toBe(false);
-    expect(declined.output).toMatch(/Pair a device later with .+ pair --home '\/opentig-home'/);
     expect(await run()).toMatchObject({ paired: true, questions: [] });
   });
 });

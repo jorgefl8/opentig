@@ -13,7 +13,6 @@ export interface ServiceWorker { running(): Promise<boolean>; cleanup(): Promise
 export interface ServiceManager {
   kind: ServiceManagerKind;
   location: string;
-  startup: string;
   preflight(): Promise<void>;
   render(input: ServiceDefinitionInput): string;
   read(): Promise<string | null>;
@@ -69,7 +68,7 @@ function linuxManager(home: string, identity?: string): ServiceManager {
     return { running: values.ActiveState === 'active', enabled: values.UnitFileState === 'enabled', pid: Number(values.MainPID) };
   };
   return {
-    kind: 'systemd', location: file, startup: 'Starts at boot and continues after logout (systemd user service with lingering).',
+    kind: 'systemd', location: file,
     preflight: async () => {
       await systemctl('show-environment');
       try { await execute('loginctl', ['enable-linger'], { timeout: 15_000 }); }
@@ -136,7 +135,7 @@ function macManager(home: string, identity?: string): ServiceManager {
     throw new Error('The macOS service did not finish stopping.');
   };
   return {
-    kind: 'launchd', location: file, startup: 'Starts at macOS login and stops at logout. Keep the user signed in and the Mac awake for remote access.',
+    kind: 'launchd', location: file,
     preflight: async () => {
       try { await launchctl('print', domain); }
       catch { throw new CliError('LOGIN_SESSION_REQUIRED', 'No macOS login session is available.', ['Sign in to a GUI session on the Mac, then run service install as that user.']); }
@@ -212,7 +211,7 @@ if ($null -ne $task) {
   const startTask = async (taskName: string) => { await ps(`${task(taskName)} if ($null -eq $task) { throw 'OpenTig task is missing' }; $task.Enabled = $true; $null = $task.Run($null)`); };
   const state = async (taskName: string): Promise<ServiceState> => JSON.parse(await ps(`${task(taskName)} @{ running = ($null -ne $task -and $task.State -eq 4); enabled = ($null -ne $task -and $task.Enabled); starting = ($null -ne $task -and $task.State -eq 2) } | ConvertTo-Json -Compress`));
   return {
-    kind: 'windows-task', location: `Task Scheduler: ${name}`, startup: 'Starts at Windows login and stops at logout. Keep the user signed in and the PC awake for remote access.',
+    kind: 'windows-task', location: `Task Scheduler: ${name}`,
     preflight: async () => { await ps(connection); },
     render: input => renderWindowsTask({ name, sid, powershell, conhost, home, script: windowsServerScript(input) }),
     read: async () => await ps(`${task(name)} if ($null -ne $task) { $task.Xml }`) || null,

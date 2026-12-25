@@ -303,6 +303,7 @@ OpenTig does not install system-wide LaunchDaemons or Windows services that run 
 | `opentig service restart` | Restarts it. |
 | `opentig service logs` | Prints the last 50 lines of its log. Choose how many with `--lines 200`; keep printing new ones with `--follow`. |
 | `opentig update` | [Updates it](#updates-for-background-services) to the latest release. |
+| `opentig doctor` | [Checks what OpenTig needs](#check-what-is-wrong) and how to fix what is missing. |
 | `opentig service uninstall` | Removes it. |
 
 Only one CLI service is registered per OS user. If you installed it with a custom `--home`, use that same home for all of these commands. Commands using a different home refuse to replace or remove the service.
@@ -318,6 +319,29 @@ Reinstall the service from your terminal with `opentig service install` if:
 - You move Git or an integration CLI. Installation captures the terminal's `PATH` so tools such as Git, Codex, Claude Code, and OpenCode remain discoverable. Browser updates preserve the running service's effective `PATH`, including systemd overrides.
 - Your Node version manager removes the Node executable used at installation. The service and the `opentig` command capture its absolute path; the command reports a missing Node executable and how to reinstall.
 
+## Check what is wrong
+
+Run `opentig doctor` when something doesn't work. It looks at Node.js, Git, the port, the service, GitHub, AI assistants, and updates, and gives the command that fixes each problem. It changes nothing itself.
+
+```text
+✓ Node.js    24.22.1
+✓ Git        2.56.1
+✗ Port       6767 is in use by another application
+             Fix it: opentig service install --port 6768
+✗ Service    stopped
+             Fix it: opentig service start
+! GitHub     gh is installed, but not signed in
+             Fix it: gh auth login
+✓ AI         Claude Code, Codex
+✓ Updates    1.2.0 is the latest version
+
+2 problems and 1 warning. Run it again after fixing them.
+```
+
+`✗` is something that keeps OpenTig from working, `!` something to look at, and `–` something optional that isn't there: GitHub and AI assistants never count as problems. It works without a service too. It asks GitHub and npm for the latest version, and looks for programs in the terminal you run it from; the service uses the `PATH` it was installed with.
+
+Consoles that cannot show these marks get `OK`, `X`, `!`, and `-`. Set `NO_COLOR` to turn colors off; output that isn't going to a terminal never has them.
+
 ## Command errors and recovery
 
 The desktop and CLI run separate servers and use separate data directories by default. Installing the CLI does not migrate desktop settings or pairing. To use both on the same computer, give the CLI a port of its own; `service install` offers one when the desktop has the default. You can also choose it:
@@ -331,7 +355,7 @@ For temporary foreground use, select it with `opentig serve --port 6768` instead
 
 Saved **Settings → Web access** configuration overrides startup address and port options, even when the saved values equal the defaults. A conflict message identifies this case: changing `--port` alone cannot override that saved listener. Change it in the existing instance, or follow [local access recovery](web-access.md#recover-access-locally) with an understanding that resetting access also removes its saved switches.
 
-Errors explain the problem and provide the relevant next step. Keep the same `--home` on every command when using a custom home; recommendations include it. Service operations run as your normal OS account, without a stored Windows password or general administrator requirement.
+Errors explain the problem and provide the relevant next step. Keep the same `--home` on every command when using a custom home; recommendations include it whenever it isn't the default one. Service operations run as your normal OS account, without a stored Windows password or general administrator requirement.
 
 | Situation | What to do |
 | --- | --- |
@@ -348,7 +372,7 @@ Errors explain the problem and provide the relevant next step. Keep the same `--
 
 Startup failures, including those before normal server initialization, are recorded in the selected home's rotating `logs/server.log`. A private `service/startup.json` record tracks the current managed startup attempt without credentials; older records are not treated as the current result. On Windows, hidden task stderr is retained in `logs/service-stderr.log`, with one previous-start backup, rather than discarded. On Linux/macOS also inspect the user supervisor's logs. If startup times out without a known cause, the command reports that uncertainty rather than attributing it to a port or missing Git.
 
-Successful commands return `0`, invalid command usage returns `2`, and operational failures return `1`. A foreground server returns `130` after SIGINT and `143` after SIGTERM. `update` returns `0` when there is nothing newer. `service status` returns `1` for an absent, stopped, disabled, starting, or unverified service. `service uninstall` succeeds when the service is already absent and preserves settings and paired browsers. `reset-access` also succeeds when there is no saved access configuration; it takes effect at the next restart.
+Successful commands return `0`, invalid command usage returns `2`, and operational failures return `1`. A foreground server returns `130` after SIGINT and `143` after SIGTERM. `update` returns `0` when there is nothing newer. `doctor` returns `1` when it finds a problem, and `0` with only warnings. `service status` returns `1` for an absent, stopped, disabled, starting, or unverified service. `service uninstall` succeeds when the service is already absent and preserves settings and paired browsers. `reset-access` also succeeds when there is no saved access configuration; it takes effect at the next restart.
 
 Errors from `npm install -g` happen before OpenTig runs and are reported by npm. Check Node.js/npm installation, registry connectivity and npm's configured global installation permissions if that step fails.
 

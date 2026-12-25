@@ -90,7 +90,7 @@ describe.skipIf(process.platform === 'win32')('managed opentig command', () => {
 
   it('leaves profiles untouched when PATH already has the command, when opted out, or for unknown shells', async () => {
     expect(await installCliCommand({ home, node: process.execPath, environment: { ...environment('zsh'), PATH: `/bin:${directory()}/` }, platform: 'darwin', modifyPath: true }))
-      .toEqual([`Installed the opentig command in ${directory()}.`]);
+      .toEqual([`opentig, installed in ${directory()}`]);
     expect((await install('zsh', { modifyPath: false })).at(-1)).toContain('Add it to PATH in your shell profile');
     expect((await install('tcsh')).at(-1)).toContain('Add it to PATH in your shell profile');
     await expect(readFile(path.join(userHome, '.zshrc'))).rejects.toMatchObject({ code: 'ENOENT' });

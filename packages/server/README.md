@@ -88,6 +88,7 @@ After installing globally, opt into a background service on Linux, macOS, or Win
 opentig service install --host 127.0.0.1 --port 6767
 opentig service status
 opentig service restart
+opentig doctor             # check what OpenTig needs and how to fix it
 ```
 
 The service uses a persistent runtime outside the temporary package cache and starts independently of any repository. Running `npx` or `bunx` alone never installs a background service. Use `opentig service uninstall` to remove it. Linux uses systemd with lingering and starts at boot. macOS uses a user LaunchAgent and Windows uses a Task Scheduler task for the current user; these start at login and stop at logout. Keep the machine awake for remote access. This service is independent of the desktop app. `service install` starts it immediately and, in an interactive terminal, asks whether to pair a device now; do not run `serve` as a second step for the same home. Installation checks for an occupied effective listener before registering the service and reports how to resolve conflicts. See [command errors and recovery](https://github.com/jorgefl8/opentig/blob/main/docs/getting-started.md#command-errors-and-recovery).

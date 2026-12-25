@@ -268,7 +268,7 @@ describe('install.sh', () => {
         assert.equal(result.status, 0, result.output);
         assert.equal(npxArguments(result.calls), serviceInstall('@opentig/cli@latest'));
         assert.match(result.calls, /^stdin: empty$/m);
-        assert.match(result.stdout, /Package {2}@opentig\/cli@latest/);
+        assert.match(result.stdout, /Package {4}@opentig\/cli@latest/);
         assert.ok(!result.stdout.includes('\u001b['), 'no color when the output is not a terminal');
       });
 

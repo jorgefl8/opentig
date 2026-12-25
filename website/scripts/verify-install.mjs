@@ -117,7 +117,7 @@ try {
     ? await run(shell, ['-NoProfile', '-NonInteractive', '-Command', `irm '${url}' | iex`], env)
     : await run('sh', ['-c', `curl -fsSL '${url}' | ${shell}`], env);
   assert.equal(install.code, 0, `The ${script} run failed with exit code ${install.code}.`);
-  assert.match(install.output, new RegExp(`OpenTig service installed and started on 127\\.0\\.0\\.1:${port}\\.`));
+  assert.match(install.output, new RegExp(`OpenTig is running\\. Open it at http://127\\.0\\.0\\.1:${port}`));
   assert.doesNotMatch(install.output, /Pair a device now\?/, 'Without a terminal the installer must not ask to pair.');
   assert.match(install.output, /One-time pairing link/, 'Without a terminal the installer prints the pairing link.');
   const readiness = await ready(port);

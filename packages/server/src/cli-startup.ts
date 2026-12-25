@@ -66,9 +66,9 @@ export async function recordCliFailure(home: string, error: unknown, level: 'err
 }
 
 export function startupTimeout(home: string): CliError {
-  return new CliError('STARTUP_TIMEOUT', 'The managed service did not become ready before the startup timeout.', [
-    'The cause could not be determined automatically.', `Check: ${cliCommand(home, 'service', 'status')}`,
-    `Server log: ${path.join(home, 'logs/server.log')}`,
-    `Windows startup output: ${path.join(home, 'logs/service-stderr.log')}; on Linux/macOS inspect the user supervisor's logs.`,
+  return new CliError('STARTUP_TIMEOUT', 'The service started, but OpenTig did not answer in 30 seconds.', [
+    `See its log: ${cliCommand(home, 'service', 'logs')}`,
+    `Find out what is wrong: ${cliCommand(home, 'doctor')}`,
+    ...process.platform === 'win32' ? [`What it printed: ${path.join(home, 'logs/service-stderr.log')}`] : [],
   ]);
 }
