@@ -19,8 +19,8 @@ export function cliInvocation(modulePath = fileURLToPath(import.meta.url)): stri
 
 export function cliCommand(home: string, ...args: string[]): string {
   const quote = (value: string) => `'${value.replaceAll("'", process.platform === 'win32' ? "''" : "'\\''")}'`;
-  // The folder it uses by itself needs no naming.
-  const usual = !process.env.OPENTIG_HOME && home === path.join(os.homedir(), '.opentig');
+  // The folder it uses by itself needs no naming. The installed command gives it in OPENTIG_HOME.
+  const usual = home === path.join(os.homedir(), '.opentig') && [undefined, '', home].includes(process.env.OPENTIG_HOME);
   return [cliInvocation(), ...args.map(arg => /^[a-zA-Z0-9_.:=/-]+$/.test(arg) ? arg : quote(arg)), ...usual ? [] : ['--home', quote(home)]].join(' ');
 }
 
