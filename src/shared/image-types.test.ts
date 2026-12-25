@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   detectRasterImageMime,
   isKnownImagePath,
-  isRasterImagePath,
   isSvgPath,
 } from './image-types';
 
@@ -14,17 +13,16 @@ describe('image path detection', () => {
     'icons/app.ico',
     String.raw`icons\pointer.CUR`,
   ])('recognizes raster image path %s', (filePath) => {
-    expect(isRasterImagePath(filePath)).toBe(true);
+    expect(isKnownImagePath(filePath)).toBe(true);
   });
 
   it('separates SVG from raster formats', () => {
     expect(isSvgPath('diagram.SVG')).toBe(true);
-    expect(isRasterImagePath('diagram.svg')).toBe(false);
+    expect(isKnownImagePath('diagram.svg')).toBe(false);
   });
 
   it('recognizes a known unsupported image path', () => {
     expect(isKnownImagePath('photo.HEIC')).toBe(true);
-    expect(isRasterImagePath('photo.HEIC')).toBe(false);
   });
 
   it.each(['README.md', 'png', '.gitignore'])('rejects non-image path %s', (filePath) => {

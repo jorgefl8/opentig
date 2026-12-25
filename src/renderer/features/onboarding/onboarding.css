@@ -73,7 +73,6 @@
   .onboarding-destination > button { flex: none; color: var(--primary); font-weight: var(--weight-medium); }
   .onboarding-destination > input { flex: 1; height: 28px; }
   .onboarding-hint { margin-top: 10px; color: var(--muted-foreground); font-size: var(--text-meta); line-height: 1.45; }
-  .onboarding-error { margin-top: 10px; color: var(--destructive); font-size: var(--text-ui); line-height: 1.45; }
   .onboarding-mono { font-family: var(--font-mono); font-size: var(--text-meta); overflow-wrap: anywhere; }
   .onboarding-progress { position: relative; height: 6px; margin: 18px 0 8px; overflow: hidden; border-radius: 999px; background: var(--muted); }
   .onboarding-progress i { display: block; height: 100%; border-radius: inherit; background: var(--primary); transition: width .3s ease; }

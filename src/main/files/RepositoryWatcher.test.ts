@@ -1,35 +1,35 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { classifyRepositoryChange, RepositoryWatcher, shouldIgnore, MAX_QUIET_WAIT_MS } from './RepositoryWatcher';
+import { classifyRepositoryChange, RepositoryWatcher, MAX_QUIET_WAIT_MS } from './RepositoryWatcher';
 
-describe('shouldIgnore', () => {
+describe('classifyRepositoryChange', () => {
   it('ignores nested node_modules', () => {
-    expect(shouldIgnore('packages/app/node_modules/x/y.js', false)).toBe(true);
+    expect(classifyRepositoryChange('packages/app/node_modules/x/y.js', false)).toBeNull();
   });
 
   it('ignores git objects in a linked common dir', () => {
-    expect(shouldIgnore('objects/ab/cdef', true)).toBe(true);
+    expect(classifyRepositoryChange('objects/ab/cdef', true)).toBeNull();
   });
 
   it('ignores reflog and fetch bookkeeping', () => {
-    expect(shouldIgnore('.git/logs/HEAD', false)).toBe(true);
-    expect(shouldIgnore('.git/FETCH_HEAD', false)).toBe(true);
-    expect(shouldIgnore('.git/COMMIT_EDITMSG', false)).toBe(true);
+    expect(classifyRepositoryChange('.git/logs/HEAD', false)).toBeNull();
+    expect(classifyRepositoryChange('.git/FETCH_HEAD', false)).toBeNull();
+    expect(classifyRepositoryChange('.git/COMMIT_EDITMSG', false)).toBeNull();
   });
 
   it('ignores fsmonitor daemon cookies and other git bookkeeping', () => {
-    expect(shouldIgnore('.git/fsmonitor--daemon/cookies/abc123', false)).toBe(true);
-    expect(shouldIgnore('fsmonitor--daemon/cookies/abc123', true)).toBe(true);
-    expect(shouldIgnore('.git/gc.pid', false)).toBe(true);
-    expect(shouldIgnore('.git/sharedindex.0f2a', false)).toBe(true);
-    expect(shouldIgnore('.git', false)).toBe(true);
+    expect(classifyRepositoryChange('.git/fsmonitor--daemon/cookies/abc123', false)).toBeNull();
+    expect(classifyRepositoryChange('fsmonitor--daemon/cookies/abc123', true)).toBeNull();
+    expect(classifyRepositoryChange('.git/gc.pid', false)).toBeNull();
+    expect(classifyRepositoryChange('.git/sharedindex.0f2a', false)).toBeNull();
+    expect(classifyRepositoryChange('.git', false)).toBeNull();
   });
 
   it('keeps ref and branch updates', () => {
-    expect(shouldIgnore('.git/refs/heads/main', false)).toBe(false);
-    expect(shouldIgnore('.git/packed-refs', false)).toBe(false);
-    expect(shouldIgnore('refs/heads/main', true)).toBe(false);
-    expect(shouldIgnore('worktrees/feature/HEAD', true)).toBe(false);
-    expect(shouldIgnore('.git/MERGE_HEAD', false)).toBe(false);
+    expect(classifyRepositoryChange('.git/refs/heads/main', false)).not.toBeNull();
+    expect(classifyRepositoryChange('.git/packed-refs', false)).not.toBeNull();
+    expect(classifyRepositoryChange('refs/heads/main', true)).not.toBeNull();
+    expect(classifyRepositoryChange('worktrees/feature/HEAD', true)).not.toBeNull();
+    expect(classifyRepositoryChange('.git/MERGE_HEAD', false)).not.toBeNull();
   });
 });
 

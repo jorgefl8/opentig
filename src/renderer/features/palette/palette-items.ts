@@ -279,8 +279,3 @@ function placeKey(location: NavigationLocation): string {
     case 'workflow-run': return `run:${selection.runId}:${selection.jobId ?? ''}`;
   }
 }
-
-/** The text a place is found by. */
-export function placeText(item: PaletteItem): string[] {
-  return [item.title, item.detail];
-}

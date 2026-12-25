@@ -42,10 +42,6 @@ const KNOWN_UNSUPPORTED_IMAGE_EXTENSIONS = new Set([
   'xcf',
 ]);
 
-export function isRasterImagePath(filePath: string): boolean {
-  return RASTER_EXTENSIONS.has(extensionOf(filePath));
-}
-
 export function isSvgPath(filePath: string): boolean {
   return extensionOf(filePath) === 'svg';
 }

@@ -8,10 +8,6 @@ export const accessStateLabels: Record<AccessCheck['state'], string> = {
   offline: 'Offline', external: 'Not checked', stale: 'Check again',
 };
 
-export function gitHttpsAccountLabel(login: string | null): string {
-  return login ? `@${login}` : 'this account';
-}
-
 export function gitHttpsModeLabel(mode: 'managed' | 'external', login: string | null): string {
   return mode === 'managed' && login ? `@${login}` : 'Git credentials · account unverified';
 }

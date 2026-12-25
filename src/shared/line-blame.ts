@@ -29,5 +29,3 @@ export type LineBlameResult =
 
 /** Larger files are not blamed: Git's cost grows with both size and history. */
 export const LINE_BLAME_MAX_BYTES = 1024 * 1024;
-
-export const UNCOMMITTED_OID = '0'.repeat(40);

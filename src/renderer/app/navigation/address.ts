@@ -48,15 +48,6 @@ const MAX_LINE = 10_000_000;
 const encodePath = (path: string) => path.split('/').map(encodeURIComponent).join('/');
 const sectionSegment = (view: SidebarView) => view === 'prs' ? 'github' : view;
 
-/** The section an item opens in when an address names the item but not the section. */
-export function homeSection(selection: ViewerSelection): SidebarView | null {
-  if (!selection) return null;
-  if (selection.type === 'diff' || selection.type === 'conflict') return 'changes';
-  if (selection.type === 'file') return 'files';
-  if (selection.type === 'commit' || selection.type === 'commit-file') return 'history';
-  return 'prs';
-}
-
 /** The address of a location. `pullTab` is the tab its pull request shows, which the viewer keeps. */
 export function addressOf(location: NavigationLocation, pullTab: PullRequestAddressTab | null = null): string {
   const base = `/r/${encodeURIComponent(location.repositoryId)}`;
