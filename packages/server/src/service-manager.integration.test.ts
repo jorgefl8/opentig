@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -177,14 +177,46 @@ it.skipIf(process.env.OPENTIG_SERVICE_INTEGRATION !== '1')('installs the built C
         : await promisify(execFile)(path.join(home, 'bin/opentig'), ['--version'], { env });
       expect(stdout.trim()).toBe(OPEN_TIG_APP_VERSION);
     }
-    expect(await manageCliService(config('status'), io, manager)).toBe(0);
+    const printed: string[] = [];
+    const run = (action: string) => { printed.length = 0; return manageCliService(config(action), { out: (message) => { printed.push(message); } }, manager); };
+    expect(await run('status')).toBe(0);
+    expect(printed.join('\n')).toContain(`Address: http://127.0.0.1:${port}`);
+    expect(printed.join('\n')).not.toContain('Last error');
     expect(await manageCliService(config('restart'), io, manager)).toBe(0);
+    expect(await run('stop')).toBe(0);
+    await expect(fetch(`http://127.0.0.1:${port}/readyz`)).rejects.toThrow();
+    expect(await run('status')).toBe(1);
+    expect(printed[0]).toBe('OpenTig service: stopped (disabled).');
+    expect(await run('start')).toBe(0);
+    expect((await fetch(`http://127.0.0.1:${port}/readyz`)).ok).toBe(true);
+    expect(await run('start')).toBe(0);
+    expect(printed[0]).toContain('already running');
+    expect(await run('logs')).toBe(0);
+    expect(printed.join('\n')).toContain('OpenTig CLI ready on');
     // Native startup failures must survive hidden wrappers and precede the timeout.
     const current = (await readInstallation(home))!;
     const entry = path.join(home, 'service', `app-${current.version}`, 'dist/bin.mjs');
     await manager.write(manager.render({ nodeExecutable: process.execPath, cliEntrypoint: entry, home,
       host: '127.0.0.1', port, environmentPath: home }));
     await expect(manageCliService(config('restart'), io, manager)).rejects.toMatchObject({ code: 'GIT_UNAVAILABLE' });
+    expect(await run('status')).toBe(1);
+    expect(printed.join('\n')).toMatch(/Last error \(.+\): Git is required/);
+    {
+      // Updates to a published version, as if an older one were installed. Its own server has to come up.
+      const { updateCliService } = await import('./cli-update');
+      const { saveInstallation } = await import('./service-installation');
+      const older = { ...current, version: '0.0.1' };
+      await rename(path.join(home, 'service', `app-${current.version}`), path.join(home, 'service/app-0.0.1'));
+      await saveInstallation(home, older);
+      await manager.write(manager.render({ nodeExecutable: older.node, cliEntrypoint: path.join(home, 'service/app-0.0.1/dist/bin.mjs'), home, host: older.host, port, environmentPath: process.env.PATH }));
+      const version = '1.1.1';
+      const { dist } = await (await fetch(`https://registry.npmjs.org/@opentig%2fcli/${version}`)).json() as { dist: { tarball: string; integrity: string } };
+      const release = { version, url: 'https://github.com/jorgefl8/opentig/releases', notes: null, ...dist };
+      const update = () => updateCliService(parseCliArguments(['update', '--home', home]), io, manager, async () => release);
+      expect(await update()).toBe(0);
+      expect((await readInstallation(home))?.version).toBe(version);
+      expect(await (await fetch(`http://127.0.0.1:${port}/readyz`)).json()).toMatchObject({ status: 'ready', appVersion: version });
+    }
     expect(await manageCliService(config('uninstall'), io, manager)).toBe(0);
     expect(await readFile(path.join(home, 'retained.txt'), 'utf8')).toBe('private data');
     expect(await readInstallation(home)).toBeNull();
@@ -192,4 +224,4 @@ it.skipIf(process.env.OPENTIG_SERVICE_INTEGRATION !== '1')('installs the built C
     if (await manager.read() !== null) { await manager.stop(); await manager.remove(); }
     await rm(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }, failure); }
-}, 180_000);
+}, 300_000);

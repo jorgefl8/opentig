@@ -21,6 +21,8 @@ export interface ServiceManager {
   write(definition: string): Promise<void>;
   restart(): Promise<void>;
   stop(): Promise<void>;
+  /** Keeps a stopped service from starting at the next login, where stopping it isn't enough. */
+  disable?(): Promise<void>;
   remove(): Promise<void>;
   /** Brings the definition of an older version up to date without stopping the service it runs. */
   refresh?(definition: string): Promise<void>;
@@ -79,7 +81,12 @@ function linuxManager(home: string, identity?: string): ServiceManager {
     write: definition => writeDefinition(file, definition),
     restart: async () => { await systemctl('daemon-reload'); await systemctl('enable', name); await systemctl('restart', name); },
     stop: async () => { await systemctl('disable', '--now', name); },
-    remove: async () => { await rm(file, { force: true }); await systemctl('daemon-reload'); },
+    remove: async () => {
+      await rm(file, { force: true });
+      await systemctl('daemon-reload');
+      // One that had failed would stay listed as such.
+      await systemctl('reset-failed', name).catch(() => undefined);
+    },
     status,
     ownsProcess: async () => Boolean(process.env.INVOCATION_ID)
       && await systemctl('show', name, '--property=FragmentPath', '--value') === file
@@ -136,6 +143,7 @@ function macManager(home: string, identity?: string): ServiceManager {
     write: definition => writeDefinition(file, definition),
     restart: async () => { await stop(); await launchctl('enable', job); await launchctl('bootstrap', domain, file); },
     stop,
+    disable: async () => { await launchctl('disable', job); },
     remove: () => rm(file, { force: true }),
     status: async () => {
       const info = await inspect(job);

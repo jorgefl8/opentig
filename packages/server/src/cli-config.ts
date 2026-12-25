@@ -2,8 +2,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { DEFAULT_SERVER_HOST, DEFAULT_SERVER_PORT } from '../../../src/shared/server-config';
 
-export type OpenTigCliCommand = 'start' | 'serve' | 'pair' | 'reset-access' | 'service' | 'help' | 'version';
-export type OpenTigServiceAction = 'install' | 'status' | 'restart' | 'uninstall';
+export type OpenTigCliCommand = 'start' | 'serve' | 'pair' | 'reset-access' | 'service' | 'update' | 'help' | 'version';
+export type OpenTigServiceAction = 'install' | 'status' | 'start' | 'stop' | 'restart' | 'logs' | 'uninstall';
+export const DEFAULT_LOG_LINES = 50;
 
 export interface OpenTigCliConfig {
   command: OpenTigCliCommand;
@@ -16,6 +17,10 @@ export interface OpenTigCliConfig {
   modifyPath: boolean;
   /** service install: which parts of the address were asked for, by option or environment, rather than defaults. */
   chosen?: { host: boolean; port: boolean };
+  /** service logs: how many lines, and whether to keep printing new ones. */
+  logs?: { lines: number; follow: boolean };
+  /** update: don't ask before restarting the service. */
+  yes?: boolean;
 }
 
 export class CliUsageError extends Error {
@@ -41,6 +46,9 @@ export function parseCliArguments(
   let homeValue: string | undefined;
   let noBrowser = false;
   let noModifyPath = false;
+  let linesValue: string | undefined;
+  let follow = false;
+  let yes = false;
   let optionsEnded = false;
 
   for (let index = 0; index < args.length; index += 1) {
@@ -59,14 +67,23 @@ export function parseCliArguments(
       noModifyPath = true;
       continue;
     }
+    if (!optionsEnded && (argument === '--follow' || argument === '-f')) {
+      follow = true;
+      continue;
+    }
+    if (!optionsEnded && (argument === '--yes' || argument === '-y')) {
+      yes = true;
+      continue;
+    }
     if (!optionsEnded && argument.startsWith('--')) {
       const [name, inline] = splitOption(argument);
-      if (!['--host', '--port', '--home'].includes(name)) throw new CliUsageError(`Unknown option: ${name}. Use --host, --port, or --home.`);
+      if (!['--host', '--port', '--home', '--lines'].includes(name)) throw new CliUsageError(`Unknown option: ${name}. Use --host, --port, or --home.`);
       const value = inline ?? args[++index];
       if (value === undefined || value === '' || value.startsWith('-')) throw new CliUsageError(`Missing value for ${name}.`);
       if (name === '--host') hostValue = value;
       else if (name === '--port') portValue = value;
       else if (name === '--home') homeValue = value;
+      else if (name === '--lines') linesValue = value;
       else throw new CliUsageError(`Unknown option: ${name}.`);
       continue;
     }
@@ -82,21 +99,23 @@ export function parseCliArguments(
       serviceAction = argument;
       continue;
     }
-    if (command === 'service' && serviceAction === null) throw new CliUsageError(`Unknown service action: ${argument}. Use install, status, restart, or uninstall.`);
+    if (command === 'service' && serviceAction === null) throw new CliUsageError(`Unknown service action: ${argument}. Use install, status, start, stop, restart, logs, or uninstall.`);
     throw new CliUsageError(`Unexpected argument: ${argument}. Check the command spelling with opentig --help. Add and select repositories from the OpenTig web UI.`);
   }
 
   if (noModifyPath && !(command === 'service' && serviceAction === 'install')) throw new CliUsageError('--no-modify-path is only supported by service install.');
+  if ((linesValue !== undefined || follow) && serviceAction !== 'logs') throw new CliUsageError('--lines and --follow are only supported by service logs.');
+  if (yes && command !== 'update') throw new CliUsageError('--yes is only supported by update.');
   if (noBrowser && command !== 'start') throw new CliUsageError('--no-browser is only supported by start; serve and services already run without opening a browser.');
-  if ((command === 'pair' || command === 'reset-access') && (hostValue !== undefined || portValue !== undefined || noBrowser)) {
-    throw new CliUsageError(`The ${command} command only accepts --home.`);
+  if ((command === 'pair' || command === 'reset-access' || command === 'update') && (hostValue !== undefined || portValue !== undefined || noBrowser)) {
+    throw new CliUsageError(`The ${command} command only accepts --home${command === 'update' ? ' and --yes' : ''}.`);
   }
-  if (command === 'service' && serviceAction === null) throw new CliUsageError('The service command requires install, status, restart, or uninstall.');
+  if (command === 'service' && serviceAction === null) throw new CliUsageError('The service command requires install, status, start, stop, restart, logs, or uninstall.');
   if (command === 'service' && serviceAction !== 'install' && (hostValue !== undefined || portValue !== undefined || noBrowser)) {
     throw new CliUsageError(`The service ${serviceAction} command only accepts --home.`);
   }
 
-  if (command === 'pair' || command === 'reset-access' || command === 'service' && serviceAction !== 'install') {
+  if (command === 'pair' || command === 'reset-access' || command === 'update' || command === 'service' && serviceAction !== 'install') {
     return {
       command,
       serviceAction,
@@ -105,6 +124,8 @@ export function parseCliArguments(
       home: resolvePath(homeValue ?? environment.OPENTIG_HOME ?? path.join(homeDirectory, '.opentig'), currentDirectory, 'home'),
       openBrowser: false,
       modifyPath: false,
+      ...(serviceAction === 'logs' ? { logs: { lines: validateLines(linesValue), follow } } : {}),
+      ...(command === 'update' ? { yes } : {}),
     };
   }
 
@@ -134,7 +155,8 @@ Usage:
   opentig serve [options]
   opentig pair [--home <path>]
   opentig reset-access [--home <path>]
-  opentig service <install|status|restart|uninstall> [options]
+  opentig service <install|status|start|stop|restart|logs|uninstall> [options]
+  opentig update [--yes] [--home <path>]
   opentig help
   opentig version
 
@@ -144,6 +166,7 @@ Commands:
   pair        Print a fresh five-minute code/link for a running server
   reset-access Restore browser access and startup listener settings on next restart
   service     Manage a background server (Linux, macOS, Windows)
+  update      Update the background server to the latest release and restart it
   help        Show this help
   version     Show the OpenTig version
 
@@ -153,6 +176,9 @@ Options:
   --home <path>       Data directory (default: ~/.opentig; env: OPENTIG_HOME)
   --no-browser        Do not open a browser in start mode
   --no-modify-path    service install: do not add <home>/bin to PATH
+  --lines <count>     service logs: how many lines to print (default: ${DEFAULT_LOG_LINES})
+  -f, --follow        service logs: keep printing new lines until Ctrl+C
+  -y, --yes           update: do not ask before restarting the service
   -h, --help          Show help
   -v, --version       Show version
 
@@ -163,6 +189,8 @@ Examples:
   opentig pair --home ~/.opentig
   opentig service install --host 127.0.0.1 --port 6767
   opentig service status
+  opentig service logs --follow
+  opentig update
 
 Repositories:
   Add, open, and switch server-side Git repositories from the web UI. The CLI
@@ -215,11 +243,18 @@ function splitOption(argument: string): [string, string | undefined] {
 }
 
 function isCommand(value: string): value is OpenTigCliCommand {
-  return value === 'start' || value === 'serve' || value === 'pair' || value === 'reset-access' || value === 'service' || value === 'help' || value === 'version';
+  return value === 'start' || value === 'serve' || value === 'pair' || value === 'reset-access' || value === 'service' || value === 'update' || value === 'help' || value === 'version';
 }
 
 function isServiceAction(value: string): value is OpenTigServiceAction {
-  return value === 'install' || value === 'status' || value === 'restart' || value === 'uninstall';
+  return ['install', 'status', 'start', 'stop', 'restart', 'logs', 'uninstall'].includes(value);
+}
+
+function validateLines(value: string | undefined): number {
+  if (value === undefined) return DEFAULT_LOG_LINES;
+  const lines = Number(value);
+  if (!/^\d+$/.test(value) || lines < 1 || lines > 10_000) throw new CliUsageError('Lines must be an integer between 1 and 10000.');
+  return lines;
 }
 
 function validateHost(value: string): string {

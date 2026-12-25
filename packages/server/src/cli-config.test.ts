@@ -42,12 +42,22 @@ describe('OpenTig CLI arguments', () => {
       command: 'service', serviceAction: 'status', home: path.join(cwd, 'state'),
     });
     expect(parseCliArguments(['service', 'restart'], {}, cwd, home).serviceAction).toBe('restart');
-    expect(() => parseCliArguments(['service'], {}, cwd, home)).toThrow('requires install, status, restart, or uninstall');
+    expect(() => parseCliArguments(['service'], {}, cwd, home)).toThrow('requires install, status, start, stop, restart, logs, or uninstall');
     expect(() => parseCliArguments(['service', 'install', 'repo'], {}, cwd, home)).toThrow('Add and select repositories from the OpenTig web UI');
     expect(parseCliArguments(['service', 'install'], {}, cwd, home).modifyPath).toBe(true);
     expect(parseCliArguments(['service', 'install', '--no-modify-path'], {}, cwd, home).modifyPath).toBe(false);
     expect(() => parseCliArguments(['serve', '--no-modify-path'], {}, cwd, home)).toThrow('only supported by service install');
     expect(() => parseCliArguments(['service', 'status', '--no-modify-path'], {}, cwd, home)).toThrow('only supported by service install');
+  });
+
+  it('keeps the options of the log and of updates to those commands', () => {
+    expect(parseCliArguments(['service', 'logs'], {}, cwd, home).logs).toEqual({ lines: 50, follow: false });
+    expect(parseCliArguments(['service', 'logs', '--lines=5', '-f'], {}, cwd, home).logs).toEqual({ lines: 5, follow: true });
+    expect(() => parseCliArguments(['service', 'logs', '--lines', '0'], {}, cwd, home)).toThrow('between 1 and 10000');
+    expect(() => parseCliArguments(['service', 'status', '--follow'], {}, cwd, home)).toThrow('only supported by service logs');
+    expect(parseCliArguments(['update', '--yes'], {}, cwd, home)).toMatchObject({ command: 'update', yes: true });
+    expect(() => parseCliArguments(['update', '--port', '7000'], {}, cwd, home)).toThrow('only accepts --home');
+    expect(() => parseCliArguments(['service', 'install', '--yes'], {}, cwd, home)).toThrow('only supported by update');
   });
 
   it.each([

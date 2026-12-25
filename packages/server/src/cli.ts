@@ -11,6 +11,7 @@ import { assertListenerAvailable, cliNetwork, listenerError } from './cli-networ
 import { loadStartupNetwork } from './network-settings';
 import { assertGitAvailable, isProcessRunning, probeRuntime, publicOrigin, runtimeIsGone } from './cli-runtime';
 import { recordCliFailure, startupReporter } from './cli-startup';
+import { updateCliService } from './cli-update';
 export { publicOrigin } from './cli-runtime';
 import { openSystemBrowser } from './browser';
 import { CliUsageError, cliHelp, parseCliArguments, type OpenTigCliConfig } from './cli-config';
@@ -79,6 +80,7 @@ export async function runCli(args: readonly string[], environment: NodeJS.Proces
     if (config.command === 'serve' || config.command === 'start') reporter = await startupReporter(config.home);
     assertNodeVersion();
     if (config.command === 'service') return await runServiceCommand(config, environment, io, profile);
+    if (config.command === 'update') return await updateCliService(config, io);
     if (config.command === 'reset-access') {
       await rm(path.join(resolveCliPaths(config.home).serverData, 'web-access.json'), { force: true });
       io.out('Web access settings reset. Restart this OpenTig instance to enable browser access on its startup address and port. Paired devices are preserved.');
@@ -94,7 +96,7 @@ export async function runCli(args: readonly string[], environment: NodeJS.Proces
     if (config && !(error instanceof CliUsageError)) {
       await reporter?.failed(failure).catch(() => undefined);
       // Written once, or the log would soon hold nothing else.
-      if (!reporter?.repeats(failure)) await recordCliFailure(config.home, failure).catch(() => undefined);
+      if (!reporter?.repeats(failure)) await recordCliFailure(config.home, failure, reporter || config.command === 'serve' || config.command === 'start' ? 'error' : 'warn').catch(() => undefined);
     }
     io.error(`OpenTig: ${diagnostic(failure)}`);
     if (error instanceof CliUsageError) io.error(`Run "${cliInvocation()} --help" for usage.`);
