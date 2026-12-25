@@ -59,6 +59,30 @@ it.skipIf(process.env.OPENTIG_SERVICE_INTEGRATION !== '1')('installs, restarts, 
   }, failure); }
 }, 120_000);
 
+it.skipIf(process.env.OPENTIG_SERVICE_INTEGRATION !== '1')('starts again by itself after its process dies', async () => {
+  const home = await mkdtemp(path.join(os.tmpdir(), 'OpenTig recovery-'));
+  const manager = await createServiceManager(home, `opentig-test-${randomUUID()}`);
+  const entry = path.join(home, 'fixture.mjs');
+  const pid = async () => Number(await readFile(path.join(home, 'pid'), 'utf8').catch(() => '0'));
+  const started = async (previous: number, seconds: number) => {
+    for (let i = 0; i < seconds; i++) { const current = await pid(); if (current > 0 && current !== previous) return current; await delay(1_000); }
+    throw new Error(`The service was not running again after ${seconds} seconds.`);
+  };
+  let failure: unknown;
+  try {
+    await writeFile(entry, `import fs from 'node:fs'; fs.writeFileSync(${JSON.stringify(path.join(home, 'pid'))}, String(process.pid)); setInterval(() => {}, 1000);`);
+    await manager.write(manager.render({ nodeExecutable: process.execPath, cliEntrypoint: entry, home, host: '127.0.0.1', port: 6767, environmentPath: process.env.PATH }));
+    await manager.restart();
+    const first = await started(0, 30);
+    process.kill(first, 'SIGKILL');
+    // Task Scheduler starts it again within a minute or so; the other supervisors, within seconds.
+    await started(first, 150);
+  } catch (error) { failure = error; throw error; } finally { await cleanup(async () => {
+    if (await manager.read() !== null) { await manager.stop(); await manager.remove(); }
+    await rm(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }, failure); }
+}, 240_000);
+
 it.skipIf(process.env.OPENTIG_SERVICE_INTEGRATION !== '1')('installs the built CLI outside its source package and retains data after uninstall', async () => {
   const { createServer } = await import('node:net');
   const { manageCliService } = await import('./cli-service');
