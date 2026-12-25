@@ -63,6 +63,10 @@ async function checkBackground() {
     return { child, exited, page, pages, closed: () => until(Date.now() + 20_000, 'a closed window', async () => (await pages()).length === 0) };
   };
   const signInEntry = () => new Promise((resolve) => execFile('reg.exe', ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run', '/v', productName], (error, stdout) => resolve(error ? '' : stdout)));
+  // As its X does. A page that closes itself never asks the application.
+  const closeWindow = (child) => new Promise((resolve, reject) => execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+    `for ($i = 0; $i -lt 50; $i++) { $process = Get-Process -Id ${child.pid}; if ($process.CloseMainWindow()) { exit 0 }; Start-Sleep -Milliseconds 200 }; exit 1`,
+  ], (error) => error ? reject(new Error('Windows found no window to close.')) : resolve()));
   const expect = (condition, message) => { if (!condition) throw new Error(message); };
   const running = [];
   try {
@@ -80,9 +84,10 @@ async function checkBackground() {
     let disconnected = false;
     browser.addEventListener('close', () => { disconnected = true; });
 
-    void page.evaluate('window.close()');
+    await closeWindow(app.child);
     await until(Date.now() + 10_000, 'its question before closing', () => page.evaluate("document.body.innerText.includes('Keep OpenTig running?')"));
-    void page.evaluate("[...document.querySelectorAll('button')].find((button) => button.textContent === 'Keep running').click()");
+    // The window may be gone before this is answered.
+    page.evaluate("[...document.querySelectorAll('button')].find((button) => button.textContent === 'Keep running').click()").catch(() => undefined);
     await app.closed();
     await delay(3_000);
     expect(app.child.exitCode === null && !disconnected, 'Closing the window ended the application or disconnected the browser.');
@@ -109,7 +114,7 @@ async function checkBackground() {
     page = await app.page();
     const off = await page.evaluate('opentigDesktop.background.setKeepRunning(false)');
     expect(off.keepRunning === false && off.openAtLogin === false && await signInEntry() === '', 'Turning it off left it opening at sign-in.');
-    void page.evaluate('window.close()');
+    await closeWindow(app.child);
     if (await Promise.race([app.exited, delay(20_000, 'timeout', { ref: false })]) === 'timeout') throw new Error('The application kept running after its window closed.');
     process.stdout.write('Background: quits with its window when turned off\n');
   } finally {
@@ -170,14 +175,18 @@ async function connect(url) {
   await once(socket, 'open');
   const pending = new Map();
   let id = 0;
+  socket.addEventListener('close', () => {
+    for (const { reject } of pending.values()) reject(new Error('The window closed while it was being read.'));
+    pending.clear();
+  });
   socket.addEventListener('message', ({ data }) => {
     const message = JSON.parse(data);
-    pending.get(message.id)?.(message);
+    pending.get(message.id)?.resolve(message);
     pending.delete(message.id);
   });
-  const send = (method, params = {}) => new Promise((resolve) => {
+  const send = (method, params = {}) => new Promise((resolve, reject) => {
     id += 1;
-    pending.set(id, resolve);
+    pending.set(id, { resolve, reject });
     socket.send(JSON.stringify({ id, method, params }));
   });
   return {
