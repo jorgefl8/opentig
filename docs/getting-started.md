@@ -215,7 +215,7 @@ npx --yes @opentig/cli@latest service install
 
 With a global installation, run `opentig service install` instead. Add `--host` and `--port` to choose another address, for example `--host 127.0.0.1 --port 6768`. In an interactive terminal, installation then asks **Pair a device now? [Y/n]**: press Enter, `y`, or `yes` to print a one-time pairing link, code, and QR for the new service, or answer `n` and run `opentig pair` later. Non-interactive runs, such as scripts, print the pairing details without asking.
 
-The service uses your OS account's repository access and CLI credentials. It does not copy credentials or run as root or LocalSystem. It is independent of any repository and separate from the desktop app's server. If another instance already uses port `6767`, choose a different port.
+The service uses your OS account's repository access and CLI credentials. It does not copy credentials or run as root or LocalSystem. It is independent of any repository and separate from the desktop app's server. If port `6767` is taken, for example by the desktop app, installation in a terminal offers the next free one: press Enter to use it. Without a terminal, or when you asked for a port yourself, it stops and prints the command with a free port instead. Installing again keeps the service's address unless you give another.
 
 `service install` starts the server in the background and registers startup persistence. Do not also run `serve` for the same home: `serve` stays in its terminal and stops when that terminal closes, while the installed service continues independently.
 
@@ -316,14 +316,14 @@ Reinstall the service from your terminal with `opentig service install` if:
 
 ## Command errors and recovery
 
-The desktop and CLI run separate servers and use separate data directories by default. Installing the CLI does not migrate desktop settings or pairing. Close the desktop before switching to the CLI on the same port, or use a different CLI port:
+The desktop and CLI run separate servers and use separate data directories by default. Installing the CLI does not migrate desktop settings or pairing. To use both on the same computer, give the CLI a port of its own; `service install` offers one when the desktop has the default. You can also choose it:
 
 ```powershell
 opentig service install --host 127.0.0.1 --port 6768
 opentig pair
 ```
 
-The example port is not reserved or checked until the command runs. For temporary foreground use, select it with `opentig serve --port 6768` instead. OpenTig never stops the application occupying a port or silently selects another port.
+For temporary foreground use, select it with `opentig serve --port 6768` instead. OpenTig never stops the application occupying a port or silently selects another port.
 
 Saved **Settings → Web access** configuration overrides startup address and port options, even when the saved values equal the defaults. A conflict message identifies this case: changing `--port` alone cannot override that saved listener. Change it in the existing instance, or follow [local access recovery](web-access.md#recover-access-locally) with an understanding that resetting access also removes its saved switches.
 
@@ -331,7 +331,7 @@ Errors explain the problem and provide the relevant next step. Keep the same `--
 
 | Situation | What to do |
 | --- | --- |
-| Port already occupied | Close the application using the address, or select another port. A new service is not registered when the conflict is detected during preflight. |
+| Port already occupied | Accept the free port that `service install` offers in a terminal, close the application using the address, or select another port. A new service is not registered when the conflict is detected during preflight. |
 | Same home already running in a terminal | Use `opentig pair` to access that instance. To replace it with a service, stop the foreground process first. |
 | Git or npm unavailable | Install the required tool or correct the terminal's `PATH`. Reinstall the service from that terminal after changing tool locations. |
 | Service manager or permissions unavailable | Check the user supervisor and the specific OS instructions above. Windows policies can restrict Task Scheduler; macOS requires an active GUI session. |

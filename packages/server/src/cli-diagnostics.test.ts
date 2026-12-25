@@ -107,11 +107,42 @@ describe('service installation preflight', () => {
     expect(result).toBe(1);
     expect(errors.join('\n')).toContain(`Port ${port} is already in use`);
     expect(errors.join('\n')).toContain('OpenTig Desktop or another process');
-    expect(errors.join('\n')).toContain(cliCommand(home, 'service', 'install', '--host', host, '--port', String(port + 1)));
+    const free = Number(errors.join('\n').match(/Use a free one: .*--port (\d+)/)?.[1]);
+    expect(free).toBeGreaterThan(port);
+    await expect(new Promise((resolve, reject) => { const probe = createServer(); sockets.push(probe); probe.once('error', reject); probe.listen(free, host, () => resolve('free')); })).resolves.toBe('free');
     expect(errors.join('\n')).not.toContain('reset-access');
     expect(mocks.npm).not.toHaveBeenCalled(); expect(manager.preflight).not.toHaveBeenCalled();
     expect(manager.write).not.toHaveBeenCalled(); expect(manager.stop).not.toHaveBeenCalled(); expect(manager.remove).not.toHaveBeenCalled();
     expect(sockets[0]!.listening).toBe(true);
+  });
+  it('offers a free port in a terminal when the default one is taken, and installs on it once accepted', async () => {
+    const port = await listen(createServer((socket) => socket.destroy()));
+    const taken = { ...config('install'), port };
+    const questions: string[] = [];
+    const answering = (answer: boolean) => ({ ...io, confirm: async (question: string) => { questions.push(question); return answer; } });
+    expect(await manageCliService(taken, answering(false), manager)).toBe(1);
+    expect(output.join('\n')).toContain(`Port ${port} is already in use by another application.`);
+    expect(output.at(-1)).toMatch(/--port <port>$/);
+    expect(manager.write).not.toHaveBeenCalled();
+
+    // The fixture's service never answers, so only what it was registered with matters here.
+    await manageCliService(taken, answering(true), manager).catch(() => undefined);
+    const offered = Number(questions[1]!.match(/Use port (\d+) instead/)![1]);
+    expect(offered).toBeGreaterThan(port);
+    expect(manager.render).toHaveBeenCalledWith(expect.objectContaining({ port: offered }));
+  });
+  it('never replaces a port that was asked for, even in a terminal', async () => {
+    const port = await listen(createServer());
+    const confirm = vi.fn(async () => true);
+    expect(await runCli(['service', 'install', '--home', home, '--port', String(port)], {}, { ...io, confirm })).toBe(1);
+    expect(confirm).not.toHaveBeenCalled();
+    expect(manager.write).not.toHaveBeenCalled();
+  });
+  it('says when OpenTig itself has the port', async () => {
+    const { state } = await runtimeFixture();
+    await rm(resolveCliPaths(home).runtimeState);
+    await manageCliService({ ...config('install'), port: state.port }, { ...io, confirm: async () => false }, manager);
+    expect(output.join('\n')).toContain('in use by OpenTig, probably its desktop app');
   });
   it('resolves the saved port before checking the startup flags', async () => {
     const port = await listen(createServer());
@@ -193,6 +224,12 @@ describe('service startup and recovery', () => {
     expect(output.join('\n')).toContain('Starts at login.');
     expect(output.at(-1)).toContain(cliCommand(home, 'pair'));
     expect(manager.write).toHaveBeenCalledOnce();
+  });
+  it('keeps the address of the installed service when installing again without one', async () => {
+    const state = await stagedInstall();
+    await saveInstallation(home, { ...install(), port: state.port });
+    expect(await manageCliService(config('install'), io, manager)).toBe(0);
+    expect(manager.render).toHaveBeenCalledWith(expect.objectContaining({ host: '127.0.0.1', port: state.port }));
   });
   it('creates the managed command and prints a pairing link after a successful install', async () => {
     const state = await stagedInstall();

@@ -8,13 +8,13 @@ import { newerVersion, packageDirectory, readInstallation, saveInstallation, typ
 import { assertManager, createServiceManager, type ServiceManager } from './service-manager';
 import { resolveServiceNpm, runServiceNpm } from './service-npm';
 import { CliError, cliCommand, diagnostic, errorCode, serviceError } from './cli-errors';
-import { assertListenerAvailable, cliNetwork, sameListener } from './cli-network';
+import { assertListenerAvailable, cliNetwork, isOpenTig, listenerError, nextFreePort, sameListener } from './cli-network';
 import { assertGitAvailable, isProcessRunning, probeRuntime, publicOrigin } from './cli-runtime';
 import { readRuntimeState, resolveCliPaths, type OpenTigRuntimeState } from './cli-home';
 import { readStartup, requestStartup, startupTimeout } from './cli-startup';
 export { renderSystemdUnit } from './service-definitions';
 
-export interface ServiceIo { out(value: string): void }
+export interface ServiceIo { out(value: string): void; confirm?(question: string): Promise<boolean> }
 
 export async function manageCliService(config: OpenTigCliConfig, io: ServiceIo, managerOverride?: ServiceManager): Promise<number> {
   try { return await manage(config, io, managerOverride ?? await createServiceManager(config.home)); }
@@ -87,6 +87,10 @@ async function manage(config: OpenTigCliConfig, io: ServiceIo, manager: ServiceM
       return 0;
     }
     io.out('Checking service configuration and listening address...');
+    if (installed && definition) {
+      // Installing again keeps the address people already use, unless another one is asked for.
+      config = { ...config, host: config.chosen?.host ? config.host : installed.host, port: config.chosen?.port ? config.port : installed.port };
+    }
     const network = await cliNetwork(config);
     let ownRuntime: OpenTigRuntimeState | null = null;
     try {
@@ -104,8 +108,20 @@ async function manage(config: OpenTigCliConfig, io: ServiceIo, manager: ServiceM
     if (!ownRuntime || !await sameListener(network, ownRuntime)) {
       try { await assertListenerAvailable(config, network, 'service install'); }
       catch (error) {
-        if (error instanceof CliError) throw new CliError(error.code, error.message, [...error.actions, 'No service was installed or replaced.'], { cause: error });
-        throw error;
+        const freePort = error instanceof CliError && error.code === 'PORT_IN_USE' && !network.savedListener ? await nextFreePort(network) : undefined;
+        if (freePort !== undefined && io.confirm && !config.chosen?.port) {
+          io.out(`Port ${network.listenerPort} is already in use by ${await isOpenTig(network) ? 'OpenTig, probably its desktop app' : 'another application'}.`);
+          if (!await io.confirm(`Use port ${freePort} instead? [Y/n] `)) {
+            io.out('No service was installed or replaced.');
+            io.out(`To choose the port yourself: ${cliCommand(config.home, 'service', 'install')} --port <port>`);
+            return 1;
+          }
+          config = { ...config, port: freePort };
+        } else {
+          const failure = freePort === undefined ? error : listenerError(error instanceof Error ? error.cause : error, config, network, 'service install', freePort);
+          if (failure instanceof CliError) throw new CliError(failure.code, failure.message, [...failure.actions, 'No service was installed or replaced.'], { cause: failure });
+          throw failure;
+        }
       }
     }
     await assertGitAvailable();
