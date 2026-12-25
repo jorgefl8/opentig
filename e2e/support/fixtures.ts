@@ -230,7 +230,7 @@ export const test = base.extend<{ aiAnswer: AiAnswer | null; countRequests: bool
     child.stdout.on('data', (chunk: string) => { output.text += chunk; });
     child.stderr.on('data', (chunk: string) => { output.text += chunk; });
     try {
-      const [, origin] = await waitForOutput(child, /Connection URL: (\S+)/, output);
+      const [, origin] = await waitForOutput(child, /Address +(http\S+)/, output);
       const [pairingLink] = await waitForOutput(child, /https?:\/\/\S+\/pair#token=\S+/, output);
       await use({ home, origin: origin!, pairingLink, githubWorld });
     } finally {

@@ -1,3 +1,4 @@
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { redactSensitiveText } from '../../../src/shared/redaction';
@@ -18,7 +19,9 @@ export function cliInvocation(modulePath = fileURLToPath(import.meta.url)): stri
 
 export function cliCommand(home: string, ...args: string[]): string {
   const quote = (value: string) => `'${value.replaceAll("'", process.platform === 'win32' ? "''" : "'\\''")}'`;
-  return `${cliInvocation()} ${args.map(arg => /^[a-zA-Z0-9_.:=/-]+$/.test(arg) ? arg : quote(arg)).join(' ')} --home ${quote(home)}`;
+  // The folder it uses by itself needs no naming.
+  const usual = !process.env.OPENTIG_HOME && home === path.join(os.homedir(), '.opentig');
+  return [cliInvocation(), ...args.map(arg => /^[a-zA-Z0-9_.:=/-]+$/.test(arg) ? arg : quote(arg)), ...usual ? [] : ['--home', quote(home)]].join(' ');
 }
 
 export function errorCode(error: unknown): string | undefined {
@@ -33,7 +36,7 @@ export function diagnostic(error: unknown): string {
 export function operationError(error: unknown, home: string, operation: string): CliError {
   if (error instanceof CliError) return error;
   const code = errorCode(error);
-  const checks = [`Check: ${cliCommand(home, 'service', 'status')}`, `Server log: ${path.join(home, 'logs/server.log')}`];
+  const checks = [`Find out what is wrong: ${cliCommand(home, 'doctor')}`, `Its log: ${path.join(home, 'logs/server.log')}`];
   if (code === 'EACCES' || code === 'EPERM') return new CliError('PERMISSION_DENIED', `Cannot ${operation}: permission was denied.`, [
     `Check this user's access to ${home} and the user service manager. Organization policies may restrict service tasks.`,
     'Use your normal OS account; do not switch to a different account or run the server as administrator.',
@@ -43,7 +46,7 @@ export function operationError(error: unknown, home: string, operation: string):
     || error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError' || error.message === 'fetch failed')) {
     return new CliError('CONNECTION_FAILED', `Cannot ${operation}: the server could not be reached or did not respond in time.`, checks, { cause: error });
   }
-  return new CliError('OPERATION_FAILED', `Cannot ${operation}.`, ['The cause could not be determined automatically.', ...checks], { cause: error });
+  return new CliError('OPERATION_FAILED', `Cannot ${operation}.`, checks, { cause: error });
 }
 
 export function serviceError(error: unknown, home: string, action: string): CliError {
@@ -54,8 +57,7 @@ export function serviceError(error: unknown, home: string, action: string): CliE
     process.platform === 'win32' ? 'Check Task Scheduler access and organization policies for your Windows account.'
       : process.platform === 'darwin' ? 'Check the user LaunchAgent in an active macOS GUI login session.'
         : 'Check the systemd user manager in your login session.',
-    `Check: ${cliCommand(home, 'service', 'status')}`,
-    `Service startup output: ${path.join(home, 'logs/service-stderr.log')} (Windows), or the user supervisor's logs.`,
-    'The requested operation may be incomplete. Inspect its state before retrying.',
+    `It may be half done. See how it is: ${cliCommand(home, 'service', 'status')}`,
+    ...process.platform === 'win32' ? [`What it printed: ${path.join(home, 'logs/service-stderr.log')}`] : [],
   ], { cause: error });
 }

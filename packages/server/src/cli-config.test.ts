@@ -16,8 +16,8 @@ describe('OpenTig CLI arguments', () => {
   it('supports explicit start and headless serve without a repository argument', () => {
     expect(parseCliArguments(['start', '--no-browser'], {}, cwd, home)).toMatchObject({ command: 'start', openBrowser: false });
     expect(parseCliArguments(['serve'], {}, cwd, home)).toMatchObject({ command: 'serve', openBrowser: false });
-    expect(() => parseCliArguments(['repo'], {}, cwd, home)).toThrow('Add and select repositories from the OpenTig web UI');
-    expect(() => parseCliArguments(['serve', 'repo'], {}, cwd, home)).toThrow('Add and select repositories from the OpenTig web UI');
+    expect(() => parseCliArguments(['repo'], {}, cwd, home)).toThrow('Repositories are opened from the web UI');
+    expect(() => parseCliArguments(['serve', 'repo'], {}, cwd, home)).toThrow('Repositories are opened from the web UI');
   });
 
   it('gives flags precedence over environment', () => {
@@ -43,7 +43,7 @@ describe('OpenTig CLI arguments', () => {
     });
     expect(parseCliArguments(['service', 'restart'], {}, cwd, home).serviceAction).toBe('restart');
     expect(() => parseCliArguments(['service'], {}, cwd, home)).toThrow('requires install, status, start, stop, restart, logs, or uninstall');
-    expect(() => parseCliArguments(['service', 'install', 'repo'], {}, cwd, home)).toThrow('Add and select repositories from the OpenTig web UI');
+    expect(() => parseCliArguments(['service', 'install', 'repo'], {}, cwd, home)).toThrow('Repositories are opened from the web UI');
     expect(parseCliArguments(['service', 'install'], {}, cwd, home).modifyPath).toBe(true);
     expect(parseCliArguments(['service', 'install', '--no-modify-path'], {}, cwd, home).modifyPath).toBe(false);
     expect(() => parseCliArguments(['serve', '--no-modify-path'], {}, cwd, home)).toThrow('only supported by service install');

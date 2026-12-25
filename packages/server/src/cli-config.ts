@@ -2,7 +2,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DEFAULT_SERVER_HOST, DEFAULT_SERVER_PORT } from '../../../src/shared/server-config';
 
-export type OpenTigCliCommand = 'start' | 'serve' | 'pair' | 'reset-access' | 'service' | 'update' | 'help' | 'version';
+export type OpenTigCliCommand = 'start' | 'serve' | 'pair' | 'reset-access' | 'service' | 'update' | 'doctor' | 'help' | 'version';
 export type OpenTigServiceAction = 'install' | 'status' | 'start' | 'stop' | 'restart' | 'logs' | 'uninstall';
 export const DEFAULT_LOG_LINES = 50;
 
@@ -100,14 +100,14 @@ export function parseCliArguments(
       continue;
     }
     if (command === 'service' && serviceAction === null) throw new CliUsageError(`Unknown service action: ${argument}. Use install, status, start, stop, restart, logs, or uninstall.`);
-    throw new CliUsageError(`Unexpected argument: ${argument}. Check the command spelling with opentig --help. Add and select repositories from the OpenTig web UI.`);
+    throw new CliUsageError(`Unexpected argument: ${argument}.\nRepositories are opened from the web UI, not from here.`);
   }
 
   if (noModifyPath && !(command === 'service' && serviceAction === 'install')) throw new CliUsageError('--no-modify-path is only supported by service install.');
   if ((linesValue !== undefined || follow) && serviceAction !== 'logs') throw new CliUsageError('--lines and --follow are only supported by service logs.');
   if (yes && command !== 'update') throw new CliUsageError('--yes is only supported by update.');
   if (noBrowser && command !== 'start') throw new CliUsageError('--no-browser is only supported by start; serve and services already run without opening a browser.');
-  if ((command === 'pair' || command === 'reset-access' || command === 'update') && (hostValue !== undefined || portValue !== undefined || noBrowser)) {
+  if ((command === 'pair' || command === 'reset-access' || command === 'update' || command === 'doctor') && (hostValue !== undefined || portValue !== undefined || noBrowser)) {
     throw new CliUsageError(`The ${command} command only accepts --home${command === 'update' ? ' and --yes' : ''}.`);
   }
   if (command === 'service' && serviceAction === null) throw new CliUsageError('The service command requires install, status, start, stop, restart, logs, or uninstall.');
@@ -157,6 +157,7 @@ Usage:
   opentig reset-access [--home <path>]
   opentig service <install|status|start|stop|restart|logs|uninstall> [options]
   opentig update [--yes] [--home <path>]
+  opentig doctor [--home <path>]
   opentig help
   opentig version
 
@@ -167,6 +168,7 @@ Commands:
   reset-access Restore browser access and startup listener settings on next restart
   service     Manage a background server (Linux, macOS, Windows)
   update      Update the background server to the latest release and restart it
+  doctor      Check what OpenTig needs and say how to fix it; changes nothing
   help        Show this help
   version     Show the OpenTig version
 
@@ -208,7 +210,7 @@ Runtime behavior:
   a background server and installs startup persistence; do not run both for
   the same home. Desktop runs its own server and needs a different port.
   The configured port is never changed silently. If it is occupied, OpenTig
-  exits and asks you to stop that process or choose another --port. Saved
+  exits and names a free one for --port. Saved
   Settings → Web access take precedence over startup host/port options.
   Service installation checks the effective address before registering a service,
   and in a terminal offers a free port when the default one is taken. SIGINT and
@@ -243,7 +245,7 @@ function splitOption(argument: string): [string, string | undefined] {
 }
 
 function isCommand(value: string): value is OpenTigCliCommand {
-  return value === 'start' || value === 'serve' || value === 'pair' || value === 'reset-access' || value === 'service' || value === 'update' || value === 'help' || value === 'version';
+  return value === 'start' || value === 'serve' || value === 'pair' || value === 'reset-access' || value === 'service' || value === 'update' || value === 'doctor' || value === 'help' || value === 'version';
 }
 
 function isServiceAction(value: string): value is OpenTigServiceAction {

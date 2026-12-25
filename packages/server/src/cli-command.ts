@@ -49,7 +49,7 @@ export async function installCliCommand(options: CliCommandOptions): Promise<str
       cause instanceof CliError ? cause.message : `Check permissions for ${directory}, then run service install again.`,
     ], { cause });
   }
-  const messages = [`Installed the opentig command in ${directory}.`];
+  const messages = [`opentig, installed in ${directory}`];
   if (onPath(options.environment, directory, windows)) return messages;
   if (windows) {
     const manual = `Add ${directory} to your user Path in Settings → System → About → Advanced system settings → Environment Variables.`;

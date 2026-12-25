@@ -9,7 +9,7 @@ import { CliError, cliCommand, diagnostic, operationError } from './cli-errors';
 import { parseCliArguments } from './cli-config';
 import { manageCliService, waitServiceReady } from './cli-service';
 import { loadOrCreateAdminToken, prepareCliHome, resolveCliPaths, writeRuntimeState, type OpenTigRuntimeState } from './cli-home';
-import { requestStartup, startupReporter } from './cli-startup';
+import { readStartup, requestStartup, startupReporter } from './cli-startup';
 import { OPEN_TIG_APP_VERSION } from './version';
 import { saveInstallation } from './service-installation';
 import type { ServiceManager } from './service-manager';
@@ -52,7 +52,7 @@ beforeEach(async () => {
   home = await mkdtemp(path.join(os.tmpdir(), 'OpenTig diagnostics & spaces-'));
   await mkdir(path.join(home, 'service'));
   output.length = errors.length = 0;
-  manager = { kind: 'systemd', location: 'isolated fixture service', startup: 'Starts at login.',
+  manager = { kind: 'systemd', location: 'isolated fixture service',
     read: vi.fn(async () => null), owns: vi.fn(() => true), preflight: vi.fn(async () => undefined),
     write: vi.fn(async () => undefined), render: vi.fn(() => 'fixture definition'), restart: vi.fn(async () => undefined),
     stop: vi.fn(async () => undefined), remove: vi.fn(async () => undefined),
@@ -106,7 +106,7 @@ describe('service installation preflight', () => {
     const result = await runCli(['service', 'install', '--home', home, '--host', host, '--port', String(port)], {}, io);
     expect(result).toBe(1);
     expect(errors.join('\n')).toContain(`Port ${port} is already in use`);
-    expect(errors.join('\n')).toContain('OpenTig Desktop or another process');
+    expect(errors.join('\n')).toContain('may be OpenTig Desktop');
     const free = Number(errors.join('\n').match(/Use a free one: .*--port (\d+)/)?.[1]);
     expect(free).toBeGreaterThan(port);
     await expect(new Promise((resolve, reject) => { const probe = createServer(); sockets.push(probe); probe.once('error', reject); probe.listen(free, host, () => resolve('free')); })).resolves.toBe('free');
@@ -121,7 +121,7 @@ describe('service installation preflight', () => {
     const questions: string[] = [];
     const answering = (answer: boolean) => ({ ...io, confirm: async (question: string) => { questions.push(question); return answer; } });
     expect(await manageCliService(taken, answering(false), manager)).toBe(1);
-    expect(output.join('\n')).toContain(`Port ${port} is already in use by another application.`);
+    expect(output.join('\n')).toContain(`port ${port} is in use by another application`);
     expect(output.at(-1)).toMatch(/--port <port>$/);
     expect(manager.write).not.toHaveBeenCalled();
 
@@ -150,8 +150,8 @@ describe('service installation preflight', () => {
     await writeFile(path.join(home, 'server/web-access.json'), JSON.stringify({ version: 1, listenerHost: '127.0.0.1', listenerPort: port }));
     expect(await runCli(['service', 'install', '--home', home, '--port', '1'], {}, io)).toBe(1);
     expect(errors.join('\n')).toContain(`Port ${port}`);
-    expect(errors.join('\n')).toContain('saved Settings');
-    expect(errors.join('\n')).toContain('removes saved access switches');
+    expect(errors.join('\n')).toContain('saved in Settings → Web access');
+    expect(errors.join('\n')).toContain('removes the saved address and access switches');
     expect(manager.write).not.toHaveBeenCalled();
   });
   it('does not suggest ignored port flags when saved values equal startup values', async () => {
@@ -159,8 +159,8 @@ describe('service installation preflight', () => {
     await mkdir(path.join(home, 'server'));
     await writeFile(path.join(home, 'server/web-access.json'), JSON.stringify({ version: 1, listenerHost: '127.0.0.1', listenerPort: port }));
     expect(await runCli(['service', 'install', '--home', home, '--port', String(port)], {}, io)).toBe(1);
-    expect(errors.join('\n')).toContain('saved Settings');
-    expect(errors.join('\n')).not.toContain('Choose another port, for example');
+    expect(errors.join('\n')).toContain('saved in Settings → Web access');
+    expect(errors.join('\n')).not.toContain('Use a free one');
   });
   it('handles IPv6 listener conflicts without changing the port', async context => {
     let port: number;
@@ -220,8 +220,8 @@ describe('service startup and recovery', () => {
   it('reinstalls its own occupied listener and reports the actual URL after authenticated readiness', async () => {
     const state = await stagedInstall();
     expect(await manageCliService(config('install', '--port', String(state.port)), io, manager)).toBe(0);
-    expect(output.join('\n')).toContain(`Connection URL: http://127.0.0.1:${state.port}`);
-    expect(output.join('\n')).toContain('Starts at login.');
+    expect(output.join('\n')).toContain(`Open it at http://127.0.0.1:${state.port}`);
+    expect(output.join('\n')).toContain('starts with this computer');
     expect(output.at(-1)).toContain(cliCommand(home, 'pair'));
     expect(manager.write).toHaveBeenCalledOnce();
   });
@@ -261,8 +261,8 @@ describe('service startup and recovery', () => {
     });
     expect(await runCli(['service', 'install', '--home', home, '--port', String(state.port)], {}, io)).toBe(1);
     expect(errors.join('\n')).toContain('Port was taken during startup');
-    expect(errors.join('\n')).toContain('previous service was restored and verified');
-    expect(output.join('\n')).not.toContain('installed and started');
+    expect(errors.join('\n')).toContain('previous service is running again');
+    expect(output.join('\n')).not.toContain('OpenTig is running');
     expect(manager.write).toHaveBeenLastCalledWith('previous owned definition');
   });
   it('keeps both failures when recovery also fails', async () => {
@@ -281,14 +281,22 @@ describe('service startup and recovery', () => {
       const report = await startupReporter(home); await report!.failed(new CliError('PORT_IN_USE', 'Port taken after preflight.'));
     });
     expect(await runCli(['service', 'install', '--home', home, '--port', String(port)], {}, io)).toBe(1);
-    expect(errors.join('\n')).toContain('Port taken after preflight'); expect(errors.join('\n')).toContain('newly registered service was removed');
-    expect(manager.stop).toHaveBeenCalledOnce(); expect(manager.remove).toHaveBeenCalledOnce();
+    expect(errors.join('\n')).toContain('Port taken after preflight'); expect(errors.join('\n')).toContain('new service was removed');
+    expect(manager.remove).toHaveBeenCalledOnce();
     expect(await readFile(path.join(home, 'settings.json'), 'utf8')).toBe('sentinel');
   });
   it('rejects a same-version listener with the wrong instance ID until timeout', async () => {
     await runtimeFixture({ mismatch: true });
     const attempt = await requestStartup(home);
     await expect(waitServiceReady(home, install(), manager, attempt)).rejects.toMatchObject({ code: 'STARTUP_TIMEOUT' });
+  });
+  it('stops a service that keeps failing before asking for a new start, which that process would take for its own', async () => {
+    await stagedInstall();
+    vi.mocked(manager.status).mockResolvedValueOnce({ running: false, enabled: true });
+    vi.mocked(manager.stop).mockImplementation(async () => { expect(await readStartup(home)).toBeNull(); });
+    expect(await manageCliService(config('start'), io, manager)).toBe(0);
+    expect(manager.stop).toHaveBeenCalledOnce();
+    expect(output.join('\n')).toContain('started, starts with this computer');
   });
   it('ignores a failure from an older startup attempt', async () => {
     const attempt = await requestStartup(home);
@@ -299,7 +307,7 @@ describe('service startup and recovery', () => {
     await runtimeFixture({ legacy: true });
     vi.mocked(manager.read).mockResolvedValue('owned');
     expect(await manageCliService(config('status'), io, manager)).toBe(0);
-    expect(output.join('\n')).toContain('running (enabled)');
+    expect(output.join('\n')).toContain('running, starts with this computer');
   });
 });
 
@@ -356,13 +364,13 @@ describe('remaining command recovery', () => {
     vi.mocked(manager.read).mockResolvedValue('owned');
     vi.mocked(manager.status).mockResolvedValue({ running: false, enabled: status !== 'disabled', starting: status === 'starting' });
     expect(await runCli(['service', 'status', '--home', home], {}, io)).toBe(1);
-    expect(output.join('\n')).toContain(status === 'starting' ? 'starting' : status === 'disabled' ? 'disabled' : 'stopped');
+    expect(output.join('\n')).toContain(status === 'starting' ? 'starting' : status === 'disabled' ? 'stays so until you start it' : '✗ Service    stopped');
     expect(output.join('\n')).not.toContain('not installed');
   });
   it('reports an unverified backend rather than treating public readiness as proof', async () => {
     await runtimeFixture({ mismatch: true }); vi.mocked(manager.read).mockResolvedValue('owned');
     expect(await runCli(['service', 'status', '--home', home], {}, io)).toBe(1);
-    expect(output.join('\n')).toContain('backend not ready or identity not verified');
+    expect(output.join('\n')).toContain('does not answer or could not be verified');
   });
   it('explains corrupted runtime data without suggesting deletion of the home', async () => {
     await writeFile(path.join(home, 'runtime.json'), '{}');
@@ -385,7 +393,7 @@ describe('remaining command recovery', () => {
   });
   it('retains the home in failure recommendations and never prints credentials', () => {
     const message = diagnostic(operationError(new Error('fetch failed'), home, 'pair a browser'));
-    expect(message).toContain(cliCommand(home, 'service', 'status'));
+    expect(message).toContain(cliCommand(home, 'doctor'));
     expect(diagnostic(new CliError('FIXTURE', 'token=secretvalue', ['Authorization: Bearer abcdefghijklmnopqrstuvwxyz']))).not.toContain('secretvalue');
   });
 });

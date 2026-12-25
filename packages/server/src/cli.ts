@@ -12,6 +12,8 @@ import { loadStartupNetwork } from './network-settings';
 import { assertGitAvailable, isProcessRunning, probeRuntime, publicOrigin, runtimeIsGone } from './cli-runtime';
 import { recordCliFailure, startupReporter } from './cli-startup';
 import { updateCliService } from './cli-update';
+import { runDoctor } from './cli-doctor';
+import { failure as describeFailure, liveLine, message, outputStyle, row, type Output, type OutputStyle } from './cli-output';
 export { publicOrigin } from './cli-runtime';
 import { openSystemBrowser } from './browser';
 import { CliUsageError, cliHelp, parseCliArguments, type OpenTigCliConfig } from './cli-config';
@@ -35,17 +37,22 @@ import { applicationName, type ApplicationProfile } from '../../../src/shared/ap
 
 const SHUTDOWN_TIMEOUT_MS = 8_000;
 
-export interface CliIo {
-  out(value: string): void;
+export interface CliIo extends Output {
   error(value: string): void;
+  errorStyle?: OutputStyle;
   /** Present only for an interactive terminal; non-interactive runs keep their defaults. */
   confirm?(question: string): Promise<boolean>;
 }
 
-const consoleIo: CliIo = {
-  out: (value) => process.stdout.write(`${value}\n`),
-  error: (value) => process.stderr.write(`${value}\n`),
-  ...(process.stdin.isTTY && process.stdout.isTTY ? { confirm: confirmInTerminal } : {}),
+const consoleStyle = outputStyle(process.stdout);
+const live = liveLine(process.stdout, consoleStyle);
+export const consoleIo: CliIo = {
+  out: (value) => { live.clear(); process.stdout.write(`${value}\n`); },
+  error: (value) => { live.clear(); process.stderr.write(`${value}\n`); },
+  style: consoleStyle,
+  errorStyle: outputStyle(process.stderr),
+  ...(process.stdout.isTTY ? { live: live.show } : {}),
+  ...(process.stdin.isTTY && process.stdout.isTTY ? { confirm: (question) => { live.clear(); return confirmInTerminal(question); } } : {}),
 };
 
 /** An empty answer accepts the default; only explicit yes answers count otherwise. */
@@ -78,14 +85,15 @@ export async function runCli(args: readonly string[], environment: NodeJS.Proces
       return 0;
     }
     if (config.command === 'serve' || config.command === 'start') reporter = await startupReporter(config.home);
+    // It says so itself, along with everything else.
+    if (config.command === 'doctor') return await runDoctor(config, io);
     assertNodeVersion();
     if (config.command === 'service') return await runServiceCommand(config, environment, io, profile);
     if (config.command === 'update') return await updateCliService(config, io);
     if (config.command === 'reset-access') {
       await rm(path.join(resolveCliPaths(config.home).serverData, 'web-access.json'), { force: true });
-      io.out('Web access settings reset. Restart this OpenTig instance to enable browser access on its startup address and port. Paired devices are preserved.');
-      io.out(`Managed service: ${cliCommand(config.home, 'service', 'restart')}`);
-      io.out(`Foreground server: stop it in its terminal, then run ${cliCommand(config.home, 'serve')}`);
+      row(io, 'ok', 'Access', 'back to its default address, with browser access on; paired browsers were kept', 'It applies once OpenTig restarts.',
+        `Restart the service: ${cliCommand(config.home, 'service', 'restart')}`, `Or, if it runs in a terminal, stop it there and run: ${cliCommand(config.home, 'serve')}`);
       return 0;
     }
     if (config.command === 'pair') return await pairRunningServer(config, io, profile);
@@ -98,22 +106,25 @@ export async function runCli(args: readonly string[], environment: NodeJS.Proces
       // Written once, or the log would soon hold nothing else.
       if (!reporter?.repeats(failure)) await recordCliFailure(config.home, failure, reporter || config.command === 'serve' || config.command === 'start' ? 'error' : 'warn').catch(() => undefined);
     }
-    io.error(`OpenTig: ${diagnostic(failure)}`);
-    if (error instanceof CliUsageError) io.error(`Run "${cliInvocation()} --help" for usage.`);
+    io.error(describeFailure(io.errorStyle, failure));
+    if (error instanceof CliUsageError) io.error(`  See how to use it: ${cliInvocation()} --help`);
     return error instanceof CliUsageError ? error.exitCode : 1;
   }
 }
 
 async function runServiceCommand(config: OpenTigCliConfig, environment: NodeJS.ProcessEnv, io: CliIo, profile: ApplicationProfile): Promise<number> {
-  const result = await manageCliService(config, io);
-  if (result !== 0 || config.serviceAction !== 'install' && config.serviceAction !== 'uninstall') return result;
   // The service is already in its final state; command and pairing problems are reported without failing it.
-  try {
-    const messages = config.serviceAction === 'install'
-      ? await installCliCommand({ home: config.home, node: process.execPath, environment, modifyPath: config.modifyPath })
-      : await removeCliCommand(config.home, environment);
-    for (const message of messages) io.out(message);
-  } catch (error) { io.error(`OpenTig: ${diagnostic(error)}`); }
+  const command = async () => {
+    try {
+      const [first, ...rest] = config.serviceAction === 'install'
+        ? await installCliCommand({ home: config.home, node: process.execPath, environment, modifyPath: config.modifyPath })
+        : await removeCliCommand(config.home, environment);
+      if (first) row(io, 'ok', 'Command', first, ...rest);
+    } catch (error) { io.error(describeFailure(io.errorStyle, error, 'warn')); }
+  };
+  const result = await manageCliService(config, io, undefined, command);
+  if (result === 0 && config.serviceAction === 'uninstall') await command();
+  if (result !== 0) return result;
   if (config.serviceAction === 'install') await offerPairing(config, io, profile);
   return result;
 }
@@ -121,10 +132,9 @@ async function runServiceCommand(config: OpenTigCliConfig, environment: NodeJS.P
 /** Interactive installs ask first, since each new code invalidates any unused one. */
 export async function offerPairing(config: OpenTigCliConfig, io: CliIo, profile: ApplicationProfile, pair = pairRunningServer): Promise<void> {
   if (io.confirm && !await io.confirm('Pair a device now? [Y/n] ')) {
-    io.out(`Pair a device later with ${cliCommand(config.home, 'pair')}`);
     return;
   }
-  await pair(config, io, profile).catch((error: unknown) => io.error(`OpenTig: No pairing link was created. ${diagnostic(error)}`));
+  await pair(config, io, profile).catch((error: unknown) => io.error(message(io.errorStyle, 'warn', `No pairing link was created. ${diagnostic(error)}`)));
 }
 
 async function startCliServer(config: OpenTigCliConfig, io: CliIo, profile: ApplicationProfile, reporter: Awaited<ReturnType<typeof startupReporter>>): Promise<number> {
@@ -133,7 +143,8 @@ async function startCliServer(config: OpenTigCliConfig, io: CliIo, profile: Appl
   await prepareCliHome(paths);
   await refuseActiveRuntime(config, profile);
   const network = await cliNetwork(config);
-  await assertListenerAvailable(config, network, config.command);
+  // A managed service gets its address when it is installed.
+  await assertListenerAvailable(config, network, reporter ? 'service install' : config.command);
   const adminToken = await loadOrCreateAdminToken(paths.adminToken);
   const instanceId = newInstanceId();
   const log = new CliServerLog(paths.serverLog);
@@ -176,21 +187,21 @@ async function startCliServer(config: OpenTigCliConfig, io: CliIo, profile: Appl
     // Nobody reads a managed service's output as it starts, and its supervisor may keep it: links come from `pair`.
     const managed = reporter !== null;
     const pairing = accessEnabled && !managed ? rewritePairingOrigin(server.createPairingLink(), origin) : null;
-    io.out(`${applicationName(profile)} ${server.appVersion} is ready.`);
-    if (profile === 'dev') io.out(`Dev data directory: ${paths.home}`);
-    io.out(`Connection URL: ${origin}`);
+    row(io, 'ok', 'Server', `${applicationName(profile)} ${server.appVersion} is running`);
+    if (profile === 'dev') row(io, '', 'Data', paths.home);
+    row(io, '', 'Address', origin);
     if (pairing) printPairing(pairing, io, config.command === 'serve');
-    else if (accessEnabled) io.out(`Pair a browser with: ${cliCommand(config.home, 'pair')}`);
-    else io.out('Web access is paused. Use reset-access locally and restart to restore it.');
+    else if (accessEnabled) row(io, '', 'Browsers', `Pair one: ${cliCommand(config.home, 'pair')}`);
+    else row(io, 'warn', 'Access', 'paused for browsers', `Turn it on and restart: ${cliCommand(config.home, 'reset-access')}`);
     if (!isLoopbackHost(server.host)) {
-      io.error('WARNING: This listener grants owner-level access as your OS user. Use only a trusted LAN/VPN or an HTTPS/SSH tunnel; never expose it directly to the public Internet.');
+      io.error(message(io.errorStyle, 'warn', 'Other devices can reach this address, and a paired one can do anything your user can.\nUse it only on a network you trust, a VPN or an HTTPS or SSH tunnel; never open it to the Internet.'));
       if (server.host === '0.0.0.0' || server.host === '::') {
-        io.error('Replace the loopback host in the printed link with a trusted address of this machine for another device.');
+        io.error('  From another device, use the address of this computer instead of the one in the link.');
       }
     }
     if (config.openBrowser && pairing) {
       await openSystemBrowser(pairing.url).catch(() => {
-        io.error('Could not open the system browser. Open the one-time pairing link shown above manually.');
+        io.error(message(io.errorStyle, 'warn', 'Could not open the browser. Open the link above yourself.'));
       });
     }
 
@@ -216,7 +227,7 @@ async function startCliServer(config: OpenTigCliConfig, io: CliIo, profile: Appl
 async function pairRunningServer(config: OpenTigCliConfig, io: CliIo, profile: ApplicationProfile): Promise<number> {
   const paths = resolveCliPaths(config.home);
   const state = await readRuntimeState(paths.runtimeState);
-  if (!isProcessRunning(state.pid)) throw new CliError('RUNTIME_STALE', 'OpenTig runtime state is stale; its process is not running.', [`Start ${cliCommand(config.home, 'serve')} or restart its managed service.`]);
+  if (!isProcessRunning(state.pid)) throw new CliError('RUNTIME_STALE', 'OpenTig runtime state is stale; its process is not running.', [`Start it here: ${cliCommand(config.home, 'serve')}`, `Or start its service: ${cliCommand(config.home, 'service', 'start')}`]);
   const origin = publicOrigin(state.host, state.port);
   const adminOrigin = publicOrigin(state.host, state.port);
   const ready = await fetch(`${adminOrigin}/readyz`, { signal: AbortSignal.timeout(3_000) });
@@ -271,7 +282,7 @@ export async function refuseActiveRuntime(config: OpenTigCliConfig, profile: App
         return false;
       });
       if (active) throw new CliError('HOME_ACTIVE', 'OpenTig is already running for this home.', [
-        `Pair a browser with ${profile === 'dev' ? 'pnpm run pair:web:dev' : cliCommand(config.home, 'pair')}`,
+        `Pair a browser: ${profile === 'dev' ? 'pnpm run pair:web:dev' : cliCommand(config.home, 'pair')}`,
         'To switch a foreground instance to a service, stop it in its terminal first.',
       ]);
     }
@@ -310,7 +321,7 @@ function waitForShutdown(server: RunningOpenTigServer, afterClose: () => Promise
 
 function printPairing(pairing: { url: string; expiresAt: string }, io: CliIo, includeQr: boolean): void {
   const token = new URLSearchParams(new URL(pairing.url).hash.slice(1)).get('token');
-  io.out(`One-time pairing link (expires ${formatDateTime(pairing.expiresAt, { seconds: true })}):`);
+  io.out(`\nOne-time pairing link (expires ${formatDateTime(pairing.expiresAt, { seconds: true })}):`);
   io.out(pairing.url);
   if (token) {
     io.out('Pairing code (paste at /pair on this OpenTig server):');
