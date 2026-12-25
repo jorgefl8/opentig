@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { CliError } from './cli-errors';
 import { atomicWrite, execute, SERVICE_NAME, serviceUnitPath, systemctl, type ServiceInstallation } from './service-installation';
-import { encodedPowerShell, psQuote, renderLaunchAgent, renderSystemdUnit, renderWindowsTask, windowsServerScript, serviceOwnerMarker, xml, type ServiceDefinitionInput } from './service-definitions';
+import { encodedPowerShell, psQuote, renderLaunchAgent, renderSystemdUnit, renderWindowsTask, restartsWindowsService, windowsServerScript, windowsTaskScript, serviceOwnerMarker, xml, type ServiceDefinitionInput } from './service-definitions';
 
 export type ServiceManagerKind = 'systemd' | 'launchd' | 'windows-task';
 export interface ServiceState { running: boolean; enabled: boolean; starting?: boolean; pid?: number }
@@ -22,6 +22,8 @@ export interface ServiceManager {
   restart(): Promise<void>;
   stop(): Promise<void>;
   remove(): Promise<void>;
+  /** Brings the definition of an older version up to date without stopping the service it runs. */
+  refresh?(definition: string): Promise<void>;
   status(): Promise<ServiceState>;
   ownsProcess(): Promise<boolean>;
   ownsRuntime?(pid: number): Promise<boolean>;
@@ -151,18 +153,19 @@ function macManager(home: string, identity?: string): ServiceManager {
 }
 async function windowsManager(home: string, identity?: string): Promise<ServiceManager> {
   const powershell = path.win32.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32/WindowsPowerShell/v1.0/powershell.exe');
+  const conhost = path.win32.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32/conhost.exe');
   const ps = async (script: string) => (await execute(powershell, ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand', encodedPowerShell(`$ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new(); ${script}`)], { timeout: 30_000, windowsHide: true, maxBuffer: 2_000_000 })).stdout.trim();
   const sid = await ps('[System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value');
   if (!/^S-1-[\d-]+$/.test(sid)) throw new Error('Could not determine the Windows service owner.');
   const name = identity ?? `OpenTig CLI ${sid}`;
   const connection = "$scheduler = New-Object -ComObject 'Schedule.Service'; $scheduler.Connect(); $folder = $scheduler.GetFolder('\\'); ";
   const task = (taskName: string) => `${connection} $task = $null; try { $task = $folder.GetTask(${psQuote(taskName)}) } catch { $e = $_.Exception; while ($null -ne $e.InnerException) { $e = $e.InnerException }; if ($e.HResult -ne -2147024894) { throw } }; `;
-  const register = async (taskName: string, definition: string) => {
+  const register = async (taskName: string, definition: string, enabled = true) => {
     const file = path.join(home, 'service', `.task-${randomUUID()}.xml`);
     await mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
     try {
       await writeFile(file, definition, { encoding: 'utf16le', mode: 0o600 });
-      await ps(`${connection} $xml = [IO.File]::ReadAllText(${psQuote(file)}, [Text.Encoding]::Unicode); $null = $folder.RegisterTask(${psQuote(taskName)}, $xml, 6, ${psQuote(sid)}, $null, 3, $null)`);
+      await ps(`${connection} $xml = [IO.File]::ReadAllText(${psQuote(file)}, [Text.Encoding]::Unicode); $new = $scheduler.NewTask(0); $new.XmlText = $xml; ${enabled ? '' : '$new.Settings.Enabled = $false; '}$null = $folder.RegisterTaskDefinition(${psQuote(taskName)}, $new, 6, ${psQuote(sid)}, $null, 3, $null)`);
     } finally { await rm(file, { force: true }); }
   };
   const stopTask = async (taskName: string) => {
@@ -177,7 +180,7 @@ if ($null -ne $task) {
   # Stop the PowerShell wrapper AND its descendants before Scheduler loses the
   # parent PID. Stop() alone can leave Node running and holding the data directory.
   $wrappers = @(Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'" | Where-Object {
-    $_.ExecutablePath -eq $action.Path -and $_.CommandLine -match $pattern
+    $_.ExecutablePath -eq ${psQuote(powershell)} -and $_.CommandLine -match $pattern
   })
   foreach ($wrapper in $wrappers) {
     $owner = Invoke-CimMethod -InputObject $wrapper -MethodName GetOwnerSid
@@ -199,11 +202,17 @@ if ($null -ne $task) {
   return {
     kind: 'windows-task', location: `Task Scheduler: ${name}`, startup: 'Starts at Windows login and stops at logout. Keep the user signed in and the PC awake for remote access.',
     preflight: async () => { await ps(connection); },
-    render: input => renderWindowsTask({ name, sid, powershell, home, script: windowsServerScript(input) }),
+    render: input => renderWindowsTask({ name, sid, powershell, conhost, home, script: windowsServerScript(input) }),
     read: async () => await ps(`${task(name)} if ($null -ne $task) { $task.Xml }`) || null,
     owns: definition => definition.includes(`<Description>${serviceOwnerMarker(home)}</Description>`),
     // Stop using the OLD action before overwriting its identifying arguments.
-    write: async definition => { await stopTask(name); await register(name, definition); },
+    // It stays disabled until `restart`, or its repeating trigger could start it before that.
+    write: async definition => { await stopTask(name); await register(name, definition, false); },
+    refresh: async definition => {
+      const script = windowsTaskScript(definition);
+      // The same script, so the process already running is still recognized as this task's.
+      if (script !== null && !restartsWindowsService(definition)) await register(name, renderWindowsTask({ name, sid, powershell, conhost, home, script }));
+    },
     restart: async () => { await stopTask(name); await startTask(name); },
     stop: () => stopTask(name),
     remove: () => removeTask(name),
@@ -222,7 +231,7 @@ $owned = $false
 for ($depth = 0; $depth -lt 16 -and $cursor -gt 0; $depth++) {
   $current = $processes | Where-Object { $_.ProcessId -eq $cursor } | Select-Object -First 1
   if ($null -eq $current) { break }
-  if ($current.ExecutablePath -eq $action.Path -and $current.CommandLine -match ('(?i)-EncodedCommand\\s+"?' + [regex]::Escape($encoded) + '"?\\s*$')) {
+  if ($current.ExecutablePath -eq ${psQuote(powershell)} -and $current.CommandLine -match ('(?i)-EncodedCommand\\s+"?' + [regex]::Escape($encoded) + '"?\\s*$')) {
     $owner = Invoke-CimMethod -InputObject $current -MethodName GetOwnerSid
     $owned = $owner.ReturnValue -eq 0 -and $owner.Sid -eq ${psQuote(sid)}
     break
@@ -235,7 +244,7 @@ $owned.ToString().ToLowerInvariant()` ) === 'true';
     launchWorker: async (node, entry) => {
       const id = `OpenTig Update ${randomUUID()}`;
       const script = `& ${[node, entry, home, id].map(psQuote).join(' ')}; exit $LASTEXITCODE`;
-      await register(id, renderWindowsTask({ name: id, sid, powershell, script, home, worker: true }));
+      await register(id, renderWindowsTask({ name: id, sid, powershell, conhost, script, home, worker: true }));
       try { await startTask(id); } catch (error) { await removeTask(id); throw error; }
       return { running: async () => { const current = await state(id); return current.running || current.starting === true; }, cleanup: async () => { await stopTask(id); await removeTask(id); } };
     },

@@ -1,8 +1,9 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
+import { spawn } from 'node:child_process';
 import { expect, it } from 'vitest';
 import { createServiceManager, type ServiceWorker } from './service-manager';
 
@@ -59,7 +60,7 @@ it.skipIf(process.env.OPENTIG_SERVICE_INTEGRATION !== '1')('installs, restarts, 
   }, failure); }
 }, 120_000);
 
-it.skipIf(process.env.OPENTIG_SERVICE_INTEGRATION !== '1')('starts again by itself after its process dies', async () => {
+it.skipIf(process.env.OPENTIG_SERVICE_INTEGRATION !== '1')('starts again by itself after its process dies, and stays stopped once stopped', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'OpenTig recovery-'));
   const manager = await createServiceManager(home, `opentig-test-${randomUUID()}`);
   const entry = path.join(home, 'fixture.mjs');
@@ -71,17 +72,57 @@ it.skipIf(process.env.OPENTIG_SERVICE_INTEGRATION !== '1')('starts again by itse
   let failure: unknown;
   try {
     await writeFile(entry, `import fs from 'node:fs'; fs.writeFileSync(${JSON.stringify(path.join(home, 'pid'))}, String(process.pid)); setInterval(() => {}, 1000);`);
-    await manager.write(manager.render({ nodeExecutable: process.execPath, cliEntrypoint: entry, home, host: '127.0.0.1', port: 6767, environmentPath: process.env.PATH }));
+    const definition = manager.render({ nodeExecutable: process.execPath, cliEntrypoint: entry, home, host: '127.0.0.1', port: 6767, environmentPath: process.env.PATH });
+    // On Windows, begin with a task as earlier versions registered it, which stayed down.
+    const registered = manager.refresh ? definition.replace(/<TimeTrigger>.*<\/TimeTrigger>/, '').replace(/<Command>.*?<\/Command><Arguments>--headless &quot;(.*?)&quot; /, '<Command>$1</Command><Arguments>') : definition;
+    await manager.write(registered);
     await manager.restart();
     const first = await started(0, 30);
+    if (manager.refresh) {
+      expect(await manager.read()).not.toContain('<TimeTrigger>');
+      await manager.refresh((await manager.read())!);
+      expect(await manager.read()).toContain('<TimeTrigger>');
+      expect(await manager.status()).toMatchObject({ running: true, enabled: true });
+      expect(await manager.ownsRuntime!(first)).toBe(true);
+      expect(await pid()).toBe(first);
+    }
     process.kill(first, 'SIGKILL');
     // Task Scheduler starts it again within a minute or so; the other supervisors, within seconds.
-    await started(first, 150);
+    const second = await started(first, 150);
+    await manager.stop();
+    await delay(process.platform === 'win32' ? 75_000 : 8_000);
+    expect(await pid()).toBe(second);
+    expect((await manager.status()).running).toBe(false);
   } catch (error) { failure = error; throw error; } finally { await cleanup(async () => {
     if (await manager.read() !== null) { await manager.stop(); await manager.remove(); }
     await rm(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }, failure); }
-}, 240_000);
+}, 330_000);
+
+it.skipIf(process.env.OPENTIG_SERVICE_INTEGRATION !== '1')('keeps pairing links out of what a managed service prints, which its supervisor stores', async () => {
+  const home = await mkdtemp(path.join(os.tmpdir(), 'OpenTig output-'));
+  await mkdir(path.join(home, 'service'));
+  const entry = path.resolve(import.meta.dirname, '../dist/bin.mjs');
+  const { createServer } = await import('node:net');
+  const socket = createServer();
+  await new Promise<void>(resolve => socket.listen(0, '127.0.0.1', resolve));
+  const port = String((socket.address() as { port: number }).port);
+  await new Promise<void>(resolve => socket.close(() => resolve()));
+  const child = spawn(process.execPath, [entry, 'serve', '--port', port, '--home', home], { env: { ...process.env, OPENTIG_SERVICE_HOME: home } });
+  let output = '';
+  child.stdout.on('data', chunk => { output += String(chunk); });
+  child.stderr.on('data', chunk => { output += String(chunk); });
+  const exited = new Promise(resolve => child.once('exit', resolve));
+  try {
+    for (let i = 0; i < 60 && !output.includes('Pair a browser with:'); i++) await delay(500);
+    expect(output).toContain('Pair a browser with:');
+    expect(output).not.toMatch(/\/pair#|token|Pairing code/);
+  } finally {
+    child.kill();
+    await exited;
+    await rm(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+}, 60_000);
 
 it.skipIf(process.env.OPENTIG_SERVICE_INTEGRATION !== '1')('installs the built CLI outside its source package and retains data after uninstall', async () => {
   const { createServer } = await import('node:net');

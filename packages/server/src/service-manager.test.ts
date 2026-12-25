@@ -27,7 +27,7 @@ describe('native service definitions', () => {
   });
   it('uses a passwordless least-privilege Windows task without a time or battery limit', () => {
     const script = windowsServerScript({ ...input, nodeExecutable: "C:\\Program Files\\nodejs\\node.exe", home: "C:\\Users\\O'Brien\\$data;&", environmentPath: 'C:\\Tools;C:\\Windows' });
-    const task = renderWindowsTask({ name: 'test', sid: 'S-1-5-21-1', powershell: 'C:\\Windows\\powershell.exe', home: input.home, script });
+    const task = renderWindowsTask({ name: 'test', sid: 'S-1-5-21-1', powershell: 'C:\\Windows\\powershell.exe', conhost: 'C:\\Windows\\conhost.exe', home: input.home, script });
     expect(task).toContain('<LogonType>InteractiveToken</LogonType>');
     expect(task).toContain('<RunLevel>LeastPrivilege</RunLevel>');
     expect(task).toContain('<ExecutionTimeLimit>PT0S</ExecutionTimeLimit>');
@@ -40,9 +40,8 @@ describe('native service definitions', () => {
     expect(task).not.toContain('Password');
   });
   it('does not restart or persist the one-shot updater at login', () => {
-    const task = renderWindowsTask({ name: 'update', sid: 'S-1-5-1', powershell: 'powershell.exe', home: input.home, script: 'exit 0', worker: true });
+    const task = renderWindowsTask({ name: 'update', sid: 'S-1-5-1', powershell: 'powershell.exe', conhost: 'conhost.exe', home: input.home, script: 'exit 0', worker: true });
     expect(task).toContain('<Triggers></Triggers>');
-    expect(task).not.toContain('RestartOnFailure');
   });
   it('retains compatibility with older Linux installations only on Linux', () => {
     const old = { schema: 1 as const, version: '0.1.4', layout: 'flat' as const, host: '127.0.0.1', port: 6767, node: process.execPath };
@@ -145,11 +144,11 @@ it('stops the previous Windows task tree before replacing its action and re-enab
   const manager = await createServiceManager(home);
   await manager.write(manager.render({ ...input, home }));
   const stop = scripts.findIndex(script => script.includes('taskkill.exe'));
-  const register = scripts.findIndex(script => script.includes('.RegisterTask('));
+  const register = scripts.findIndex(script => script.includes('.RegisterTaskDefinition('));
   expect(stop).toBeGreaterThan(-1);
   expect(register).toBeGreaterThan(stop);
   expect(scripts[stop]).toContain('$task.Enabled = $false');
-  expect(scripts[stop]).toContain('$_.ExecutablePath -eq $action.Path -and $_.CommandLine -match $pattern');
+  expect(scripts[stop]).toContain('-and $_.CommandLine -match $pattern');
   expect(scripts[stop]).toContain("$owner.Sid -ne 'S-1-5-21-123'");
   expect(scripts[stop]).toContain('/PID $wrapper.ProcessId /T /F');
   await manager.restart();
