@@ -85,7 +85,7 @@ describe('GitRepositoryOperations branch publication', () => {
     await git(fixture.work, ['commit', '--allow-empty', '-m', 'Local']);
     await commitOnRemote(fixture, 'remote.txt', 'remote\n', 'Remote');
     const remoteOid = await git(fixture.remote, ['rev-parse', 'main']);
-    expect(await fixture.operations.push(fixture.repositoryId)).toMatchObject({ status: 'rejected', reason: 'remote-changed' });
+    expect(await fixture.operations.push(fixture.repositoryId)).toMatchObject({ status: 'rejected', reason: 'destination-exists' });
     expect(await git(fixture.remote, ['rev-parse', 'main'])).toBe(remoteOid);
     expect(await fixture.repositories.status(fixture.repositoryId, false)).toMatchObject({ upstream: null });
   });
@@ -109,7 +109,7 @@ describe('GitRepositoryOperations branch publication', () => {
     await git(fixture.work, ['switch', '--detach']);
     expect(await fixture.operations.push(fixture.repositoryId)).toMatchObject({ status: 'rejected', message: expect.stringContaining('Check out a branch') });
     await git(fixture.work, ['switch', '--orphan', 'empty']);
-    expect(await fixture.operations.push(fixture.repositoryId)).toMatchObject({ status: 'rejected', message: expect.stringContaining('first commit') });
+    expect(await fixture.operations.push(fixture.repositoryId)).toMatchObject({ status: 'rejected', message: expect.stringContaining('Check out a branch with a commit') });
   });
 });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { FileTreeEntry } from '@shared/git-types';
-import { collectQuickOpenFiles, createQuickOpenIndex, rankQuickOpenFiles, rankQuickOpenIndex, rankQuickOpenIndexAsync } from './quick-open';
+import { createQuickOpenIndex, rankQuickOpenIndex, rankQuickOpenIndexAsync } from './quick-open';
 
 const tree: FileTreeEntry[] = [
   {
@@ -25,52 +25,53 @@ const tree: FileTreeEntry[] = [
 ];
 
 describe('Quick Open model', () => {
-  it('collects only represented files and applies ignored visibility', () => {
-    expect(collectQuickOpenFiles(tree, false).map((item) => item.path)).toEqual([
-      'src/App.tsx', 'src/components/Button.tsx', 'src/components/AppButton.tsx', 'test/App.tsx', 'README.md',
-    ]);
-    expect(collectQuickOpenFiles(tree, true).map((item) => item.path)).toContain('.env');
-    expect(collectQuickOpenFiles(tree, true)).not.toContainEqual(expect.objectContaining({ path: 'empty' }));
+  const index = createQuickOpenIndex(tree);
+
+  it('offers only files, and ignored ones only when asked', () => {
+    const paths = (includeIgnored: boolean) => rankQuickOpenIndex(index, '', { includeIgnored, limit: Infinity }).map((item) => item.path).sort();
+    const visible = ['README.md', 'src/App.tsx', 'src/components/AppButton.tsx', 'src/components/Button.tsx', 'test/App.tsx'];
+    expect(paths(false)).toEqual(visible);
+    expect(paths(true)).toEqual(['.env', ...visible]);
   });
 
   it('ranks exact basename, prefix, basename substring, then path substring', () => {
-    const exact = rankQuickOpenFiles(tree, 'app.tsx', { includeIgnored: false });
+    const exact = rankQuickOpenIndex(index, 'app.tsx', { includeIgnored: false });
     expect(exact.slice(0, 2).map((item) => item.path)).toEqual(['src/App.tsx', 'test/App.tsx']);
 
-    const prefix = rankQuickOpenFiles(tree, 'app', { includeIgnored: false });
+    const prefix = rankQuickOpenIndex(index, 'app', { includeIgnored: false });
     expect(prefix.map((item) => item.path)).toEqual(['src/App.tsx', 'test/App.tsx', 'src/components/AppButton.tsx']);
 
-    const substring = rankQuickOpenFiles(tree, 'button', { includeIgnored: false });
+    const substring = rankQuickOpenIndex(index, 'button', { includeIgnored: false });
     expect(substring.map((item) => item.path)).toEqual(['src/components/Button.tsx', 'src/components/AppButton.tsx']);
 
-    expect(rankQuickOpenFiles(tree, 'components/', { includeIgnored: false }).map((item) => item.path)).toEqual([
+    expect(rankQuickOpenIndex(index, 'components/', { includeIgnored: false }).map((item) => item.path)).toEqual([
       'src/components/Button.tsx', 'src/components/AppButton.tsx',
     ]);
   });
 
   it('supports case-insensitive filename and path subsequences and rejects non-matches', () => {
-    expect(rankQuickOpenFiles(tree, 'BTTSX', { includeIgnored: false })[0]?.path).toBe('src/components/Button.tsx');
-    expect(rankQuickOpenFiles(tree, 'scab', { includeIgnored: false })[0]?.path).toBe('src/components/AppButton.tsx');
-    expect(rankQuickOpenFiles(tree, 'not-present', { includeIgnored: false })).toEqual([]);
+    expect(rankQuickOpenIndex(index, 'BTTSX', { includeIgnored: false })[0]?.path).toBe('src/components/Button.tsx');
+    expect(rankQuickOpenIndex(index, 'scab', { includeIgnored: false })[0]?.path).toBe('src/components/AppButton.tsx');
+    expect(rankQuickOpenIndex(index, 'not-present', { includeIgnored: false })).toEqual([]);
   });
 
   it('uses deterministic path tie breaks for duplicate basenames', () => {
-    expect(rankQuickOpenFiles(tree, 'App.tsx', { includeIgnored: false }).slice(0, 2).map((item) => item.path)).toEqual([
+    expect(rankQuickOpenIndex(index, 'App.tsx', { includeIgnored: false }).slice(0, 2).map((item) => item.path)).toEqual([
       'src/App.tsx', 'test/App.tsx',
     ]);
   });
 
   it('puts the active file first for an empty query and enforces the limit', () => {
-    expect(rankQuickOpenFiles(tree, '', { includeIgnored: false, activePath: 'test/App.tsx', limit: 2 }).map((item) => item.path)).toEqual([
+    expect(rankQuickOpenIndex(index, '', { includeIgnored: false, activePath: 'test/App.tsx', limit: 2 }).map((item) => item.path)).toEqual([
       'test/App.tsx', 'README.md',
     ]);
-    expect(rankQuickOpenFiles(tree, '', { includeIgnored: true, limit: 1 })).toHaveLength(1);
-    expect(rankQuickOpenFiles(tree, '', { includeIgnored: true, limit: 0 })).toEqual([]);
+    expect(rankQuickOpenIndex(index, '', { includeIgnored: true, limit: 1 })).toHaveLength(1);
+    expect(rankQuickOpenIndex(index, '', { includeIgnored: true, limit: 0 })).toEqual([]);
   });
 
   it('includes ignored files only when requested', () => {
-    expect(rankQuickOpenFiles(tree, '.env', { includeIgnored: false })).toEqual([]);
-    expect(rankQuickOpenFiles(tree, '.env', { includeIgnored: true })[0]?.path).toBe('.env');
+    expect(rankQuickOpenIndex(index, '.env', { includeIgnored: false })).toEqual([]);
+    expect(rankQuickOpenIndex(index, '.env', { includeIgnored: true })[0]?.path).toBe('.env');
   });
 });
 

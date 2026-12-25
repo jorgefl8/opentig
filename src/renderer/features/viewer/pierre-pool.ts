@@ -85,11 +85,6 @@ export function getHighlightPool(): WorkerPoolManager | undefined {
   return pool;
 }
 
-/** Speculative work, such as highlighting files that are still folded, needs a worker to spare. */
-export function highlightPoolHasSpareWorkers(): boolean {
-  return (settings?.poolSize ?? 0) > 1;
-}
-
 /**
  * Loads grammars where code is drawn. Small files and diffs, and short files
  * being edited, are tokenized there: without its grammar the code is painted

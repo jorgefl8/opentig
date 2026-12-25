@@ -3,7 +3,6 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { LineBlameCommit } from '@shared/line-blame';
-import { UNCOMMITTED_OID } from '@shared/line-blame';
 import { forgetCommitAuthorAvatars, useCommitAuthorAvatar, type LoadCommitAuthorAvatar } from './blame-avatar';
 import { LineBlameCard } from './LineBlame';
 
@@ -90,7 +89,7 @@ it('shows a picture already loaded at once on another commit by the same author'
 
 it('has no picture for lines that are not committed yet', async () => {
   const load = vi.fn<LoadCommitAuthorAvatar>(async () => ADA_PICTURE);
-  await render({ commit: { ...ada, oid: UNCOMMITTED_OID, uncommitted: true }, load });
+  await render({ commit: { ...ada, oid: '0'.repeat(40), uncommitted: true }, load });
   expect(container.textContent).toContain('Not committed yet');
   expect(avatarBox()).toBeNull();
   expect(load).not.toHaveBeenCalled();

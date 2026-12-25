@@ -9,6 +9,10 @@ import { SettingsStore } from '../../persistence/SettingsStore';
 import { GitProcess } from '../GitProcess';
 import { GitRepositoryOperations, type GitRepositoryOperationsOptions } from '../GitRepositoryOperations';
 import { RepositoryService } from '../RepositoryService';
+import { RepositoryGitAccess } from '../RepositoryGitAccess';
+import { GitHubAccountsService } from '../../github/GitHubAccountsService';
+import type { CliResolver } from '../../ai/CliResolver';
+import type { CliProcessRunner } from '../../ai/CliProcessRunner';
 
 const execFileAsync = promisify(execFile);
 const directories: string[] = [];
@@ -135,8 +139,18 @@ export async function createOperations(root: string, work: string, options: GitR
   const repositories = new RepositoryService(process, settings);
   const files = new FileService(process, repositories);
   const operations = new GitRepositoryOperations(process, repositories, files, options);
+  operations.access = withoutGitHubCli(process, repositories, settings);
   const repository = await repositories.openPath(work);
   return { work, operations, repositoryId: repository.id, settings, repositories, gitProcess: process };
+}
+
+/** The app's own access to remotes, on a computer without the GitHub CLI: Git keeps its credentials. */
+function withoutGitHubCli(process: GitProcess, repositories: RepositoryService, settings: SettingsStore): RepositoryGitAccess {
+  const resolver = { accountHome: () => undefined, discover: async () => [], warning: async () => undefined } as unknown as CliResolver;
+  const runner = { run: async () => { throw new Error('The GitHub CLI is not installed.'); } } as unknown as CliProcessRunner;
+  const access = new RepositoryGitAccess(process, repositories, new GitHubAccountsService(resolver, runner, process, settings), runner);
+  access.install();
+  return access;
 }
 
 async function configure(work: string): Promise<void> {

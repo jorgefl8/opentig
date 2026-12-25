@@ -1093,14 +1093,6 @@ html[data-mono-font="departure"] :where(code, kbd, pre, textarea, .status-code, 
   .release-publish-facts > div { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 8px; }
   .release-publish-facts dt { color: var(--muted-foreground); }
   .release-publish-facts dd { margin: 0; overflow-wrap: anywhere; }
-  .run-workflow-content { overflow-y: auto; }
-  .run-workflow-content > * { flex-shrink: 0; }
-  .workflow-list { display: grid; gap: 2px; }
-  .workflow-row { display: grid; width: 100%; gap: 1px; border-radius: var(--radius-sm); padding: 6px 8px; text-align: left; }
-  .workflow-row:hover { background: var(--row-hover); }
-  .workflow-row[aria-pressed="true"] { background: var(--row-selected); }
-  .workflow-row strong { font-size: var(--text-ui); font-weight: var(--weight-strong); }
-  .workflow-row small { overflow-wrap: anywhere; color: var(--muted-foreground); font-family: var(--font-mono); font-size: var(--text-meta); }
   .workflow-runs { display: grid; gap: 4px; }
   .workflow-runs h4 { margin: 0; color: var(--muted-foreground); font-size: var(--text-meta); font-weight: var(--weight-strong); }
   .workflow-run { display: flex; align-items: center; gap: 8px; width: 100%; padding: 3px 0; text-align: left; font-size: var(--text-ui); }
@@ -1316,11 +1308,7 @@ html[data-mono-font="departure"] :where(code, kbd, pre, textarea, .status-code, 
   .quick-open-result + .quick-open-result { margin-top: 1px; }
   .quick-open-result:hover { background: var(--row-hover); }
   .quick-open-result[data-highlighted] { background: var(--row-selected); }
-  .quick-open-result[data-highlighted] .quick-open-parent { color: color-mix(in oklch, var(--muted-foreground) 55%, var(--foreground)); }
   .quick-open-result:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
-  .quick-open-icon { width: 16px; height: 16px; flex: none; object-fit: contain; }
-  .quick-open-name { min-width: 0; max-width: 62%; flex: 0 1 auto; overflow: hidden; font-size: var(--text-body); font-weight: var(--weight-strong); letter-spacing: -.01em; text-overflow: ellipsis; white-space: nowrap; }
-  .quick-open-parent { min-width: 0; flex: 1 1 auto; overflow: hidden; color: var(--muted-foreground); font-size: var(--text-meta); text-overflow: ellipsis; white-space: nowrap; }
   .quick-open-status { display: flex; min-height: 128px; flex-direction: column; align-items: center; justify-content: center; gap: 7px; padding: 24px 20px; color: var(--muted-foreground); font-size: var(--text-ui); text-align: center; }
   .quick-open-status.loading { flex-direction: row; gap: 0; }
   .quick-open-status > svg { width: 20px; height: 20px; color: color-mix(in oklch, var(--muted-foreground) 70%, transparent); }
@@ -1334,7 +1322,6 @@ html[data-mono-font="departure"] :where(code, kbd, pre, textarea, .status-code, 
   .quick-open-count { flex: none; font-variant-numeric: tabular-nums; }
   @media (max-width: 560px) {
     .quick-open-input-shell { padding-inline: 11px; }
-    .quick-open-name { max-width: 100%; }
     .quick-open-hints > span:not(:first-child) { display: none; }
   }
 }

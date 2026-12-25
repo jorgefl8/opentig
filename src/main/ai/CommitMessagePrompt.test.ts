@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildCommitMessagePrompt, COMMIT_MESSAGE_SCHEMA, parseCommitSplitProposal, parseGeneratedParts, parseJsonObject } from './CommitMessagePrompt';
+import { buildCommitMessagePrompt, COMMIT_MESSAGE_SCHEMA, parseCommitSplitProposal, parseGeneratedParts, parseJsonPayload } from './CommitMessagePrompt';
 import type { CommitMessageContext } from './types';
 
 const context: CommitMessageContext = {
@@ -18,7 +18,7 @@ describe('CommitMessagePrompt', () => {
   });
 
   it('accepts a valid structured response', () => {
-    expect(parseJsonObject('{"subject":"feat(ai): add commit messages","body":"Uses the selected local CLI."}')).toEqual({
+    expect(parseGeneratedParts(parseJsonPayload('{"subject":"feat(ai): add commit messages","body":"Uses the selected local CLI."}'))).toEqual({
       subject: 'feat(ai): add commit messages', body: 'Uses the selected local CLI.',
     });
   });

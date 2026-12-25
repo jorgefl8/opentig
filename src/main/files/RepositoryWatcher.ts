@@ -24,10 +24,6 @@ export const MAX_QUIET_WAIT_MS = 2_000;
 const GIT_DIR_FILES = new Set(['HEAD', 'ORIG_HEAD', 'MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'BISECT_LOG', 'index', 'packed-refs', 'config']);
 const GIT_DIR_PREFIXES = ['refs/', 'worktrees/', 'rebase-merge/', 'rebase-apply/'];
 
-export function shouldIgnore(normalized: string, insideGitDir: boolean): boolean {
-  return classifyRepositoryChange(normalized, insideGitDir) === null;
-}
-
 export function classifyRepositoryChange(
   normalized: string,
   insideGitDir: boolean,

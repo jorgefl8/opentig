@@ -107,16 +107,6 @@ export function activateTab(session: FileSession, path: string): FileSession {
   return activate(session, path);
 }
 
-export function pinTab(session: FileSession, path: string): FileSession {
-  const tab = session.tabs.find((item) => item.path === path);
-  if (!tab || tab.pinned) return session;
-  return {
-    ...session,
-    tabs: session.tabs.map((item) => (item.path === path ? { ...item, pinned: true } : item)),
-    previewPath: session.previewPath === path ? null : session.previewPath,
-  };
-}
-
 /** Marking a tab dirty always pins it, so an edited preview is never replaced. */
 export function setTabDirty(session: FileSession, path: string, dirty: boolean): FileSession {
   const tab = session.tabs.find((item) => item.path === path);

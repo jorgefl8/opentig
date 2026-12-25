@@ -32,19 +32,6 @@ interface RankedResult {
   rank: number[];
 }
 
-export function collectQuickOpenFiles(entries: FileTreeEntry[], includeIgnored: boolean): QuickOpenResult[] {
-  const files: QuickOpenResult[] = [];
-  const visit = (items: FileTreeEntry[]) => {
-    for (const entry of items) {
-      if (!includeIgnored && entry.ignored) continue;
-      if (entry.type === 'directory') visit(entry.children);
-      else files.push({ path: entry.path, name: entry.name, parentPath: parentDirectory(entry.path) });
-    }
-  };
-  visit(entries);
-  return files;
-}
-
 export function createQuickOpenIndex(entries: FileTreeEntry[]): QuickOpenIndex {
   const files: IndexedFile[] = [];
   const visit = (items: FileTreeEntry[], parentIgnored: boolean) => {
@@ -65,10 +52,6 @@ export function createQuickOpenIndex(entries: FileTreeEntry[]): QuickOpenIndex {
   files.sort((a, b) => base.compare(a.result.path, b.result.path) || exact.compare(a.result.path, b.result.path));
   files.forEach((file, order) => { file.order = order; });
   return { files };
-}
-
-export function rankQuickOpenFiles(entries: FileTreeEntry[], query: string, options: QuickOpenOptions): QuickOpenResult[] {
-  return rankQuickOpenIndex(createQuickOpenIndex(entries), query, options);
 }
 
 export function rankQuickOpenIndex(index: QuickOpenIndex, query: string, options: QuickOpenOptions): QuickOpenResult[] {

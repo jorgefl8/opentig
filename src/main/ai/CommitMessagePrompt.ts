@@ -141,10 +141,6 @@ export function parseCommitSplitProposal(value: unknown, stagedPaths: string[]):
   return { status: 'accepted', plan: { rationale, commits } };
 }
 
-export function parseJsonObject(raw: string): GeneratedParts {
-  return parseGeneratedParts(parseJsonPayload(raw));
-}
-
 /** Extracts the JSON object emitted by a CLI without validating any schema. */
 export function parseJsonPayload(raw: string): Record<string, unknown> {
   const trimmed = raw.trim();
