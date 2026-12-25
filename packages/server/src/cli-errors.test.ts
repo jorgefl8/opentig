@@ -1,9 +1,12 @@
 import { execFile } from 'node:child_process';
+import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { cliCommand, cliInvocation, CliError, diagnostic } from './cli-errors';
 import { OPEN_TIG_APP_VERSION } from './version';
+
+afterEach(() => { vi.unstubAllEnvs(); });
 
 it('prints recovery commands that preserve literal home paths in the native shell', async () => {
   const windows = process.platform === 'win32';
@@ -36,4 +39,14 @@ it('prints runnable commands for npx installations that have no opentig command 
   expect(cliInvocation('C:\\Users\\me\\AppData\\Local\\npm-cache\\_npx\\0123abcd\\node_modules\\@opentig\\cli\\dist\\bin.mjs')).toMatch(/^npx -y /);
   expect(cliInvocation('/usr/local/lib/node_modules/@opentig/cli/dist/bin.mjs')).toBe('opentig');
   expect(cliInvocation('/Users/me/.opentig/service/app-1.2.3/dist/bin.mjs')).toBe('opentig');
+});
+
+it('names the data folder only when a plain command would use another one', () => {
+  const usual = path.join(os.homedir(), '.opentig');
+  vi.stubEnv('OPENTIG_HOME', '');
+  expect(cliCommand(usual, 'pair')).toBe('opentig pair');
+  vi.stubEnv('OPENTIG_HOME', usual);
+  expect(cliCommand(usual, 'pair')).toBe('opentig pair');
+  vi.stubEnv('OPENTIG_HOME', path.join(os.tmpdir(), 'other'));
+  expect(cliCommand(usual, 'pair')).toContain('--home');
 });

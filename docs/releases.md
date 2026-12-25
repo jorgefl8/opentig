@@ -189,6 +189,8 @@ Linux jobs explicitly use `ubuntu-24.04`, so changes to the `ubuntu-latest` labe
 
 Run **Windows installer candidate** manually in Actions to build an unsigned stable installer for evaluation. It runs the quality gates, package/runtime checks, and a disposable-runner install/uninstall test that checks installation registration and data preservation. Its artifact is kept for 14 days and has automatic updates disabled.
 
+Its **journey** job goes through what a user of the published version does on a clean Windows. It installs that version, updates it to this commit from inside the app, and checks that a paired browser stays paired, that the app keeps running without its window, and that the command Windows runs at sign-in starts it. It then installs the published background service beside the app, updates it, ends it to see it come back, and removes both, leaving their settings. The build gets the next patch version only inside the job and is served from the same machine; nothing is published. Run it before a release. A real sign-out and sign-in, and the look of the icon next to the clock, still need a person at a Windows PC.
+
 Enable its `release_mode` option to additionally build and verify unsigned release metadata and an update-enabled installer without publishing anything. This does not constitute a successful upgrade test between two releases.
 
 ## npm publishing
