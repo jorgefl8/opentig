@@ -89,6 +89,7 @@ import { EmptyViewer } from './EmptyViewer';
 import { EmptyViewerContext } from '@/features/viewer/empty-viewer-context';
 import { firstChange } from '@/features/changes/change-tree';
 import { shouldOpenChangePreview } from '@/features/changes/change-preview';
+import { MobileNavigation } from './MobileNavigation';
 import { SIDEBAR_VIEWS, isStep, sameLocation, sameSelection, viewerDocumentPrefix, type NavigationEntry, type NavigationLocation, type SidebarView } from './navigation/location';
 import { createMemoryTrail, type NavigationTrail } from './navigation/trail';
 import { nameStep, type StepNameSources } from './navigation/step-names';
@@ -4355,16 +4356,7 @@ export default function App({ initialView, initialSelection, pullRequestCreation
         </FileHistoryContext.Provider>
         </RepositoryLinksContext.Provider>
         {mobile && <div ref={setMobileFloatHost} className="mobile-float">{commitComposer}</div>}
-        <nav className="mobile-navigation" aria-label="Repository views">
-          {SIDEBAR_VIEWS.map((item) => (
-            <button key={item} aria-current={view === item ? 'page' : undefined} onClick={() => { setView(item); setMobilePane('list'); }}>
-              {item === 'changes' ? <IconGitCompare /> : item === 'files' ? <IconFiles /> : item === 'history' ? <IconHistory /> : item === 'prs' ? <IconBrandGithub /> : <IconSearch />}
-              <span className="mobile-nav-label">{item === 'changes' ? 'Changes' : item === 'files' ? 'Files' : item === 'history' ? 'History' : item === 'prs' ? 'GitHub' : 'Search'}</span>
-              {item === 'changes' && view !== 'changes' && Boolean(status?.changes.length) && <span className="mobile-nav-indicator" role="img" aria-label={`${status!.changes.length} changes`} />}
-              {item === 'files' && view !== 'files' && hasUnsavedFiles && <span className="mobile-nav-indicator" role="img" aria-label="Unsaved files" />}
-            </button>
-          ))}
-        </nav>
+        <MobileNavigation view={view} onView={(item) => { setView(item); setMobilePane('list'); }} changes={status?.changes.length ?? 0} unsavedFiles={hasUnsavedFiles} />
       </div>
       </MobileChromeContext.Provider>
     </TooltipProvider>

@@ -19,7 +19,8 @@ function offTheScale(css: string): string[] {
 describe('type scale', () => {
   it('keeps every stylesheet on the size and weight tokens', () => {
     const root = path.join(process.cwd(), 'src', 'renderer');
-    const offenders = globSync('**/*.css', { cwd: root }).sort().flatMap((file) =>
+    // GlassSurface comes from React Bits and stays as it is there.
+    const offenders = globSync('**/*.css', { cwd: root, exclude: ['components/effects/GlassSurface.css'] }).sort().flatMap((file) =>
       offTheScale(readFileSync(path.join(root, file), 'utf8')).map((declaration) => `${file.split(path.sep).join('/')}: ${declaration}`));
 
     expect(offenders).toEqual([
