@@ -37,7 +37,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-24.04]
+        # Windows runs the same tests far slower, so two runners share them.
+        include:
+          - { os: ubuntu-24.04, shard: 1/1 }
+          - { os: windows-latest, shard: 1/2 }
+          - { os: windows-latest, shard: 2/2 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
 
@@ -65,7 +69,7 @@ jobs:
       - if: needs.changes.outputs.required == 'true' && runner.os == 'Linux'
         run: pnpm run lint
       - if: needs.changes.outputs.required == 'true'
-        run: pnpm test
+        run: pnpm exec vitest run --shard=${{ matrix.shard }}
       # Advisories published since are for the daily audit; see dependency-audit.yml.
       - if: needs.changes.outputs.required == 'true' && needs.changes.outputs.dependencies == 'true' && runner.os == 'Linux'
         run: pnpm run audit:prod
@@ -107,9 +111,13 @@ jobs:
   browser-e2e:
     needs: changes
     if: needs.changes.outputs.required == 'true'
+    # The journeys take over ten minutes on one runner, so three share them.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     runs-on: ubuntu-24.04
-    # The journeys alone take about twelve minutes; the limit leaves room for a slow runner.
-    timeout-minutes: 25
+    timeout-minutes: 15
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -123,12 +131,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run build:server
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm run test:e2e
+      - run: pnpm exec playwright test --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - name: Keep the Playwright report and traces of a failed run
         if: failure()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/
