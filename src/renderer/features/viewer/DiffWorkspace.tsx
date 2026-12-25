@@ -320,14 +320,17 @@ function CollapsibleFileHeader({ file, size = null, collapsed, onToggle, onOpenF
         </TooltipTrigger>
         <TooltipContent anchor={pathRef}>{visiblePath(file.path)}</TooltipContent>
       </Tooltip>
-      {canOpen && <DiffAction label="Open file" className="diff-file-open" onClick={() => onOpenFile(file.path)}><IconFileArrowRight /></DiffAction>}
-      {canOpen && openHistory && !phone && <DiffAction label="File history" className="diff-file-open" onClick={() => openHistory(file.path)}><IconHistory /></DiffAction>}
+      {canOpen && <DiffAction label="Open file" className={FILE_ACTION} onClick={() => onOpenFile(file.path)}><IconFileArrowRight /></DiffAction>}
+      {canOpen && openHistory && !phone && <DiffAction label="File history" className={FILE_ACTION} onClick={() => openHistory(file.path)}><IconHistory /></DiffAction>}
       <span className="diff-file-header-gap" />
       {size && <span className="diff-file-size">Large file · {size}</span>}
       <FileHeaderFacts file={file} />
     </div>
   );
 }
+
+/** Beside a file's name in its header, quieter than it. */
+const FILE_ACTION = 'diff-file-open -my-1 size-6 text-muted-foreground';
 
 function DiffAction({ label, pressed, className, onClick, children }: { label: string; pressed?: boolean; className?: string; onClick(): void; children: React.ReactNode }) {
   return (

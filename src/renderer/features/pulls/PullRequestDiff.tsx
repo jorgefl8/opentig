@@ -120,8 +120,8 @@ export default function PullRequestDiff({ code, range, changedFiles, commitsSett
   const scopeControl = (
     <div className="pr-code-scope">
       <div className="pr-code-mode" role="group" aria-label="Pull request code grouping">
-        <Button type="button" variant={mode === 'all' ? 'secondary' : 'ghost'} size="xs" aria-pressed={mode === 'all'} onClick={() => setMode('all')}>All changes</Button>
-        <Button type="button" variant={mode === 'commit' ? 'secondary' : 'ghost'} size="xs" aria-pressed={mode === 'commit'} disabled={commits.length === 0} onClick={() => setMode('commit')}>By commit</Button>
+        <Button type="button" variant="ghost" size="xs" aria-pressed={mode === 'all'} onClick={() => setMode('all')}>All changes</Button>
+        <Button type="button" variant="ghost" size="xs" aria-pressed={mode === 'commit'} disabled={commits.length === 0} onClick={() => setMode('commit')}>By commit</Button>
       </div>
       {mode === 'commit' && selectedCommit && (
         <Select value={selectedCommit.oid} onValueChange={(value) => { if (value) setSelectedOid(value); }}>

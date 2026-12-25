@@ -227,7 +227,7 @@ export function CommitComposer({
         <div className="commit-box">
           <Textarea
             ref={textareaRef}
-            className="commit-composer-input min-h-11 resize-none rounded-none border-0 bg-transparent p-0 shadow-none focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent"
+            className="commit-composer-input min-h-11 resize-none rounded-none border-0 bg-transparent p-0 shadow-none hover:bg-transparent focus-visible:border-0 focus-visible:bg-transparent focus-visible:ring-0 dark:bg-transparent"
             value={message}
             onChange={(event) => onMessage(event.target.value)}
             onKeyDown={(event) => {

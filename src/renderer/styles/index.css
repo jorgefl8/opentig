@@ -484,7 +484,8 @@ html[data-mono-font="departure"] :where(code, kbd, pre, textarea, .status-code, 
   .tree-folder:hover { color: var(--foreground); }
   .folder-toggle { display: grid; width: 16px; height: 24px; flex: none; place-items: center; }
   .folder-toggle svg { width: 14px; height: 14px; }
-  .folder-name { min-width: 0; flex: 1; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+  .folder-name { min-width: 0; flex: 1; text-align: left; }
+  .folder-name > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .folder-icon { width: 16px; height: 16px; flex: none; }
   /* File-label is a nested <button>; Chromium clips button glyphs when the
      wrapper itself is overflow:hidden with a tight line box. Ellipsis belongs
@@ -664,7 +665,12 @@ html[data-mono-font="departure"] :where(code, kbd, pre, textarea, .status-code, 
   .conflict-viewer > .viewer-scroll { min-height: 0; flex: 1; }
   .conflict-actions { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; }
   .viewer-message { display: flex; height: 100%; align-items: center; justify-content: center; color: var(--muted-foreground); font-size: var(--text-body); }
-  .viewer-empty { display: flex; height: 100%; align-items: center; justify-content: center; color: var(--muted-foreground); font-size: var(--text-ui); text-align: center; }
+  .viewer-empty { display: flex; height: 100%; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--muted-foreground); font-size: var(--text-ui); text-align: center; }
+  .viewer-empty h2 { margin: 0; color: var(--foreground); font-size: var(--text-body); font-weight: var(--weight-strong); }
+  .viewer-empty p { margin: 0; }
+  .viewer-empty .add { color: var(--diff-added); }
+  .viewer-empty .del { color: var(--diff-deleted); }
+  .viewer-empty > [data-slot="button"], .viewer-empty > [data-slot="kbd-group"] { margin-top: 10px; }
   .splash {
     position: fixed; inset: 0; z-index: 9999;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
@@ -1135,7 +1141,7 @@ html[data-mono-font="departure"] :where(code, kbd, pre, textarea, .status-code, 
   .pull-lines .add { color: var(--diff-added); }
   .pull-lines .del { color: var(--diff-deleted); }
   .pull-open-external { flex: none; opacity: 0; transition: opacity .12s ease; }
-  .pull-item:hover .pull-open-external, .pull-item:focus-within .pull-open-external { opacity: 1; }
+  .pull-item:is(:hover, :has(:focus-visible)) .pull-open-external { opacity: 1; }
   .pulls-notice { display: flex; height: 100%; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px 20px; text-align: center; }
   .pulls-notice-icon { display: grid; width: 42px; height: 42px; place-items: center; border-radius: 13px; background: var(--muted); color: var(--muted-foreground); }
   .pulls-notice-icon svg { width: 22px; height: 22px; }
@@ -1660,7 +1666,7 @@ section[data-sileo-viewport] .sync-toast-offer { --_c: var(--sileo-state-info); 
     background: var(--sidebar);
   }
   .sidebar-tabs button { flex: 1; padding: 0 9px; }
-  .sidebar-tabs button > svg { width: 14px; height: 14px; stroke-width: 1.7; }
+  .sidebar-tabs button > svg { width: 14px; height: 14px; flex: none; stroke-width: 1.7; }
   /* Holding Ctrl turns the tab bar into its own legend: each section shows the
      digit that jumps to it. The page carries the state (see App), so each digit
      has its place from the start and is only drawn meanwhile. */
@@ -1686,7 +1692,13 @@ section[data-sileo-viewport] .sync-toast-offer { --_c: var(--sileo-state-info); 
     from { opacity: 0; transform: translateY(-2px) scale(.8); }
     to { opacity: 1; transform: translateY(0) scale(1); }
   }
+  /* Too narrow to name every section, the bar names the one that is open. Held Ctrl puts a digit on each instead. */
   @container (max-width: 470px) {
+    .sidebar-tabs button { flex-basis: auto; }
+    .sidebar-tabs :not([aria-current="page"]) > .sidebar-tab-label, :root[data-shortcuts="visible"] .sidebar-tabs .sidebar-tab-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  }
+  @container (max-width: 330px) {
+    .sidebar-tabs button { padding-inline: 3px; }
     .sidebar-tabs .sidebar-tab-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   }
 
@@ -2154,9 +2166,8 @@ section[data-sileo-viewport] .sync-toast-offer { --_c: var(--sileo-state-info); 
   .diff-file-toggle:focus-visible { outline: none; }
   .diff-file-toggle .diff-file-path { flex: 0 1 auto; }
   .diff-file-header-gap { flex: 1; }
-  .diff-file-header [data-slot="button"].diff-file-open { width: 24px; height: 24px; flex: none; margin-block: -4px; color: var(--muted-foreground); }
-  .diff-file-header [data-slot="button"].diff-file-open:hover { color: var(--foreground); }
-  .diff-file-header [data-slot="button"].diff-file-open svg { width: 15px; height: 15px; }
+  .diff-file-open { flex: none; }
+  .diff-file-open svg { width: 15px; height: 15px; }
   .diff-file-header-compact { cursor: default; padding-right: 8px; }
   .diff-file-header-compact:hover { background: var(--background); }
   .diff-file-header-compact .diff-workspace-actions { margin-left: 4px; }
@@ -2312,10 +2323,16 @@ html .mobile-float .mobile-main-action.pr-primary-progress:disabled { background
 @keyframes pr-primary-nudge { 25% { transform: translateX(-3px); } 50% { transform: translateX(3px); } 75% { transform: translateX(-2px); } }
 @media (prefers-reduced-motion: reduce) { .pr-primary-check path { stroke-dashoffset: 0; } }
 
-/* With a mouse the row's link covers its right edge while hovered, so the time and lines reach that edge the rest of the time. Unlayered and solid because it replaces the button's see-through hover. */
+/* With a mouse the row's link takes the place of the time and the lines while hovered, so they reach the edge the rest of the time. */
 @media (hover: hover) and (pointer: fine) and (min-width: 768px) {
-  .pull-item .pull-open-external, .pull-item .pull-open-external:hover { position: absolute; top: 50%; right: 6px; background: var(--secondary); translate: 0 -50%; }
+  .pull-item .pull-open-external { position: absolute; top: 50%; right: 6px; translate: 0 -50%; }
+  .pull-item:has(.pull-open-external):is(:hover, :has(:focus-visible)) :is(.pull-age, .pull-lines) { opacity: 0; }
 }
+
+/* Unlayered, over the buttons' own hover: the group is filled, so the chosen one is the page's colour on it. */
+.pr-code-mode button { color: var(--muted-foreground); }
+.pr-code-mode button:hover { background: none; color: var(--foreground); }
+.pr-code-mode button[aria-pressed="true"] { background: var(--segment-chosen, var(--background)); color: var(--foreground); box-shadow: var(--segment-shadow, 0 1px 2px oklch(0 0 0 / 18%)); }
 
 /* The top bar's box: repository, worktree, branch, and its pull request side by side, each a
    button of its own. Unlayered like the picker rules above, because they replace the trigger's
