@@ -99,6 +99,10 @@ function linuxManager(home: string, identity?: string): ServiceManager {
     cleanupWorker: async () => undefined,
   };
 }
+/** Recent versions of macOS print `"label" => disabled`; earlier ones, `"label" => true`. */
+function disabledLabels(output: string): string[] {
+  return [...output.matchAll(/"([^"]+)" => (?:true|disabled)\b/g)].map((match) => match[1]!);
+}
 function macManager(home: string, identity?: string): ServiceManager {
   const label = identity ?? 'com.opentig.cli';
   const domain = `gui/${process.getuid!()}`;
@@ -148,7 +152,7 @@ function macManager(home: string, identity?: string): ServiceManager {
     status: async () => {
       const info = await inspect(job);
       const disabled = await launchctl('print-disabled', domain);
-      return { running: /state = running/.test(info ?? ''), pid: Number(info?.match(/\bpid = (\d+)/)?.[1]), enabled: !disabled.includes(`"${label}" => true`) && await fileOrNull(file) !== null };
+      return { running: /state = running/.test(info ?? ''), pid: Number(info?.match(/\bpid = (\d+)/)?.[1]), enabled: !disabledLabels(disabled).includes(label) && await fileOrNull(file) !== null };
     },
     ownsProcess: async () => process.env.OPENTIG_SERVICE_HOME === home && Number((await inspect(job))?.match(/\bpid = (\d+)/)?.[1]) === process.pid,
     launchWorker: async (node, entry) => {
