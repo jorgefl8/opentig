@@ -93,7 +93,8 @@ export async function runCli(args: readonly string[], environment: NodeJS.Proces
       : operationError(error, config.home, config.command === 'service' ? `run service ${config.serviceAction}` : `run ${config.command}`);
     if (config && !(error instanceof CliUsageError)) {
       await reporter?.failed(failure).catch(() => undefined);
-      await recordCliFailure(config.home, failure).catch(() => undefined);
+      // Written once, or the log would soon hold nothing else.
+      if (!reporter?.repeats(failure)) await recordCliFailure(config.home, failure).catch(() => undefined);
     }
     io.error(`OpenTig: ${diagnostic(failure)}`);
     if (error instanceof CliUsageError) io.error(`Run "${cliInvocation()} --help" for usage.`);

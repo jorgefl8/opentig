@@ -50,3 +50,17 @@ it('ignores malformed startup records without treating them as current failures'
   expect(await readStartup(home)).toBeNull();
   const attempt = await requestStartup(home); expect(await readStartup(home)).toMatchObject({ attempt, phase: 'pending' });
 });
+
+it('writes a startup failure to the log once while the supervisor keeps retrying it', async () => {
+  vi.stubEnv('OPENTIG_SERVICE_HOME', home);
+  const { createServer } = await import('node:net');
+  const blocker = createServer();
+  await new Promise<void>(resolve => blocker.listen(0, '127.0.0.1', resolve));
+  const { port } = blocker.address() as { port: number };
+  const serve = () => runCli(['serve', '--port', String(port), '--home', home], process.env, { out: () => undefined, error: () => undefined });
+  try {
+    for (let i = 0; i < 3; i++) expect(await serve()).toBe(1);
+  } finally { await new Promise<void>(resolve => blocker.close(() => resolve())); }
+  const log = await readFile(path.join(home, 'logs/server.log'), 'utf8');
+  expect(log.match(/is already in use \(/g)).toHaveLength(1);
+});

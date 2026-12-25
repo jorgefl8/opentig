@@ -26,7 +26,7 @@ WorkingDirectory=${systemdWorkingDirectory(input.home)}
 ExecStart=${args.map(arg => systemdQuote(arg.replaceAll('$', () => '$$'))).join(' ')}
 Environment=NODE_ENV=production
 Environment=${systemdQuote(`OPENTIG_SERVICE_HOME=${input.home}`)}
-${input.environmentPath === undefined ? '' : `Environment=${systemdQuote(`PATH=${input.environmentPath}`)}\n`}Restart=on-failure
+${input.environmentPath === undefined ? '' : `Environment=${systemdQuote(`PATH=${input.environmentPath}`)}\n`}Restart=always
 RestartSec=3
 KillSignal=SIGTERM
 TimeoutStopSec=10

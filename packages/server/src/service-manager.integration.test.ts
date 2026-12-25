@@ -71,7 +71,7 @@ it.skipIf(process.env.OPENTIG_SERVICE_INTEGRATION !== '1')('starts again by itse
   };
   let failure: unknown;
   try {
-    await writeFile(entry, `import fs from 'node:fs'; fs.writeFileSync(${JSON.stringify(path.join(home, 'pid'))}, String(process.pid)); setInterval(() => {}, 1000);`);
+    await writeFile(entry, `import fs from 'node:fs'; if (fs.existsSync(${JSON.stringify(path.join(home, 'blocked'))})) process.exit(1); fs.writeFileSync(${JSON.stringify(path.join(home, 'pid'))}, String(process.pid)); setInterval(() => {}, 1000);`);
     const definition = manager.render({ nodeExecutable: process.execPath, cliEntrypoint: entry, home, host: '127.0.0.1', port: 6767, environmentPath: process.env.PATH });
     // On Windows, begin with a task as earlier versions registered it, which stayed down.
     const registered = manager.refresh ? definition.replace(/<TimeTrigger>.*<\/TimeTrigger>/, '').replace(/<Command>.*?<\/Command><Arguments>--headless &quot;(.*?)&quot; /, '<Command>$1</Command><Arguments>') : definition;
@@ -88,7 +88,16 @@ it.skipIf(process.env.OPENTIG_SERVICE_INTEGRATION !== '1')('starts again by itse
     }
     process.kill(first, 'SIGKILL');
     // Task Scheduler starts it again within a minute or so; the other supervisors, within seconds.
-    const second = await started(first, 150);
+    let second = await started(first, 150);
+    if (process.platform !== 'win32') {
+      // Asked to end by something else, and then unable to start for a while, as with its port taken.
+      await writeFile(path.join(home, 'blocked'), '');
+      process.kill(second, 'SIGTERM');
+      await delay(12_000);
+      expect(await pid()).toBe(second);
+      await rm(path.join(home, 'blocked'));
+      second = await started(second, 30);
+    }
     await manager.stop();
     await delay(process.platform === 'win32' ? 75_000 : 8_000);
     expect(await pid()).toBe(second);
