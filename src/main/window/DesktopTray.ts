@@ -1,4 +1,5 @@
-import { Menu, Tray } from 'electron';
+import path from 'node:path';
+import { Menu, nativeTheme, Tray } from 'electron';
 
 export interface TrayActions {
   open(): void;
@@ -16,12 +17,26 @@ export class DesktopTray {
   private tray: Tray | null = null;
   private tooltip: string;
 
-  constructor(private readonly icon: string, private readonly name: string, private readonly actions: TrayActions) { this.tooltip = name; }
+  /** `icons` is the folder with the icon for a dark and for a light taskbar. */
+  constructor(private readonly icons: string, private readonly name: string, private readonly actions: TrayActions) { this.tooltip = name; }
+
+  /** Windows gives its taskbar a theme of its own, apart from the one of the applications. */
+  private icon(): string {
+    return path.join(this.icons, nativeTheme.shouldUseDarkColorsForSystemIntegratedUI ? 'tray-dark.ico' : 'tray-light.ico');
+  }
+
+  private readonly followTheme = (): void => { this.tray?.setImage(this.icon()); };
 
   setVisible(visible: boolean): void {
-    if (!visible) { this.tray?.destroy(); this.tray = null; return; }
+    if (!visible) {
+      nativeTheme.off('updated', this.followTheme);
+      this.tray?.destroy();
+      this.tray = null;
+      return;
+    }
     if (this.tray) return;
-    this.tray = new Tray(this.icon);
+    this.tray = new Tray(this.icon());
+    nativeTheme.on('updated', this.followTheme);
     this.tray.setToolTip(this.tooltip);
     this.tray.on('click', () => this.actions.open());
     // Built when it opens, so it says who is connected now.

@@ -575,7 +575,7 @@ app.whenReady().then(async () => {
   if (process.platform === 'win32') {
     background = new DesktopBackground(path.join(userData, 'desktop-background.json'), signInItem);
     await background.load();
-    tray = new DesktopTray(getAppIconPath(), displayName, {
+    tray = new DesktopTray(path.dirname(getAppIconPath()), displayName, {
       open: showAndFocusMainWindow, openSettings: () => void openSettings(), quit: quitApplication, connectedBrowsers,
     });
     tray.setVisible(background.enabled);
