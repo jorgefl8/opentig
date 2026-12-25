@@ -9,7 +9,7 @@ import {
 import type { OpenTigHost } from '../../../src/main/runtime/OpenTigHost';
 import { registerServerCommands } from '../../../src/main/runtime/registerServerCommands';
 import { SystemTrash } from '../../../src/main/platform/SystemTrash';
-import { OPEN_TIG_PROTOCOL_VERSION } from '../../../src/shared/server-protocol';
+import { OPEN_TIG_PROTOCOL_VERSION, type ServerRunsAs } from '../../../src/shared/server-protocol';
 import { OpenTigSessionAuth, type OpenTigBootstrapAuthSource } from './auth';
 import { OpenTigServer, type OpenTigServerAddress } from './OpenTigServer';
 import type { OpenTigServerLogger, OpenTigServerMode } from './http';
@@ -26,6 +26,7 @@ export interface OpenTigServerConfig extends Omit<CreateOpenTigRuntimeOptions, '
   updates?: DesktopUpdatesApi;
   profile?: ApplicationProfile;
   appVersion: string;
+  runsAs?: ServerRunsAs;
   auth: OpenTigBootstrapAuthSource;
   serverDataPath?: string;
   clientRoot?: string;
@@ -114,6 +115,7 @@ export async function runOpenTigServer(config: OpenTigServerConfig): Promise<Run
       ...(config.host === undefined ? {} : { host: config.host }),
       ...(config.port === undefined ? {} : { port: config.port }),
       ...(config.mode === undefined ? {} : { mode: config.mode }),
+      ...(config.runsAs === undefined ? {} : { runsAs: config.runsAs }),
       ...(config.logger === undefined ? {} : { logger: config.logger }),
       ...(config.commandTimeoutMs === undefined ? {} : { commandTimeoutMs: config.commandTimeoutMs }),
       ...(config.connectionLimit === undefined ? {} : { connectionLimit: config.connectionLimit }),

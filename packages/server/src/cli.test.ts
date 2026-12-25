@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, rm, writeFile, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { isAffirmative, offerPairing, publicOrigin, refuseActiveRuntime, runCli, startOnConfiguredPort } from './cli';
+import { isAffirmative, offerPairing, publicOrigin, refuseActiveRuntime, runCli, runsAs, startOnConfiguredPort } from './cli';
 import { parseCliArguments, type OpenTigCliConfig } from './cli-config';
 import { loadOrCreateAdminToken, newInstanceId, prepareCliHome, readRuntimeState, resolveCliPaths, writeRuntimeState } from './cli-home';
 
@@ -35,6 +35,12 @@ describe('OpenTig CLI runtime helpers', () => {
     expect(await readFile(path.join(directory, 'server/sessions.json'), 'utf8')).toBe('paired sessions sentinel');
     expect(await readFile(path.join(directory, 'settings.json'), 'utf8')).toBe('preferences sentinel');
     expect(output.join(' ')).toContain('It applies once OpenTig restarts');
+  });
+  it('only says it stops with a terminal when there is one', () => {
+    expect(runsAs(true, 'linux', false)).toBe('service-at-boot');
+    expect(runsAs(true, 'win32', false)).toBe('service-at-login');
+    expect(runsAs(false, 'linux', true)).toBe('terminal');
+    expect(runsAs(false, 'linux', false)).toBe('other');
   });
   it('prints usable loopback URLs for wildcard listeners', () => {
     expect(publicOrigin('0.0.0.0', 6767)).toBe('http://127.0.0.1:6767');

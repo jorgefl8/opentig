@@ -358,3 +358,15 @@ test('the loading screen stays until the app can show something, with no blank f
   await expect(page.locator('.splash')).toContainText('Starting…');
   await expect(page.getByRole('combobox', { name: 'Select project or repository' }).or(page.getByRole('button', { name: /Open a folder/ }))).toBeVisible({ timeout: 15_000 });
 });
+
+test('Settings say what keeps the server running, and only to paired browsers', async ({ pairedPage: page, repository, server }) => {
+  await openRepository(page, repository);
+  const general = await openSettings(page);
+  // The tests start the server without a terminal, so nothing may promise that closing one stops it.
+  const running = general.getByRole('region', { name: 'How OpenTig runs' });
+  await expect(running).toContainText('Started by another program');
+  await expect(running.getByRole('button')).toHaveCount(0);
+  const ready = await (await fetch(`${server.origin}/readyz`)).json() as object;
+  expect(ready).toMatchObject({ status: 'ready' });
+  expect(ready).not.toHaveProperty('runsAs');
+});

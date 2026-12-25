@@ -964,6 +964,10 @@ html[data-mono-font="departure"] :where(code, kbd, pre, textarea, .status-code, 
   .settings-preview { display: grid; gap: 4px; padding-block: 2px 6px; }
   .settings-preview > span { color: var(--muted-foreground); font-size: var(--text-ui); }
   .settings-preview code { overflow: auto; font-family: var(--opentig-font-mono); font-size: var(--text-ui); white-space: nowrap; }
+  .settings-running-state { font-size: var(--text-meta); color: var(--success); white-space: nowrap; }
+  .settings-running-state[data-stops] { color: var(--warning); }
+  .settings-command { display: flex; min-width: 0; align-items: center; gap: 8px; margin: 0 13px 10px; padding: 4px 4px 4px 10px; border: 1px solid var(--border); border-radius: 8px; }
+  .settings-command code { font-family: var(--font-mono); font-size: var(--text-meta); min-width: 0; flex: 1; overflow-x: auto; white-space: nowrap; user-select: text; }
   .settings-option-note { margin-left: auto; color: var(--muted-foreground); font-size: var(--text-meta); }
   .settings-custom-interval-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; font-size: var(--text-ui); }
   .settings-custom-interval input { width: 74px; }

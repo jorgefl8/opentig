@@ -147,8 +147,8 @@ describe('settings sections by device', () => {
     const view = await mount({ section });
     try {
       const drawn = new Set([...view.dialog().querySelectorAll<HTMLElement>('[data-setting]')].map((row) => row.dataset.setting));
-      // These depend on the desktop app, on having a start screen to go back to, and on a server that lists accounts.
-      const conditional = ['Show and focus from anywhere', 'Onboarding', 'AI account'];
+      // These depend on the desktop app, on having a start screen to go back to, and on a server that lists accounts or says how it runs.
+      const conditional = ['Show and focus from anywhere', 'Onboarding', 'AI account', 'How OpenTig runs'];
       const missing = SETTING_ENTRIES.filter((entry) => entry.section === section && !drawn.has(entry.label) && !conditional.includes(entry.label));
       expect(missing.map((entry) => entry.label)).toEqual([]);
     } finally { await view.close(); }

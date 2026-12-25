@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import type { OpenTigRuntime } from '../../../src/main/runtime/OpenTigRuntime';
 import { CommandRegistry } from '../../../src/main/runtime/CommandRegistry';
 import type { OpenTigRuntimeEvent } from '../../../src/shared/runtime-events';
-import type { OpenTigServerIdentity } from '../../../src/shared/server-protocol';
+import type { OpenTigServerIdentity, ServerRunsAs } from '../../../src/shared/server-protocol';
 import { OpenTigSessionAuth, type PairingToken } from './auth';
 import { createOpenTigHttpHandler, type OpenTigServerLogger, type OpenTigServerMode } from './http';
 import { OpenTigWebSocketTransport } from './websocket';
@@ -26,6 +26,7 @@ export interface OpenTigServerOptions {
   clientRoot: string;
   auth: OpenTigSessionAuth;
   identity: OpenTigServerIdentity;
+  runsAs?: ServerRunsAs;
   host?: string;
   port?: number;
   mode?: OpenTigServerMode;
@@ -95,6 +96,7 @@ export class OpenTigServer {
       registry: options.registry,
       auth: options.auth,
       identity: options.identity,
+      ...(options.runsAs === undefined ? {} : { runsAs: options.runsAs }),
       logger: this.logger,
       ...(options.commandTimeoutMs === undefined ? {} : { commandTimeoutMs: options.commandTimeoutMs }),
       ...(options.connectionLimit === undefined ? {} : { connectionLimit: options.connectionLimit }),
