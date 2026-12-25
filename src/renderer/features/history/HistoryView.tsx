@@ -1,4 +1,4 @@
-import { formatDate, formatDateTime } from '@shared/date-format';
+import { formatDateTime } from '@shared/date-format';
 import { useIntentPrefetch } from '@/lib/use-intent-prefetch';
 import { commitFiles, prefetchCommitFiles } from '@/features/viewer/viewer-prefetch';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
@@ -11,6 +11,7 @@ import { MobileSheet } from '@/components/MobileSheet';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { LinkedText } from '@/components/LinkedText';
 import { RepositoryLink } from '@/components/RepositoryLink';
+import { TimeAgo } from '@/components/TimeAgo';
 import { ShimmeringText } from '@/components/ui/shimmering-text';
 import { FILE_PATH_TOOLTIP_DELAY_MS, Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { ChangeStatusBadge } from '@/features/changes/ChangeStatusBadge';
@@ -232,7 +233,7 @@ const CommitRow = memo(function CommitRow({ scrollRef, phone, repositoryId, upst
         <div className="commit-main">
           <button className="commit-subject" data-list-primary="" aria-pressed={active} onClick={() => onSelectCommit(commit)}>{commit.subject || '(no subject)'}</button>
           {phone ? <span className="commit-meta">
-            <time dateTime={commit.date}>{formatDate(commit.date)}</time>
+            <time dateTime={commit.date}><TimeAgo value={commit.date} /></time>
             {!fileNote && <><MetaSeparator /><span className="commit-author">{commit.author}</span></>}
             <MetaSeparator />
             <span className="commit-oid">{commit.shortOid}</span>
@@ -244,7 +245,7 @@ const CommitRow = memo(function CommitRow({ scrollRef, phone, repositoryId, upst
             {refs.length > 0 && <span className="commit-refs">{refLabels}</span>}
           </span> : <span className="commit-meta">
             <Tooltip>
-              <TooltipTrigger render={<time dateTime={commit.date} />}>{formatDate(commit.date)}</TooltipTrigger>
+              <TooltipTrigger render={<time dateTime={commit.date} />}><TimeAgo value={commit.date} /></TooltipTrigger>
               <TooltipContent>{formatDateTime(commit.date)}</TooltipContent>
             </Tooltip>
             <MetaSeparator />

@@ -105,7 +105,7 @@ The workspace shell loads first. Files, History, Search, and the viewers for cha
 
 **Review and stage changes**
 
-1. Open **Changes** to see every changed file as a flat list or recursive tree. The line at the top counts the files and the lines added and removed in the worktree.
+1. Open **Changes** to see every changed file as a flat list or recursive tree. In the tree, a folder that holds only another folder shares its row, as in `src/components`. The line at the top counts the files and the lines added and removed in the worktree.
 2. Open a diff in unified or split mode, with optional line wrapping. The diff's split/unified button switches the mode, and the choice is remembered. Once the diff is colored with its whole file, as described under **Diff colors** below, the row that counts the unmodified lines above or between changes unfolds them with its button.
 3. Stage or unstage individual files, folders, or everything at once.
 

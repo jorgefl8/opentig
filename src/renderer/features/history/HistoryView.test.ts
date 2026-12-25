@@ -37,6 +37,8 @@ function commit(oid: string, parentOids: string[], subject: string): CommitInfo 
 const commits = [commit('merge', ['main', 'feature'], 'Merge feature'), commit('main', ['base'], 'Main'), commit('feature', ['base'], 'Feature'), commit('base', [], 'Base')];
 
 beforeEach(() => {
+  // Rows say how long ago their commit is.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-01-03T12:00:00Z') });
   filesRequest.mockReset().mockResolvedValue([]);
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.stubGlobal('ResizeObserver', TestResizeObserver);
@@ -49,7 +51,7 @@ beforeEach(() => {
   container = document.createElement('div'); document.body.append(container); root = createRoot(container);
 });
 afterEach(async () => {
-  await act(async () => root.unmount()); container.remove(); observers.clear(); clearCommitFilesCache(); vi.restoreAllMocks(); vi.unstubAllGlobals();
+  await act(async () => root.unmount()); container.remove(); observers.clear(); clearCommitFilesCache(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals();
 });
 
 const links = { nameWithOwner: 'sample/demo', open: vi.fn() };
@@ -152,7 +154,7 @@ it('names each dot by whether its commit is published', async () => {
 
 it('reads as one muted line ending in plain reference names, with no legend, counter or publish callout', async () => {
   await mount({ upstream: null, commits: [{ ...commit('head', ['base'], 'Head'), decorations: ['HEAD -> main', 'origin/main', 'tag: v1.0.0'] }, commit('base', [], 'Base')] });
-  expect(container.querySelector('.commit-meta')?.textContent).toBe('01/01/2026·Sample author·headmain origin/main v1.0.0');
+  expect(container.querySelector('.commit-meta')?.textContent).toBe('2d ago·Sample author·headmain origin/main v1.0.0');
   expect(container.querySelector('.commit-meta')?.lastElementChild?.textContent).toBe('main origin/main v1.0.0');
   expect(container.textContent).not.toMatch(/Publish|loaded|Local\b/);
 });
@@ -282,7 +284,7 @@ describe('on a phone', () => {
     const row = container.querySelector<HTMLElement>('.commit-item')!;
     expect(row.querySelector('.commit-dot')).not.toBeNull();
     expect(row.querySelector('.commit-subject')?.textContent).toBe('Add a filter (#7)');
-    expect(row.querySelector('.commit-meta')?.textContent).toBe('01/01/2026·Sample author·head·Not published·#7main v1');
+    expect(row.querySelector('.commit-meta')?.textContent).toBe('2d ago·Sample author·head·Not published·#7main v1');
     expect([...row.querySelectorAll('button')].map((button) => button.className)).toEqual(['commit-subject']);
     await act(async () => row.querySelector<HTMLElement>('.commit-meta')!.click());
     expect(props.onSelectCommit).toHaveBeenCalledWith(localHead);

@@ -338,13 +338,18 @@ const ChangeTreeFolderRow = memo(function ChangeTreeFolderRow({ node, depth, exp
 }) {
   const paths = collectChangePaths(node);
   const toggle = () => onToggle(node.path);
+  const rowRef = useRef<HTMLDivElement>(null);
+  const nameRef = useRef<HTMLButtonElement>(null);
   return (
-    <div role="treeitem" aria-expanded={expanded} className="tree-folder" data-list-item="" data-list-folder="" data-list-depth={depth} style={{ paddingLeft: 12 + depth * 14 }} onClick={(event) => {
+    <div ref={rowRef} role="treeitem" aria-expanded={expanded} className="tree-folder" data-list-item="" data-list-folder="" data-list-depth={depth} style={{ paddingLeft: 12 + depth * 14 }} onClick={(event) => {
       if (shouldActivateChangeRow(event.target)) toggle();
     }}>
       <button className="folder-toggle" onClick={toggle} aria-label={expanded ? 'Collapse folder' : 'Expand folder'}><IconChevronRight className={`folder-chevron ${expanded ? 'open' : ''}`} /></button>
       <FolderIcon path={node.path} expanded={expanded} />
-      <button className="folder-name" data-list-primary="" onClick={toggle}>{node.name}</button>
+      <Tooltip whenCutOff={nameRef}>
+        <TooltipTrigger delay={FILE_PATH_TOOLTIP_DELAY_MS} render={<button ref={nameRef} className="folder-name" data-list-primary="" onClick={toggle} />}><span>{node.name}</span></TooltipTrigger>
+        <TooltipContent anchor={rowRef} side="right" sideOffset={10}>{node.path}</TooltipContent>
+      </Tooltip>
       <span className="change-row-actions">
         <ChangeActions paths={paths} action={action} disabled={disabled} discardDisabled={discardDisabled} onDiscard={onDiscard} onAction={onAction} />
       </span>

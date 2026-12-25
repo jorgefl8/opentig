@@ -12,6 +12,8 @@ Like in a desktop app, buttons, tabs, menus, the top bar, and the sidebar's list
 
 Drag the sidebar's right edge to resize it between 300 px and 680 px, or focus the edge and use the arrow keys, `Home`, and `End`. Double-click the edge to return to the default 400 px.
 
+The tab bar names the open section and shows the others as icons; a wider sidebar names them all. Until you open something, the viewer says what's next in the section: in **Changes**, how much changed and **Review changes**, which opens the first file.
+
 To give the viewer more room, collapse the sidebar with the button at the end of its tab bar or `Ctrl+B`, which you can rebind in **Settings → Shortcuts**. Releasing a drag below 220 px also collapses it, and the edge says **Release to collapse** once a drag passes that point. The collapsed sidebar is a narrow rail of section icons that still shows how many files are staged, or how many have changed when none are staged, and marks unsaved files. Click an icon or press `Ctrl+1` … `Ctrl+5` to open the sidebar on that section. The commit box, filters, and scroll positions are kept while collapsed. Phone layouts don't collapse the sidebar, since they show one pane at a time.
 
 The expanded tabs count the changed files and the listed pull requests and mark unsaved files. Holding `Ctrl` shows each section's number on the tabs and the rail.
@@ -52,7 +54,7 @@ Settings lists its pages in groups. Changes apply immediately and preserve your 
 
 Each font selector previews its own typeface. Open **Text preview** to see the current interface and code fonts together.
 
-**Dates use DD/MM/YYYY and local, 24-hour time.** This applies to history, commits, branches, worktrees, PRs, logs, updates, browser sessions, and CLI pairing expiry dates. Pull request and workflow run lists show ages instead, such as **3h ago**.
+**Dates use DD/MM/YYYY and local, 24-hour time.** This applies to commits, branches, worktrees, PRs, logs, updates, browser sessions, and CLI pairing expiry dates. History and the pull request and workflow run lists show ages instead, such as **3h ago**; in History, rest the pointer on one for its date and time.
 
 <details>
 <summary>Syntax colors, loading indicators, and motion</summary>

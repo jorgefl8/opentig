@@ -49,8 +49,31 @@ export function buildChangeTree(changes: FileChange[]): ChangeTreeEntry[] {
   }
   const serialize = (nodes: Map<string, MutableChangeTreeEntry>): ChangeTreeEntry[] => [...nodes.values()]
     .sort((a, b) => a.type === b.type ? a.name.localeCompare(b.name) : a.type === 'directory' ? -1 : 1)
-    .map((node) => ({ name: node.name, path: node.path, type: node.type, change: node.change, children: serialize(node.children) }));
+    .map((node) => {
+      const folder = joined(node);
+      return { name: folder.name, path: folder.path, type: folder.type, change: folder.change, children: serialize(folder.children) };
+    });
   return serialize(root);
+}
+
+/** A folder that holds only another folder is one row with it, named `outer/inner`. */
+function joined(node: MutableChangeTreeEntry): MutableChangeTreeEntry {
+  let current = node;
+  let name = node.name;
+  while (current.type === 'directory' && current.children.size === 1) {
+    const [only] = current.children.values();
+    if (only!.type !== 'directory') break;
+    current = only!;
+    name = `${name}/${current.name}`;
+  }
+  return current === node ? node : { ...current, name };
+}
+
+/** The file that comes first where these changes are listed. */
+export function firstChange(changes: FileChange[], layout: 'list' | 'tree'): FileChange | null {
+  if (layout === 'list') return [...changes].sort((a, b) => a.path.localeCompare(b.path))[0] ?? null;
+  for (const row of flattenChangeTree(buildChangeTree(changes), new Set())) if (row.kind === 'file') return row.change;
+  return null;
 }
 
 export function collectChangePaths(node: ChangeTreeEntry): string[] {

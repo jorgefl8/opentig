@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FileChange } from '../../../shared/git-types';
-import { buildChangeTree, collectChangePaths, flattenChangeTree } from './change-tree';
+import { buildChangeTree, collectChangePaths, firstChange, flattenChangeTree } from './change-tree';
 
 function change(path: string, kind: FileChange['kind'] = 'modified'): FileChange {
   return {
@@ -19,6 +19,33 @@ describe('buildChangeTree', () => {
     expect(tree.map((node) => node.name)).toEqual(['src', 'README.md']);
     expect(tree[0]?.children.map((node) => node.name)).toEqual(['lib', 'app.ts']);
     expect(tree[0]?.children[0]?.children.map((node) => node.name)).toEqual(['util.ts']);
+  });
+});
+
+describe('folders that hold only another folder', () => {
+  const names = (paths: string[]) => flattenChangeTree(buildChangeTree(paths.map((path) => change(path))), new Set())
+    .map((row) => `${'  '.repeat(row.depth)}${row.kind === 'directory' ? row.node.name : row.change.path}`);
+
+  it('are one row, up to the first that branches or holds a file', () => {
+    expect(names(['src/features/tasks/list/row.ts', 'src/features/tasks/index.ts', 'docs/guide.md'])).toEqual([
+      'docs', '  docs/guide.md',
+      'src/features/tasks', '  list', '    src/features/tasks/list/row.ts', '  src/features/tasks/index.ts',
+    ]);
+  });
+
+  it('collapse by the folder at the end, so its files go with it', () => {
+    const tree = buildChangeTree([change('src/lib/util.ts')]);
+    expect(tree[0]).toMatchObject({ name: 'src/lib', path: 'src/lib' });
+    expect(flattenChangeTree(tree, new Set(['src/lib']))).toHaveLength(1);
+  });
+});
+
+describe('firstChange', () => {
+  it('is the top file of the list on screen, which a tree and a list order differently', () => {
+    const changes = [change('README.md'), change('src/z.ts'), change('src/lib/a.ts')];
+    expect(firstChange(changes, 'tree')?.path).toBe('src/lib/a.ts');
+    expect(firstChange(changes, 'list')?.path).toBe('README.md');
+    expect(firstChange([], 'tree')).toBeNull();
   });
 });
 
