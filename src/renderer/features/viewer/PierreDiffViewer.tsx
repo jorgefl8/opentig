@@ -41,6 +41,7 @@ type PierreDiffViewerProps =
       kind: 'commit-files';
       contentKey: string;
       files: readonly CommitFile[];
+      viewedKey: string;
       diffView: DiffViewPreference;
       themeType: ThemePreference;
       wrapLines: boolean;
